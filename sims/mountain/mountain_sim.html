@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>隆起と浸食シミュレーター</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 測量・地質調査の現場図面。静かで正確、主役は地図そのもの
+   IDEA: 赤色立体地図の図葉＋地質断面図の組図
+   PICTURE: 平面の赤色立体地図と、同じ画像を貼った3D地形、その下に地層断面
+   COLOUR and TYPE: 白地・墨・赤色立体の朱赤を一点。Zen Kaku Gothic New
+   LAYOUT: 左に図（平面・3D・断面）、右に操作盤。600px以下は縦積み */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#1a1a1a,#ececec);--sub:light-dark(#5d5d5d,#a9a9a9);--line:light-dark(#e2e2e2,#2e2e2e);--chip:light-dark(#f3f3f1,#1e1e1e);--red:#c8321e;--redsoft:light-dark(#fbe7e3,#3a1914)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+h1{font-size:clamp(24px,3vw,34px);line-height:1.1;margin:0;font-weight:700;text-wrap:balance}
+h2{font-size:15px;margin:0 0 8px;font-weight:700}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;padding:20px max(3vw,14px) 12px}
+.top p{margin:4px 0 0;color:var(--sub);font-size:14px;max-width:62ch}
+.run{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding:0 max(3vw,14px) 32px;max-width:1500px}
+.views{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.view{margin:0;position:relative}
+.box{position:relative;aspect-ratio:1;background:var(--chip);border:1px solid var(--line);overflow:hidden}
+.box canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#map{cursor:crosshair}
+figcaption{font-size:13px;color:var(--sub);padding-top:6px;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between}
+.b3.real{background:linear-gradient(#3a72d0,#bcd8f2)}
+.b3:fullscreen{aspect-ratio:auto;width:100vw;height:100vh;border:0}
+.hud,.keyhelp{position:absolute;left:8px;background:rgb(0 0 0/.55);color:#fff;font-size:13px;padding:4px 8px;pointer-events:none;font-variant-numeric:tabular-nums;line-height:1.45}
+.hud{top:8px}.keyhelp{bottom:8px;right:8px}
+.b3btn{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.b3btn button.fire{background:var(--red);color:#fff;border-color:var(--red)}.b3btn button{min-height:36px;font-size:13px;padding:4px 10px}
+.infobar{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;margin-top:12px;padding:8px 12px;border:1px solid var(--line);background:var(--chip);font-variant-numeric:tabular-nums;border-radius:4px}
+.plabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.plabels span{position:absolute;transform:translate(-50%,-100%);color:#fff;font-size:12px;font-weight:700;white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000;padding-bottom:4px}
+.plabels span::after{content:'';position:absolute;left:50%;bottom:0;width:1px;height:4px;background:#fff}
+.stats{position:absolute;left:8px;top:8px;background:rgb(0 0 0/.62);color:#fff;font-size:13px;padding:4px 8px;line-height:1.45;pointer-events:none;font-variant-numeric:tabular-nums}
+.msg{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:20px;color:var(--sub);font-size:14px}
+.sec{margin-top:16px}
+.sechead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:6px}
+.sechead label{font-size:13px;color:var(--sub);display:flex;align-items:center;gap:8px;flex:1 1 220px}
+.secbox{position:relative;height:210px;border:1px solid var(--line);background:linear-gradient(light-dark(#eef4f8,#1a2228),var(--bg))}
+.secbox canvas{position:absolute;inset:0;width:100%;height:100%}
+.secbox span{position:absolute;left:6px;font-size:12px;color:var(--sub);background:var(--bg);padding:0 4px}
+#ztop{top:4px}#zbot{bottom:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:8px;color:var(--sub)}
+.legend i{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:5px;border:1px solid rgb(0 0 0/.25)}
+.panel{display:flex;flex-direction:column;gap:18px}
+.grp{border-top:2px solid var(--ink);padding-top:10px}
+.grp p.note{font-size:13px;color:var(--sub);margin:8px 0 0}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:6px}
+.chips.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+button,.tg{font:inherit;font-size:14px;color:var(--ink);background:var(--chip);border:1px solid var(--line);min-height:44px;padding:6px 10px;cursor:pointer;text-align:left;line-height:1.25;border-radius:4px}
+button:hover{border-color:var(--sub)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+button.on{background:var(--redsoft);border-color:var(--red);color:var(--ink);box-shadow:inset 3px 0 0 var(--red)}
+button small{display:block;font-size:12px;color:var(--sub);margin-top:2px}
+.run button{text-align:center;min-width:44px}
+#play{background:var(--red);color:#fff;border-color:var(--red);min-width:96px}
+.bar{height:5px;background:var(--line);margin-top:5px;border-radius:3px;overflow:hidden}.bar b{display:block;height:100%;background:var(--red)}
+.sw{display:inline-block;width:11px;height:11px;margin-right:5px;vertical-align:-1px;border:1px solid rgb(0 0 0/.3)}
+.ll{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px;margin-top:8px;align-items:end}
+.ll label{font-size:12px;color:var(--sub);display:flex;flex-direction:column;gap:2px}
+.ll input{font:inherit;font-size:16px;min-height:44px;padding:4px 8px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);width:100%}
+.srcs{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.src{border:1px solid var(--line);border-left:3px solid #e0a800;padding:6px 10px 8px;border-radius:4px;background:var(--chip)}
+.srch{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:14px}.srch span{color:var(--sub);font-size:12px;margin-right:auto}
+.srch button{min-height:36px;font-size:13px;padding:4px 10px}
+.src .rng{margin-top:4px;grid-template-columns:5.5em minmax(0,1fr) 10.5em}
+button:disabled{opacity:.45;cursor:not-allowed}
+.rng{display:grid;grid-template-columns:7.5em minmax(0,1fr) 6.8em;gap:8px;align-items:center;font-size:13px;margin-top:8px}
+.rng output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--red);height:28px}
+.sub{font-size:13px;color:var(--sub);margin:10px 0 4px}
+.timeinfo{font-size:14px;font-variant-numeric:tabular-nums;color:var(--sub);white-space:nowrap}
+details{font-size:14px;color:var(--sub)}details summary{cursor:pointer;min-height:32px}
+@media(max-width:1060px){.wrap{grid-template-columns:minmax(0,1fr)}.panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}}
+@media(max-width:600px){.views{grid-template-columns:minmax(0,1fr)}.secbox{height:170px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>隆起と浸食の赤色立体地図</h1>
+    <p>地殻変動で山をつくり、水・氷河・風で削る。赤いほど急斜面、白いほど尾根、黒いほど谷。地図をクリックすると、選んだ隆起がその場所で起きます。</p>
+  </div>
+  <div class="run">
+    <button id="play">一時停止</button>
+    <button id="stepb">1ステップ</button>
+    <button id="reset">リセット</button>
+    <button id="saveb">セーブ</button>
+    <button id="loadb">ロード</button><button id="savedirb" title="セーブファイルを置くフォルダを選び直します">保存先…</button><input type="file" id="loadf" accept=".js,.json" hidden>
+    <span class="timeinfo" id="time">0 年</span>
+    <span class="timeinfo" id="savemsg"></span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section>
+    <div class="views">
+      <figure class="view">
+        <div class="box"><canvas id="map"></canvas></div>
+        <figcaption><span>平面図　<span id="gpuinfo"></span>　ホイールで拡大・右ドラッグで移動 <b id="zoomlv"></b></span><span class="b3btn"><span id="armed">クリック位置に：傾動地塊</span><button type="button" id="firebtn" class="fire" hidden>発動</button><button type="button" id="cancelbtn" hidden>取消</button><button type="button" id="zoomreset">全体表示</button></span></figcaption>
+      </figure>
+      <figure class="view">
+        <div class="box b3"><canvas id="v3"></canvas><div class="msg" id="msg3">3D表示用のライブラリを読み込めませんでした。平面図と断面図は使えます。</div>
+          <div class="plabels" id="plabels"></div>
+          <div class="hud" id="hud" hidden></div>
+          <div class="keyhelp" id="keyhelp" hidden>↑↓ 前進・後退　←→ 旋回　A/D 横移動　Space 上昇　Shift 下降　ドラッグ 視線　ホイール 速度　Esc 終了</div></div>
+        <figcaption><span>3D　ドラッグで回転・ホイールで拡大</span><span class="b3btn"><button type="button" id="dronebtn">ドローン視点</button><button type="button" id="fsbtn">全画面</button></span></figcaption>
+      </figure>
+    </div>
+    <div class="infobar" id="stats"></div>
+    <div class="sec">
+      <div class="sechead">
+        <h2 style="margin:0">地質断面 A–A′</h2>
+        <label>断面の位置<input type="range" id="secY" min="2" max="189" value="96"></label>
+      </div>
+      <div class="secbox"><canvas id="sec" width="576" height="220"></canvas><span id="ztop"></span><span id="zbot"></span></div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div class="grp">
+      <h2>隆起・地殻変動</h2>
+      <div class="chips two" id="umode" style="margin-bottom:8px"></div>
+      <div class="chips two" id="ups"></div>
+      <div class="rng"><span>広域隆起</span><input type="range" id="up" min="-2" max="3" step="0.1" value="1"><output id="upo"></output></div>
+      <button type="button" id="randfire" style="width:100%;margin-top:8px;text-align:center">選択中のイベントをランダムな場所で発動</button>
+      <button type="button" id="undob" style="width:100%;margin-top:8px;text-align:center" disabled>単発イベントを元に戻す</button>
+      <p class="note" id="upnote"></p>
+      <div class="srcs" id="srcs"></div>
+    </div>
+    <div class="grp">
+      <h2>浸食（重ねがけ可）</h2>
+      <div class="chips" id="ers"></div>
+      <div class="rng"><span>降水量</span><input type="range" id="rain" min="0.2" max="3" step="0.1" value="1"><output id="raino"></output></div>
+      <div class="rng"><span>雪線高度</span><input type="range" id="ela" min="100" max="6000" step="50" value="1100"><output id="elao"></output></div>
+      <div class="rng"><span>凍結の強さ</span><input type="range" id="fst" min="0" max="1" step="0.05" value="0.35"><output id="fsto"></output></div>
+      <div class="rng"><span>風向</span><input type="range" id="wdir" min="0" max="345" step="15" value="270"><output id="wdiro"></output></div>
+    </div>
+    <div class="grp">
+      <h2>地質</h2>
+      <div class="sub">構造</div>
+      <div class="chips" id="geo"></div>
+      <div class="sub" id="labA">A層</div>
+      <div class="chips" id="rockA"></div>
+      <div class="sub" id="labB">B層</div>
+      <div class="chips" id="rockB"></div>
+      <div id="mosbox" hidden><div class="sub">5つの地質区分（帯状の付加体3種・貫入した花崗岩体・火山岩の被覆）</div><div class="legend" id="moslegend" style="margin-top:0"></div>
+        <button type="button" id="mosroll" style="width:100%;margin-top:8px;text-align:center">別の配置を生成</button></div>
+      <p class="note">バーは浸食されやすさ（河川）。地質の変更は地下全体に即時反映されます。</p>
+    </div>
+    <div class="grp">
+      <h2>現実に近い要素（重ねがけ可）</h2>
+      <div class="chips" id="rws"></div>
+      <button type="button" id="storm" style="width:100%;margin-top:8px;text-align:center">今すぐ豪雨を起こす（地すべり）</button>
+      <p class="note" id="rwnote"></p>
+    </div>
+    <div class="grp">
+      <h2>表示と初期地形</h2>
+      <div class="chips" id="views"></div>
+      <div class="chips" id="opts" style="margin-top:6px"></div>
+      <div class="rng"><span>鉛直誇張</span><input type="range" id="exag" min="1" max="5" step="0.5" value="1"><output id="exago"></output></div>
+      <div class="rng"><span>速度</span><input type="range" id="speed" min="0" max="7" step="1" value="4"><output id="speedo"></output></div>
+      <div class="sub">リセット時の初期地形</div>
+      <div class="chips" id="inits"></div>
+      <div class="sub">マップの広さ（切り替えるとページを読み込み直します。今の地形は先にセーブしてください）</div>
+      <div class="chips" id="mapsz"></div>
+      <div class="sub">実在の地形（標高データをインターネットから取得）</div>
+      <div class="chips" id="reals"></div>
+      <div class="ll"><label>緯度<input type="number" id="lat" step="0.0001" value="35.3606"></label><label>経度<input type="number" id="lon" step="0.0001" value="138.7274"></label><button type="button" id="llgo">読み込む</button></div>
+      <p class="note" id="realmsg">中心から<span class="kmsz">19.2</span> km四方を50 m間隔で読み込みます。読み込むと広域隆起は0になります。標高データ：AWS Terrain Tiles（SRTM・GMTED・ETOPO1 ほか）。</p>
+      <div class="sub">Blenderへ書き出し（一時停止中のみ）</div>
+      <div class="chips two" id="scales"></div>
+      <button type="button" id="exp" style="width:100%;margin-top:6px;text-align:center">地形データを書き出す（.zip）</button>
+      <p class="note" id="expmsg">glTFメッシュ（テクスチャ付き）・16bitハイトマップ・テクスチャ画像・説明書をzipにまとめます。テクスチャは書き出し時の表示モードの色です。</p>
+      <details style="margin-top:10px"><summary>モデルについて</summary>
+        <p>1マス50 m、<span id="gridsz">384×384</span>マス（約<span class="kmsz">19.2</span> km四方）、1ステップ＝1000年。周囲は海（侵食基準面）。実在地形では周囲の標高を固定し、海面下の場所を海として扱います。河川は流域面積を使うストリームパワー則（陰解法）、湖は堆積物で埋まります。斜面は岩石ごとの限界勾配を超えると崩れます。凍結地盤（雪線の150 m下から上、氷河に覆われていない所）では土壌クリープが止まり、河川侵食が弱まり、限界勾配が大きくなって急な岩壁が保たれます（効き具合は「凍結の強さ」で調整。100%で限界勾配2.3倍・クリープ停止）。雪崩は雪線の250 m下から上に積もった雪を最急勾配に沿って集め、約24°を超える斜面で溝（アバランチシュート）を削り、勾配が約11°未満になった所に雪崩堆積物の錐を残します。氷河は雪線より上の涵養量を流下させた氷厚で谷を広く深く削り、圏谷壁の根元を削って壁を後退させ（谷頭侵食）、末端にモレーンを残します。風は風上斜面を削磨し、砂を風下へ跳躍させて風下の影に堆積させます（Wernerモデル）。表示は千葉（2002）の赤色立体地図の考え方で、傾斜量を赤の彩度に、地上開度と地下開度の差（尾根谷度）を明暗に割り当てています。数値は教育用に誇張した値です。</p>
+      </details>
+    </div>
+  </aside>
+</main>
+
+<script src="mountain_save.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+const MAP_SIZES={1:384,2:544,4:768};
+const MAPX=(()=>{let m=(location.hash.match(/^#map([124])$/)||[])[1];if(!m){try{m=localStorage.getItem('mountainMapX')}catch(e){}}return MAP_SIZES[m]?+m:1})();
+const N=MAP_SIZES[MAPX],NN=N*N,AF=NN/147456,DX=50,AREA=DX*DX,DT=1000,SQ2=Math.SQRT2;
+const ROCKS=[
+ {n:'花崗岩',kc:1.5,kf:.35,kg:.5,kw:.3,sc:1.5,c:'#e4bfb3'},
+ {n:'玄武岩',kc:1.3,kf:.4,kg:.6,kw:.35,sc:1.7,c:'#3e3f48'},
+ {n:'安山岩',kc:1.0,kf:.55,kg:.7,kw:.5,sc:1.3,c:'#7e7a8e'},
+ {n:'石灰岩',kc:1.8,kf:.7,kg:.8,kw:.6,sc:1.3,c:'#d3d1c0'},
+ {n:'砂岩',kc:0.6,kf:1,kg:1,kw:1.5,sc:.95,c:'#d8b263'},
+ {n:'泥岩',kc:1.0,kf:1.8,kg:1.3,kw:1,sc:.62,c:'#8d785c'},
+ {n:'凝灰岩',kc:1.2,kf:1.6,kg:1.2,kw:1.8,sc:.75,c:'#b9c88f'},
+ {n:'堆積物・土壌',kc:0,kf:3,kg:2,kw:4,sc:.65,c:'#f2df9b'}];
+const SEDR=7;
+const RGB=ROCKS.map(r=>[1,3,5].map(i=>parseInt(r.c.substr(i,2),16)));
+const UPS=[
+ {id:'fault',n:'傾動地塊',s:'逆断層で片側が傾き隆起'},
+ {id:'graben',n:'地溝',s:'正断層の間が沈降'},
+ {id:'strike',n:'横ずれ断層',s:'南北の断層で東側が南へ'},
+ {id:'volcano',n:'成層火山',s:'安山岩の円錐と溶岩流'},
+ {id:'plateau',n:'溶岩台地',s:'玄武岩が低地を埋める'},
+ {id:'dome',n:'ドーム隆起',s:'広く緩やかに隆起'},
+ {id:'fold',n:'褶曲',s:'背斜・向斜が幾重にも並ぶ'}];
+const ERS=[{id:'water',n:'水',s:'河川・崩壊'},{id:'ice',n:'氷河',s:'雪線より上'},{id:'wind',n:'風',s:'削磨・砂丘'},{id:'frost',n:'凍結地盤',s:'雪線付近から上を固める'},{id:'aval',n:'雪崩',s:'急斜面の雪が溝を削る'}];
+const GEOS=[{id:'single',n:'単一岩体'},{id:'layer',n:'水平互層'},{id:'tilt',n:'傾斜互層'},{id:'fold',n:'褶曲'},{id:'pluton',n:'貫入岩体'},{id:'mosaic',n:'ランダム（複合）'}];
+const VIEWS=[{id:'rrim',n:'赤色立体'},{id:'geo',n:'地質図'},{id:'tint',n:'段彩＋赤'},{id:'real',n:'リアル'}];
+const INITS=[{id:'hills',n:'丘陵'},{id:'plain',n:'平原'},{id:'sand',n:'砂原'}];
+
+const P={fst:.35,up:1,rain:1,ela:1100,wdir:270,speed:4,view:'real',rivers:false,auto:true,exag:1,contour:false,peaks:false,secY:N>>1,init:'hills',armed:'fault',mode:'once',escale:.001};
+const on={water:true,ice:false,wind:false,frost:true,aval:true};
+const RW={oro:false,cycle:false,iso:false,chem:false,slide:false,civ:false};const LU=new Uint8Array(NN);let civInfo='',civSites=[];let slideCount=0,slideLast=0;let elaNow=1100,slNow=0,coldNow=0;
+const G={mode:'tilt',a:4,b:5};
+
+const h=new Float32Array(NN),U=new Float32Array(NN),lava=new Float32Array(NN),sed=new Float32Array(NN),ice=new Float32Array(NN);
+const aS=new Float32Array(NN),aQ=new Float32Array(NN),fz=new Float32Array(NN),dh=new Float32Array(NN),lk=new Float32Array(NN),acc=new Float32Array(NN),hf=new Float64Array(NN),er=new Float32Array(NN),eg=new Float32Array(NN),Qs=new Float32Array(NN),q=new Float32Array(NN),rd=new Float32Array(NN),taper=new Float32Array(NN);
+const rec=new Int32Array(NN),order=new Int32Array(NN),lavaRock=new Uint8Array(NN),border=new Uint8Array(NN),vis=new Uint8Array(NN);
+const OX=[-1,0,1,-1,1,-1,0,1],OY=[-1,-1,-1,0,0,1,1,1];
+const NB=OX.map((x,j)=>OY[j]*N+x),ND=OX.map((x,j)=>(x&&OY[j])?DX*SQ2:DX);
+let borderList=[];const baseB=new Float32Array(NN),RK=new Uint8Array(NN);
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=y*N+x;const d=Math.min(x,y,N-1-x,N-1-y);taper[c]=Math.min(1,d/8)}
+function setBorder(extra){border.fill(0);baseB.fill(0);borderList=[];
+  for(let c=0;c<NN;c++){const x=c%N,y=(c/N)|0;if(x===0||y===0||x===N-1||y===N-1||(extra&&extra(c))){border[c]=1;borderList.push(c)}}}
+setBorder();
+let t=0,events=[],marks=[],running=true,dirty=true,realInfo=null;
+
+/* ---------- geology ---------- */
+function bedrock(x,y,z){
+  const A=G.a,B=G.b;
+  switch(G.mode){
+    case 'single':return A;
+    case 'layer':return (Math.floor(z/60)&1)?B:A;
+    case 'tilt':return (Math.floor((z+(x-N/2)*DX*.25)/55)&1)?B:A;
+    case 'fold':return (Math.floor((z+160*Math.sin(x*2*Math.PI/64))/50)&1)?B:A;
+    case 'mosaic':{const c=y*N+x,M=MOS;if(!M)return A;if(M.Cv[c]>0&&z>-M.Cv[c])return M.cover;if(M.Pl[c]-z*.5>0)return M.pluton;
+      const k=Math.floor((M.Mu[c]+z*.6)/M.lam);return M.belts[M.seq[((k%64)+64)%64]]}
+    case 'pluton':{const r=Math.hypot(x-N*.5,(y-N*.52)*1.25)*DX,d=-z;return (d>60&&r<Math.min(3200,(d-60)*3))?A:B}
+  }return A;
+}
+let MOS=null;
+function genMosaic(seed){
+  if(seed==null)seed=(Math.random()*2**31)|0;const rnd=rng(seed),s=(rnd()*1e6)|0,pick=a=>a.splice((rnd()*a.length)|0,1)[0];
+  const pool=[4,5,3,6,1],belts=[pick(pool),pick(pool),pick(pool)],cover=belts.includes(1)||rnd()<.6?2:1,pluton=0;
+  const th=rnd()*Math.PI,ct=Math.cos(th),st=Math.sin(th),lam=800+rnd()*700;
+  const faults=[0,1,2].map(()=>{const a=th+(rnd()-.5)*1.2+Math.PI/2;return{x:rnd()*N,y:rnd()*N,nx:Math.cos(a),ny:Math.sin(a),off:(rnd()-.5)*2.4*lam}});
+  const pls=Array.from({length:1+((rnd()*3)|0)},()=>({x:N*(.15+rnd()*.7),y:N*(.15+rnd()*.7),R:1200+rnd()*2300}));
+  const Mu=new Float32Array(NN),Pl=new Float32Array(NN),Cv=new Float32Array(NN);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=y*N+x;
+    const wx=x+60*(fbm(x/80,y/80,s)-.5),wy=y+60*(fbm(x/80,y/80,s+7)-.5);
+    const along=(-wx*st+wy*ct),across=(wx*ct+wy*st);
+    let mu=across*DX+900*(fbm(x/110,y/110,s+13)-.5)+lam*1.6*(fbm(along/90,across/16,s+17)-.5)+lam*.8*(fbm(along/30,across/9,s+19)-.5);
+    for(const f of faults)if((x-f.x)*f.nx+(y-f.y)*f.ny>0)mu+=f.off;Mu[c]=mu;
+    let pl=-1e9;const pn=.7+.6*fbm(x/45,y/45,s+29);for(const q of pls)pl=Math.max(pl,q.R*pn-Math.hypot(x-q.x,y-q.y)*DX);Pl[c]=pl;
+    const n=fbm(x/75,y/75,s+41);Cv[c]=n>.6?(n-.6)*1400:0}
+  const seq=Array.from({length:64},(_,i)=>i===0?0:0);for(let i=0;i<64;i++){let v;do{v=(rnd()*3)|0}while(i>0&&v===seq[i-1]);seq[i]=v}
+  MOS={Mu,Pl,Cv,belts,cover,pluton,lam,seq,seed};
+}
+function computeRock(){for(let c=0;c<NN;c++)RK[c]=surf(c)}
+function surf(c){if(sed[c]>1.5)return SEDR;if(lava[c]>.3)return lavaRock[c];return bedrock(c%N,(c/N)|0,h[c]-sed[c]-lava[c]-U[c])}
+function strip(c,d){if(d<=0)return;let s=Math.min(sed[c],d);sed[c]-=s;d-=s;if(d>0)lava[c]-=Math.min(lava[c],d)}
+
+/* ---------- noise / init ---------- */
+function hash(x,y,s){let n=(Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(s|0,1442695041))|0;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295}
+function vnoise(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
+  const a=hash(xi,yi,s),b=hash(xi+1,yi,s),c=hash(xi,yi+1,s),d=hash(xi+1,yi+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+function fbm(x,y,s){let v=0,a=.5,f=1;for(let o=0;o<5;o++){v+=a*vnoise(x*f,y*f,s+o*17);a*=.5;f*=2}return v/.97}
+function init(kind){
+  const s=(Math.random()*1e6)|0;setBorder();realInfo=null;UNDO.length=0;updUndo();
+  h.fill(0);U.fill(0);lava.fill(0);sed.fill(0);ice.fill(0);acc.fill(AREA);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=y*N+x,n=fbm(x/384*6,y/384*6,s),tp=taper[c];
+    if(kind==='hills')h[c]=(30+200*n*n)*tp;
+    else if(kind==='plain')h[c]=(4+14*n)*tp;
+    else{h[c]=(8+12*n)*tp;sed[c]=7*tp;h[c]+=sed[c]}
+    if(border[c]){h[c]=0;sed[c]=0}}
+  for(let it=0;it<4;it++){route();for(let c=0;c<NN;c++)if(!border[c]&&hf[c]>h[c])h[c]=hf[c]}route();
+  t=0;events=[];marks=[];for(const z of sources){z.acc=0;z.k=0}dirty=true;
+}
+
+/* ---------- routing (priority-flood + D8) ---------- */
+const hk=new Float64Array(NN),hi=new Int32Array(NN);let hn=0;
+function hpush(i,k){let p=hn++;while(p>0){const pp=(p-1)>>1;if(hk[pp]<=k)break;hk[p]=hk[pp];hi[p]=hi[pp];p=pp}hk[p]=k;hi[p]=i}
+function hpop(){const r=hi[0],k=hk[--hn],i=hi[hn];let p=0;for(;;){let c=2*p+1;if(c>=hn)break;if(c+1<hn&&hk[c+1]<hk[c])c++;if(hk[c]>=k)break;hk[p]=hk[c];hi[p]=hi[c];p=c}hk[p]=k;hi[p]=i;return r}
+function route(){
+  vis.fill(0);hn=0;let k=0;
+  for(const c of borderList){hf[c]=h[c];vis[c]=1;hpush(c,hf[c])}
+  while(hn>0){const c=hpop();order[k++]=c;const hc=hf[c]+1e-5;
+    if(border[c]){const x=c%N,y=(c/N)|0;
+      for(let j=0;j<8;j++){const nx=x+OX[j],ny=y+OY[j];if(nx<0||ny<0||nx>=N||ny>=N)continue;const n=ny*N+nx;if(vis[n])continue;vis[n]=1;const v=h[n]>hc?h[n]:hc;hf[n]=v;hpush(n,v)}}
+    else for(let j=0;j<8;j++){const n=c+NB[j];if(vis[n])continue;vis[n]=1;const v=h[n]>hc?h[n]:hc;hf[n]=v;hpush(n,v)}}
+  for(let c=0;c<NN;c++){rec[c]=-1;if(border[c])continue;let bs=0;
+    for(let j=0;j<8;j++){const n=c+NB[j],s=(hf[c]-hf[n])/ND[j];if(s>bs){bs=s;rec[c]=n;rd[c]=ND[j]}}}
+  for(let c=0;c<NN;c++)lk[c]=hf[c]-h[c];
+  for(let c=0;c<NN;c++)acc[c]=AREA*P.rain*RF[c];
+  for(let i=NN-1;i>=0;i--){const c=order[i],r=rec[c];if(r>=0)acc[r]+=acc[c]}
+}
+
+/* ---------- processes ---------- */
+function fluvial(){
+  const Kb=1e-5*DT;
+  for(let i=0;i<NN;i++){const c=order[i],r=rec[c];er[c]=0;if(r<0||lk[c]>.01||ice[c]>3||h[c]<=h[r])continue;
+    const F=Kb*ROCKS[RK[c]].kf*(1-.85*fz[c])*Math.sqrt(acc[c])/rd[c],nh=(h[c]+F*h[r])/(1+F);er[c]=h[c]-nh;h[c]=nh;strip(c,er[c])}
+  Qs.fill(0);
+  for(let i=NN-1;i>=0;i--){const c=order[i],r=rec[c];Qs[c]+=er[c]*AREA;if(r<0)continue;
+    const room=lk[c]>.01?hf[c]-h[c]:0;
+    if(room>.01){const d=Math.min(Qs[c]/AREA,room);h[c]+=d;sed[c]+=d;Qs[c]-=d*AREA}
+    else if((h[c]-h[r])/rd[c]<.004){const d=Math.min(Qs[c]/AREA*.08,.5);h[c]+=d;sed[c]+=d;Qs[c]-=d*AREA}
+    Qs[r]+=Qs[c]}
+}
+function glacial(){
+  q.fill(0);
+  for(let i=NN-1;i>=0;i--){const c=order[i];let b;if(h[c]>=elaNow){b=Math.min(2,.003*(h[c]-elaNow)*RF[c]*Math.min(1.5,P.rain))}else{const wf=Math.min(25,1+Math.pow(q[c]/AREA,.35));b=Math.max(-12,.008*(h[c]-elaNow))*wf}q[c]+=b*AREA;if(q[c]<0)q[c]=0;const r=rec[c];if(r>=0)q[r]+=q[c]}
+  for(let c=0;c<NN;c++){ice[c]=0;if(border[c]||q[c]<AREA*2)continue;
+    const g=Math.hypot(h[c+1]-h[c-1],h[c+N]-h[c-N])/(2*DX);if(g>.75)continue;ice[c]=1.5*Math.cbrt(q[c])}
+  for(let it=0;it<4;it++)for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const c=y*N+x;let s=h[c]+ice[c];
+    for(let j=0;j<8;j++){const n=c+NB[j];if(ice[n]<5||h[c]<h[n]-5)continue;const s2=h[n]+ice[n]-25*ND[j]/DX;if(s2>s){ice[c]=s2-h[c];s=s2}}}
+  eg.fill(0);
+  for(let c=0;c<NN;c++){if(ice[c]<3||border[c])continue;const r=rec[c];
+    const Ss=r>=0?Math.max(0,(h[c]+ice[c]-h[r]-ice[r])/rd[c]):0;
+    const e=Math.min(4,4e-5*DT*ROCKS[RK[c]].kg*ice[c]*(Math.min(Ss,1)+.03));h[c]-=e;strip(c,e);eg[c]=e}
+  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const c=y*N+x;if(ice[c]<8)continue;
+    for(let j=0;j<8;j++){const n=c+NB[j];if(ice[n]>=3||border[n]||h[n]<h[c]+ice[c]*.3)continue;
+      const e=Math.min(3,(.3+eg[c]*.5)*ROCKS[RK[n]].kg);h[n]-=e;strip(n,e);eg[c]+=e*.5}}
+  Qs.fill(0);
+  for(let i=NN-1;i>=0;i--){const c=order[i],r=rec[c];Qs[c]+=eg[c]*AREA;if(r<0)continue;
+    if(ice[c]>=3&&ice[r]<3&&!border[r]){const d=Math.min(Qs[c]/AREA*.6,15);h[r]+=d;sed[r]+=d;Qs[c]-=d*AREA}
+    Qs[r]+=Qs[c]}
+}
+function wind(){
+  const to=(P.wdir+180)*Math.PI/180,tx=Math.sin(to),ty=-Math.cos(to);
+  const ux=Math.round(tx),uy=Math.round(ty),ox=Math.round(tx*3),oy=Math.round(ty*3),dl=(ux&&uy)?DX*SQ2:DX,M=N-2;
+  const shadow=(x,y)=>{const c=h[y*N+x];for(let k=1;k<=6;k++){const sx=x-ux*k,sy=y-uy*k;if(sx<0||sy<0||sx>=N||sy>=N)return false;if(h[sy*N+sx]-c>.045*k*dl)return true}return false};
+  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const c=y*N+x;if(sed[c]>1)continue;
+    const sw=(h[c]-h[c-uy*N-ux])/dl;if(sw<-.05||h[c]<3)continue;
+    const e=Math.min(3,6e-4*DT*ROCKS[RK[c]].kw*(.02+Math.max(0,sw)*4));h[c]-=e;strip(c,e);h[c]+=e*.3;sed[c]+=e*.3}
+  for(let it=0;it<NN*.4;it++){const x=1+((Math.random()*M)|0),y=1+((Math.random()*M)|0),c=y*N+x;
+    if(sed[c]<.5||shadow(x,y))continue;const sl=Math.min(sed[c],1);h[c]-=sl;sed[c]-=sl;let px=x,py=y;
+    for(let hop=0;hop<25;hop++){px=1+(((px-1+ox)%M)+M)%M;py=1+(((py-1+oy)%M)+M)%M;const n=py*N+px;
+      if(shadow(px,py)||Math.random()<(sed[n]>.5?.6:.4)||hop===24){h[n]+=sl;sed[n]+=sl;break}}}
+  for(let pass=0;pass<2;pass++)for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const c=y*N+x;if(sed[c]<.05)continue;let best=-1,bs=0,bd=0;
+    for(let j=0;j<8;j++){const n=c+NB[j],s=(h[c]-h[n])/ND[j];if(s>bs){bs=s;best=n;bd=ND[j]}}
+    if(bs>.11){const dz=Math.min(sed[c],(bs-.11)*bd*.3);h[c]-=dz;sed[c]-=dz;h[best]+=dz;sed[best]+=dz}}
+}
+function frost(){
+  if(!on.frost){fz.fill(0);return}
+  const base=elaNow-150;
+  for(let c=0;c<NN;c++)fz[c]=ice[c]>3?0:P.fst*Math.max(0,Math.min(1,(h[c]-base)/300));
+}
+function avalanche(){
+  const top=elaNow-250;aS.fill(0);aQ.fill(0);
+  for(let i=NN-1;i>=0;i--){const c=order[i],r=rec[c];
+    if(h[c]>top)aS[c]+=Math.min(1,(h[c]-top)/300)*AREA;
+    if(r<0)continue;
+    const S=(h[c]-h[r])/rd[c];
+    if(ice[c]>=3)aS[c]=0;
+    else if(S>.45&&aS[c]>0){const e=Math.min(3,.3*Math.sqrt(aS[c]/AREA)*(Math.min(S,1.5)-.45)*ROCKS[RK[c]].kg);h[c]-=e;strip(c,e);aQ[c]+=e*AREA}
+    else if(S<.2&&aQ[c]>0){const d=Math.min(aQ[c]/AREA,4);h[c]+=d;sed[c]+=d;aQ[c]-=d*AREA;if(S<.1)aS[c]=0}
+    aS[r]+=aS[c];aQ[r]+=aQ[c]}
+}
+function diffuse(){
+  const k=.045;dh.fill(0);
+  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const c=y*N+x;
+    for(const n of [c+1,c+N]){const dz=h[c]-h[n],sl=Math.abs(dz)/DX,soil=Math.min(1,.12+(sed[c]+sed[n])/3),st=1/(1+(sl/.55)**4);
+      const f=k*(1-Math.max(fz[c],fz[n]))*soil*st*dz;dh[c]-=f;dh[n]+=f}}
+  for(let c=0;c<NN;c++){const d=dh[c];if(d<0){h[c]+=d;strip(c,-d)}else if(d>0){h[c]+=d;sed[c]+=d}}
+}
+function thermal(){
+  for(let pass=0;pass<2;pass++)for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const c=y*N+x;let best=-1,bs=0,bd=0;
+    for(let j=0;j<8;j++){const n=c+NB[j],s=(h[c]-h[n])/ND[j];if(s>bs){bs=s;best=n;bd=ND[j]}}
+    if(best<0)continue;const sc=ROCKS[RK[c]].sc*(1+1.3*fz[c]);
+    if(bs>sc){const dz=(bs-sc)*bd*.25;h[c]-=dz;strip(c,dz);h[best]+=dz;sed[best]+=dz}}
+}
+
+/* ---------- uplift events ---------- */
+function applyField(f,rate){for(let c=0;c<NN;c++){if(border[c])continue;const u=f[c]*rate;if(u){h[c]+=u;U[c]+=u}}}
+function addLava(c,th,rock){if(border[c]||th<=0)return;h[c]+=th;lava[c]+=th;lavaRock[c]=rock}
+function lavaFlow(c0,rock){let c=c0;for(let s=0;s<70;s++){const th=Math.max(3,22*(1-s/70));addLava(c,th,rock);for(const o of [-1,1,-N,N])addLava(c+o,th*.4,rock);
+  let best=-1,bv=Infinity;for(let j=0;j<8;j++){const n=c+NB[j],v=h[n]+Math.random()*4;if(v<bv){bv=v;best=n}}if(best<0||border[best])break;c=best}}
+function shiftCols(x0,dir=1){for(const a of [h,U,lava,sed,lavaRock])for(let x=x0+1;x<N-1;x++){if(dir>0)for(let y=N-2;y>=2;y--)a[y*N+x]=a[(y-1)*N+x];else for(let y=1;y<=N-3;y++)a[y*N+x]=a[(y+1)*N+x]}}
+function field(fn){const f=new Float32Array(NN);for(let y=0;y<N;y++)for(let x=0;x<N;x++)f[y*N+x]=fn(x,y);return f}
+const sig=v=>1/(1+Math.exp(-v));
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+/* fault zone: 3-5 en-echelon segments, total length about 1/4 of the map */
+function faultZone(cx,cy,nx,ny,seed,ss){
+  const r=rng(seed),L=96,n=3+((r()*3)|0),segs=[];
+  const sx=-ny,sy=nx,step=(r()-.5)*7;
+  for(let i=0;i<n;i++){
+    const a=(-.5+(i+.5)/n)*L+(r()-.5)*L/n*.35,len=L/n*(1.15+r()*.6),off=(i-(n-1)/2)*step+(r()-.5)*3;
+    const dth=ss?0:(r()-.5)*.35,c=Math.cos(dth),sn=Math.sin(dth);
+    segs.push({x:cx+sx*a+nx*off,y:cy+sy*a+ny*off,nx:nx*c-ny*sn,ny:nx*sn+ny*c,len,w:.6+.4*r()})}
+  return segs;
+}
+function zoneField(segs,kind){
+  const f=new Float32Array(NN);let mx=0;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){let v=0;
+    for(const g of segs){const dx=x-g.x,dy=y-g.y,a=(-dx*g.ny+dy*g.nx)/(g.len/2),t=Math.exp(-(a*a*a*a));if(t<1e-3)continue;const d=(dx*g.nx+dy*g.ny)*DX;
+      if(kind==='fault')v+=g.w*t*sig(d/60)*Math.max(0,1-d/2600);
+      else{const wb=650;v+=g.w*t*((sig((d+wb)/60)-sig((d-wb)/60))-.25*Math.exp(-(((Math.abs(d)-wb)/700)**2)))}}
+    f[y*N+x]=v;if(Math.abs(v)>mx)mx=Math.abs(v)}
+  if(mx>0)for(let c=0;c<NN;c++)f[c]/=mx;return f;
+}
+const SSU=new Float32Array(NN),SST=new Float32Array(NN);
+/* strike-slip: the side the normal points to slides along the trace (dir +1 = toward +strike vector) */
+function shiftSegs(segs,dir){
+  SSU.fill(0);const g0=segs[0],sx=-g0.ny,sy=g0.nx;
+  for(const g of segs)for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const dx=x-g.x,dy=y-g.y,a=(-dx*g.ny+dy*g.nx)/(g.len/2),ta=Math.exp(-(a*a*a*a));if(ta<1e-3)continue;
+    const d=dx*g.nx+dy*g.ny;if(d<=0)continue;const tc=d<20?1:Math.exp(-(((d-20)/22)**2));const v=ta*tc,c=y*N+x;if(v>SSU[c])SSU[c]=v}
+  for(const A of [h,U,lava,sed,lavaRock]){const isInt=A===lavaRock;for(let c=0;c<NN;c++)SST[c]=A[c];
+    for(let y=2;y<N-2;y++)for(let x=2;x<N-2;x++){const c=y*N+x,u=SSU[c];if(u<=0)continue;
+      const px=Math.max(0,Math.min(N-1.001,x-dir*u*sx)),py=Math.max(0,Math.min(N-1.001,y-dir*u*sy)),x0=px|0,y0=py|0,fx=px-x0,fy=py-y0,i=y0*N+x0;
+      A[c]=isInt?SST[(fy<.5?y0:y0+1)*N+(fx<.5?x0:x0+1)]:SST[i]*(1-fx)*(1-fy)+SST[i+1]*fx*(1-fy)+SST[i+N]*(1-fx)*fy+SST[i+N+1]*fx*fy}}
+}
+/* fold: parallel anticlines/synclines, doubly plunging; axis azimuth ang (deg) */
+function foldGeom(cx,cy,ang,seed){const r=rng(seed^0x5bd1),a=ang*Math.PI/180;return{cx,cy,tx:Math.sin(a),ty:-Math.cos(a),nx:Math.cos(a),ny:Math.sin(a),lam:1600+r()*1300,L:128*(.85+r()*.4)}}
+function foldField(F){const f=new Float32Array(NN);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const dx=x-F.cx,dy=y-F.cy,d=(dx*F.nx+dy*F.ny)*DX,al=(dx*F.tx+dy*F.ty)/(F.L/2);
+    f[y*N+x]=Math.cos(2*Math.PI*d/F.lam)*Math.exp(-((d/(1.7*F.lam))**2))*Math.exp(-(al**4))}
+  return f}
+function drawFold(ctx,s,F,alpha){const dp=devicePixelRatio,K=Math.floor(1.9*F.lam/F.lam*2)/2;
+  ctx.save();ctx.globalAlpha=alpha;
+  for(let k=-2;k<=2;k+=.5){const d=k*F.lam;if(Math.abs(d)>1.9*F.lam)continue;const anti=Number.isInteger(k),amp=Math.exp(-((d/(1.7*F.lam))**2));if(amp<.25)continue;
+    const ox=F.cx+F.nx*d/DX,oy=F.cy+F.ny*d/DX,h2=F.L/2*.8,x1=(ox-F.tx*h2+.5)*s,y1=(oy-F.ty*h2+.5)*s,x2=(ox+F.tx*h2+.5)*s,y2=(oy+F.ty*h2+.5)*s;
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.setLineDash(anti?[]:[7*dp,5*dp]);
+    ctx.lineWidth=4*dp;ctx.strokeStyle='rgba(0,0,0,.5)';ctx.stroke();ctx.lineWidth=2*dp;ctx.strokeStyle=anti?'#ff9a3c':'#5ab0ff';ctx.stroke();ctx.setLineDash([]);
+    const mx=(x1+x2)/2,my=(y1+y2)/2,o=anti?1:-1;
+    for(const sg of [1,-1]){const bx=mx+sg*F.nx*(anti?4:14)*dp,by=my+sg*F.ny*(anti?4:14)*dp,ex=bx+sg*o*F.nx*10*dp,ey=by+sg*o*F.ny*10*dp;
+      ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(ex,ey);ctx.lineWidth=2*dp;ctx.stroke();
+      const ux=sg*o*F.nx,uy=sg*o*F.ny;ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex-ux*5*dp-uy*4*dp,ey-uy*5*dp+ux*4*dp);ctx.lineTo(ex-ux*5*dp+uy*4*dp,ey-uy*5*dp-ux*4*dp);ctx.closePath();ctx.fillStyle=ctx.strokeStyle;ctx.fill()}}
+  ctx.restore()}
+/* strike-slip: shade the moving block and draw an arrow showing its motion */
+function drawStrike(ctx,s,cx,cy,nx,ny,dir,alpha){const dp=devicePixelRatio,tx=-ny*dir,ty=nx*dir,L=48,Wd=30;
+  ctx.save();ctx.globalAlpha=alpha;
+  ctx.beginPath();const P=(a,b)=>[(cx+tx*a+nx*b+.5)*s,(cy+ty*a+ny*b+.5)*s];
+  for(const[a,b]of [[-L,1],[L,1],[L,Wd],[-L,Wd]]){const[X,Y]=P(a,b);ctx.lineTo(X,Y)}ctx.closePath();ctx.fillStyle='rgba(255,210,63,.18)';ctx.fill();
+  const[x1,y1]=P(-L*.45,9),[x2,y2]=P(L*.45,9),ux=tx,uy=ty,hl=11*dp;
+  for(const[lw,col]of [[7*dp,'rgba(0,0,0,.55)'],[3.5*dp,'#ffd23f']]){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2-ux*hl*.6,y2-uy*hl*.6);ctx.lineWidth=lw;ctx.strokeStyle=col;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x2+ux*(lw>4*dp?3*dp:0),y2+uy*(lw>4*dp?3*dp:0));ctx.lineTo(x2-ux*hl-uy*hl*.6,y2-uy*hl+ux*hl*.6);ctx.lineTo(x2-ux*hl+uy*hl*.6,y2-uy*hl-ux*hl*.6);ctx.closePath();ctx.fillStyle=col;ctx.fill()}
+  const[fx,fy]=P(-L*.35,-8);ctx.font=`bold ${11*dp}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3*dp;ctx.strokeStyle='rgba(0,0,0,.7)';ctx.strokeText('固定側',fx,fy);ctx.fillStyle='#fff';ctx.fillText('固定側',fx,fy);
+  const[mx,my]=P(-L*.35,20);ctx.strokeText('動く側',mx,my);ctx.fillStyle='#ffd23f';ctx.fillText('動く側',mx,my);ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  ctx.restore()}
+function drawSegs(ctx,segs,s){for(const g of segs){const h2=g.len/2,sx=-g.ny,sy=g.nx;ctx.moveTo((g.x-sx*h2+.5)*s,(g.y-sy*h2+.5)*s);ctx.lineTo((g.x+sx*h2+.5)*s,(g.y+sy*h2+.5)*s)}}
+const UNDO=[],UNDO_MAX=10;
+function snapshot(){return{h:h.slice(),U:U.slice(),lava:lava.slice(),sed:sed.slice(),lr:lavaRock.slice(),t,ev:events.map(e=>[e,e.left]),mk:marks.map(m=>({...m})),sc:slideCount}}
+function updUndo(){const b=document.getElementById('undob');if(!b)return;b.disabled=!UNDO.length;b.textContent=UNDO.length?`単発イベントを元に戻す（${UNDO.length}）`:'単発イベントを元に戻す'}
+function undoEvent(){const q=UNDO.pop();if(!q)return false;
+  h.set(q.h);U.set(q.U);lava.set(q.lava);sed.set(q.sed);lavaRock.set(q.lr);t=q.t;events=q.ev.map(([e,l])=>{e.left=l;return e});marks=q.mk;slideCount=q.sc;
+  ice.fill(0);climate();computeRock();route();if(RW.civ)civilization();dirty=true;updUndo();return true}
+function trigger(type,cx,cy,noUndo,opt={}){
+  if(!noUndo){UNDO.push(snapshot());if(UNDO.length>UNDO_MAX)UNDO.shift();updUndo()}
+  cx=Math.max(8,Math.min(N-9,cx));cy=Math.max(8,Math.min(N-9,cy));
+  let nx,ny;if(opt.n){[nx,ny]=opt.n}else{const th=Math.random()*Math.PI;nx=Math.cos(th);ny=Math.sin(th)}
+  const dist=(x,y)=>((x-cx)*nx+(y-cy)*ny)*DX,rad=(x,y)=>Math.hypot(x-cx,y-cy)*DX;
+  let ev,segs=null,fold=null;const seed=opt.seed??((Math.random()*2**31)|0),sdir=opt.dir??1;
+  if(type==='fault'){segs=faultZone(cx,cy,nx,ny,seed);const f=zoneField(segs,'fault');ev={left:60,fn:()=>applyField(f,10)}}
+  else if(type==='graben'){segs=faultZone(cx,cy,nx,ny,seed);const f=zoneField(segs,'graben');ev={left:50,fn:()=>applyField(f,-5)}}
+  else if(type==='dome'){const f=field((x,y)=>Math.exp(-((rad(x,y)/2600)**2)));ev={left:60,fn:()=>applyField(f,8)}}
+  else if(type==='fold'){fold=foldGeom(cx,cy,opt.foldAng??Math.round(Math.random()*35)*5,seed);const f=foldField(fold);ev={left:60,fn:()=>applyField(f,6)}}
+  else if(type==='volcano'){const f=field((x,y)=>{const r=rad(x,y);return Math.exp(-r/800)-.55*Math.exp(-((r/200)**2))});const c0=cy*N+cx;
+    ev={left:60,fn:e=>{for(let c=0;c<NN;c++)addLava(c,f[c]*14,2);if(e.left%12===0){let c=c0,b=c0;for(let j=0;j<8;j++){const n=c0+NB[j]*3;if(h[n]>h[b])b=n}lavaFlow(b+NB[(Math.random()*8)|0],2)}}}}
+  else if(type==='plateau'){const R=3600,cells=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++){const r=rad(x,y);if(r<R&&!border[y*N+x])cells.push([y*N+x,Math.min(1,(R-r)/700)])}
+    const hs=cells.map(a=>h[a[0]]).sort((a,b)=>a-b),lvl=hs[(hs.length*.7)|0]+40;
+    ev={left:25,fn:()=>{for(const[c,w]of cells){const d=lvl*w+h[c]*(1-w)-h[c];if(d>0)addLava(c,Math.min(8,d),1)}}}}
+  else if(type==='strike'){segs=faultZone(cx,cy,nx,ny,seed,true);ev={left:36,fn:e=>{if(e.left%3===0)shiftSegs(segs,sdir)}}}
+  marks.push({x:cx,y:cy,type,nx,ny,segs,fold,dir:sdir,ttl:running?ev.left:40});
+  if(running)events.push(ev);
+  else{while(ev.left>0){ev.fn(ev);ev.left--}computeRock();route();if(RW.civ)civilization();dirty=true}
+}
+
+/* ---------- persistent sources ---------- */
+const SRC_DEF={
+ fault:{lab:'変動速度',r:[-6,6,.1],d:2,ang:355},
+ graben:{lab:'変動速度',r:[-4,4,.1],d:-1,ang:175},
+ strike:{lab:'ずれ速度',r:[-10,10,.5],d:3,ang:175},
+ volcano:{lab:'噴出／沈降',r:[-10,20,.5],d:4},
+ dome:{lab:'変動速度',r:[-4,4,.1],d:1},
+ fold:{lab:'変動速度',r:[-4,4,.1],d:1.5,ang:175}};
+let sources=[],srcId=0;
+function srcField(z){
+  const cx=z.x,cy=z.y,a=z.ang*Math.PI/180,nx=Math.sin(a),ny=-Math.cos(a);
+  const dist=(x,y)=>((x-cx)*nx+(y-cy)*ny)*DX,rad=(x,y)=>Math.hypot(x-cx,y-cy)*DX;
+  if(z.type==='fault'||z.type==='graben'){z.segs=faultZone(cx,cy,nx,ny,z.seed);return zoneField(z.segs,z.type)}
+  if(z.type==='strike'){z.segs=faultZone(cx,cy,Math.cos(a),Math.sin(a),z.seed,true);return null}
+  if(z.type==='dome')return field((x,y)=>Math.exp(-((rad(x,y)/2600)**2)));
+  if(z.type==='fold'){z.fold=foldGeom(cx,cy,z.ang,z.seed);return foldField(z.fold)}
+  if(z.type==='volcano'){const f=field((x,y)=>{const r=rad(x,y);return Math.exp(-r/800)-.55*Math.exp(-((r/200)**2))});let m=0;for(const v of f)if(v>m)m=v;for(let i=0;i<NN;i++)f[i]/=m;return f}
+  return null;
+}
+function volcFlow(cx,cy){const c0=cy*N+cx;let b=c0;for(let j=0;j<8;j++){const n=c0+NB[j]*3;if(n>=0&&n<NN&&h[n]>h[b])b=n}lavaFlow(b+NB[(Math.random()*8)|0],2)}
+function addSource(type,x,y){
+  x=Math.max(8,Math.min(N-9,x));y=Math.max(8,Math.min(N-9,y));const d=SRC_DEF[type];
+  const z={id:++srcId,type,x,y,ang:type==='strike'?0:d.ang?Math.round(Math.random()*d.ang/5)*5:0,rate:d.d,acc:0,k:0,seed:(Math.random()*2**31)|0};z.f=srcField(z);sources.push(z);renderSrc();
+}
+function applySources(){
+  for(const z of sources){const m=z.rate*DT/1000;if(!m)continue;
+    if(z.type==='strike'){z.acc+=m;while(z.acc>=DX){shiftSegs(z.segs,1);z.acc-=DX}while(z.acc<=-DX){shiftSegs(z.segs,-1);z.acc+=DX}}
+    else if(z.type==='volcano'&&m<0)applyField(z.f,m);
+    else if(z.type==='volcano'){for(let c=0;c<NN;c++)if(z.f[c]>.002)addLava(c,z.f[c]*m,2);z.k+=m;if(z.k>=80){z.k-=80;volcFlow(z.x,z.y)}}
+    else applyField(z.f,m)}
+}
+
+/* ---------- realistic elements ---------- */
+const RF=new Float32Array(NN).fill(1),QM=new Float32Array(NN),HB=new Float32Array(NN);let oroOrder=null,oroDir=-1,rfInfo='';
+function orographic(){
+  if(!RW.oro){if(rfInfo){RF.fill(1);rfInfo=''}return}
+  const to=(P.wdir+180)*Math.PI/180,tx=Math.sin(to),ty=-Math.cos(to),ux=Math.round(tx),uy=Math.round(ty),dl=(ux&&uy)?DX*SQ2:DX;
+  if(oroDir!==P.wdir){oroDir=P.wdir;const idx=Array.from({length:NN},(_,i)=>i);idx.sort((a,b)=>((a%N)*tx+((a/N)|0)*ty)-((b%N)*tx+((b/N)|0)*ty));oroOrder=Int32Array.from(idx)}
+  let sum=0;
+  for(let i=0;i<NN;i++){const c=oroOrder[i],x=c%N,y=(c/N)|0,px=x-ux,py=y-uy;
+    if(px<0||py<0||px>=N||py>=N||h[c]<=slNow){QM[c]=1;RF[c]=.6;sum+=RF[c];continue}
+    const up=py*N+px,qi=QM[up],lift=Math.max(0,(h[c]-h[up])/dl),pr=qi*(.35+9*lift);
+    RF[c]=pr;QM[c]=Math.max(.05,Math.min(1,qi-pr*.025+.002));sum+=pr}
+  const mean=sum/NN||1;for(let c=0;c<NN;c++)QM[c]=RF[c]/mean;
+  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const c=y*N+x;RF[c]=(QM[c]*4+QM[c-1]+QM[c+1]+QM[c-N]+QM[c+N])/8}
+  for(let c=0;c<NN;c++)RF[c]=Math.max(.15,Math.min(4,RF[c]));
+  const smp=[];for(let i=0;i<500;i++){const c=(Math.random()*NN)|0;if(h[c]>slNow+50)smp.push(RF[c])}smp.sort((a,b)=>a-b);
+  rfInfo=smp.length>20?`降水 多い所×${smp[(smp.length*.95)|0].toFixed(1)}・少ない所×${smp[(smp.length*.05)|0].toFixed(1)}`:'';
+}
+function climate(){
+  if(RW.cycle){const f=(t%1e5)/1e5;coldNow=f<.9?f/.9:(1-f)/.1}else coldNow=0;
+  elaNow=P.ela-900*coldNow;slNow=-120*coldNow;
+}
+function weathering(){
+  if(!RW.chem)return;
+  for(let c=0;c<NN;c++){if(border[c]||h[c]<=slNow||ice[c]>2)continue;
+    const T=15-.0065*h[c]-6*coldNow;if(T<=0)continue;
+    const top=lava[c]>.3?lavaRock[c]:bedrock(c%N,(c/N)|0,h[c]-sed[c]-lava[c]-U[c]),kc=ROCKS[top].kc;
+    const w=.45*(T/15)*Math.min(2.5,RF[c])*kc*Math.exp(-sed[c]/2);if(w<=0)continue;
+    if(lava[c]>0)lava[c]-=Math.min(lava[c],w);
+    if(top===3){h[c]-=w*.6;sed[c]+=w*.4}else sed[c]+=w}
+}
+function landslides(force){
+  if(!RW.slide&&!force)return 0;
+  if(!force&&Math.random()>1/25)return 0;
+  const cand=[];
+  for(let i=0;i<6000*AF;i++){const x=14+((Math.random()*(N-28))|0),y=14+((Math.random()*(N-28))|0),c=y*N+x;if(border[c]||ice[c]>2||h[c]<=slNow+5)continue;
+    let bs=0;for(let j=0;j<8;j++){const v=(h[c]-h[c+NB[j]])/ND[j];if(v>bs)bs=v}
+    const crit=ROCKS[RK[c]].sc*.55*(1+fz[c]),wet=Math.min(1,Math.log(Math.max(1,acc[c]/AREA))/5);
+    const sc=bs/(crit*(1-.4*wet));if(sc>1)cand.push([sc,x,y])}
+  cand.sort((a,b)=>b[0]-a[0]);const done=[];let n=0;
+  for(const[,sx,sy]of cand){if(n>=3)break;if(done.some(([dx,dy])=>Math.hypot(dx-sx,dy-sy)<25))continue;done.push([sx,sy]);n++;
+    const R0=7+Math.random()*9,s0=sy*N+sx,crit=ROCKS[RK[s0]].sc*.3,D=(12+Math.random()*22)*Math.min(1.6,.6+ROCKS[RK[s0]].kf*.5);
+    const seen=new Set([s0]),reg=[s0];
+    for(let i=0;i<reg.length;i++){const c=reg[i];for(let j=0;j<8;j++){const m=c+NB[j];if(seen.has(m)||border[m])continue;seen.add(m);
+      const mx=m%N,my=(m/N)|0;if(Math.hypot(mx-sx,my-sy)>R0)continue;let bs=0;for(let k=0;k<8;k++){const v=(h[m]-h[m+NB[k]])/ND[k];if(v>bs)bs=v}if(bs>crit)reg.push(m)}}
+    if(reg.length<6)continue;
+    let V=0,toe=reg[0];
+    for(const c of reg){const r=Math.hypot(c%N-sx,((c/N)|0)-sy)/R0,d=D*Math.max(0,1-r*r);h[c]-=d;strip(c,d);V+=d;if(h[c]<h[toe])toe=c}
+    let c=toe;
+    for(let k=0;k<120&&V>.01;k++){let best=-1,bv=h[c];for(let j=0;j<8;j++){const m=c+NB[j];if(h[m]<bv){bv=h[m];best=m}}
+      const S=best>=0?(h[c]-bv)/DX:0,f=best<0?1:S<.08?.5:S<.2?.18:.04,d=Math.min(V*f,25);
+      const sp=[c,...NB.map(o=>c+o)].filter(m=>m>=0&&m<NN&&!border[m]);for(const m of sp){const dd=d/sp.length*(m===c?2:.875);h[m]+=dd;sed[m]+=dd}
+      V-=d;if(best<0||border[best])break;c=best}
+    if(V>.01){for(const m of [c,...NB.map(o=>c+o)])if(m>=0&&m<NN&&!border[m]){h[m]+=V/9;sed[m]+=V/9}}
+    marks.push({x:sx,y:sy,type:'slide',ttl:30})}
+  slideCount+=n;slideLast=n;return n;
+}
+const CD=new Float32Array(NN),FI=new Int32Array((N+1)*(N+1));
+function civilization(){
+  LU.fill(0);civSites=[];if(!RW.civ){civInfo='';return}
+  const W=P.rain,M=N+1;
+  // distance (cells) to large rivers or coast, chamfer
+  for(let c=0;c<NN;c++){const aN=acc[c]/(AREA*P.rain);CD[c]=(aN>1500&&h[c]>slNow)||(h[c]<=slNow+.01&&!border[c])?0:1e9}
+  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const c=y*N+x;CD[c]=Math.min(CD[c],CD[c-1]+1,CD[c-N]+1,CD[c-N-1]+1.41,CD[c-N+1]+1.41)}
+  for(let y=N-2;y>0;y--)for(let x=N-2;x>0;x--){const c=y*N+x;CD[c]=Math.min(CD[c],CD[c+1]+1,CD[c+N]+1,CD[c+N+1]+1.41,CD[c+N-1]+1.41)}
+  const slope=c=>{const x=c%N,y=(c/N)|0;if(x<1||y<1||x>N-2||y>N-2)return 90;return Math.atan(Math.hypot(h[c+1]-h[c-1],h[c+N]-h[c-N])/(2*DX))*57.3};
+  const T=c=>15-.0065*h[c]-6*coldNow,wet=c=>W*RF[c];
+  const farm=new Uint8Array(NN),SL=new Float32Array(NN);
+  for(let c=0;c<NN;c++){SL[c]=slope(c);if(border[c]||h[c]<=slNow+1||ice[c]>2||(on.water&&lk[c]>.5))continue;
+    if(SL[c]<5&&T(c)>6&&wet(c)>.35)farm[c]=1}
+  FI.fill(0);for(let y=0;y<N;y++){let r=0;for(let x=0;x<N;x++){r+=farm[y*N+x];FI[(y+1)*M+x+1]=FI[y*M+x+1]+r}}
+  const box=(x,y,R)=>{const x0=Math.max(0,x-R),y0=Math.max(0,y-R),x1=Math.min(N,x+R+1),y1=Math.min(N,y+R+1);return FI[y1*M+x1]-FI[y0*M+x1]-FI[y1*M+x0]+FI[y0*M+x0]};
+  const cand=[];
+  for(let y=6;y<N-6;y+=2)for(let x=6;x<N-6;x+=2){const c=y*N+x;if(!farm[c]||CD[c]>3||SL[c]>2.5)continue;const sc=box(x,y,14)*(T(c)/15)*Math.min(1.3,wet(c));if(sc>90)cand.push([sc,x,y])}
+  cand.sort((a,b)=>b[0]-a[0]);
+  const pros=1-.6*coldNow;let cityC=0,farmC=0,pastC=0;
+  for(const[sc,x,y]of cand){if(civSites.length>=Math.round(6*AF))break;if(civSites.some(q=>Math.hypot(q.x-x,q.y-y)<45))continue;
+    const r=Math.min(11,(2+Math.sqrt(sc)/2.6)*pros);if(r<2)continue;civSites.push({x,y,r})}
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=y*N+x;if(border[c]||h[c]<=slNow+1||ice[c]>2||(on.water&&lk[c]>.5))continue;
+    const nz=fbm(x/22,y/22,77),nz2=fbm(x/9,y/9,78);let dmin=1e9,rr=0;for(const q of civSites){const d=Math.hypot(q.x-x,q.y-y)*(.7+.6*nz2)-q.r*(.5+nz);if(d<dmin){dmin=d;rr=q.r}}
+    const hv=hash(x,y,3);
+    if(dmin<0&&SL[c]<7&&hv>.08){LU[c]=3;cityC++;continue}
+    if(farm[c]&&dmin<(34*pros+rr)*(.45+1.1*nz)){LU[c]=1;farmC++;continue}
+    const tc=T(c);if(SL[c]<14&&tc>0&&(tc<9||wet(c)<.5)&&dmin<70){LU[c]=2;pastC++}}
+  const pop=Math.round((cityC*AREA/1e6*6000+farmC*AREA/1e6*150+pastC*AREA/1e6*15)/1e4*10)/10;
+  civInfo=civSites.length?`都市 ${civSites.length}・農地 ${(farmC*AREA/1e6).toFixed(0)} km²・牧場 ${(pastC*AREA/1e6).toFixed(0)} km²・人口 約${pop}万人`:'都市なし（平地・水・暖かさが不足）';
+}
+function isostasy(){
+  if(!RW.iso)return;const B=16,NB2=N/B,cg=new Float32Array(NB2*NB2),cg2=new Float32Array(NB2*NB2);
+  for(let c=0;c<NN;c++){if(border[c])continue;const x=c%N,y=(c/N)|0;cg[((y/B)|0)*NB2+((x/B)|0)]+=HB[c]-h[c]}
+  for(let i=0;i<cg.length;i++)cg[i]/=B*B;
+  for(let it=0;it<3;it++){for(let y=0;y<NB2;y++)for(let x=0;x<NB2;x++){let s2=0,n=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=NB2||Y>=NB2)continue;s2+=cg[Y*NB2+X];n++}cg2[y*NB2+x]=s2/n}cg.set(cg2)}
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=y*N+x;if(border[c])continue;
+    const gx=Math.max(0,Math.min(NB2-1.001,(x+.5)/B-.5)),gy=Math.max(0,Math.min(NB2-1.001,(y+.5)/B-.5)),i=gx|0,j=gy|0,fx=gx-i,fy=gy-j;
+    const v=cg[j*NB2+i]*(1-fx)*(1-fy)+cg[j*NB2+i+1]*fx*(1-fy)+cg[(j+1)*NB2+i]*(1-fx)*fy+cg[(j+1)*NB2+i+1]*fx*fy;
+    const u=.82*v*taper[c];h[c]+=u;U[c]+=u}
+}
+
+/* ---------- step ---------- */
+function step(){
+  for(const ev of events){ev.fn(ev);ev.left--}events=events.filter(e=>e.left>0);
+  applySources();
+  for(const m of marks)m.ttl--;marks=marks.filter(m=>m.ttl>0);
+  if(P.up!==0)for(let c=0;c<NN;c++){if(border[c])continue;const u=P.up*taper[c];h[c]+=u;U[c]+=u}
+  climate();
+  if(RW.iso)HB.set(h);
+  computeRock();
+  if(RW.oro&&(oroDir!==P.wdir||(t/DT)%5===0||!rfInfo))orographic();else if(!RW.oro&&rfInfo)orographic();
+  route();
+  if(on.ice)glacial();else ice.fill(0);
+  frost();
+  weathering();
+  if(on.aval)avalanche();
+  if(on.water){fluvial();diffuse()}
+  if(on.wind)wind();
+  landslides(false);
+  if(RW.civ&&(t/DT)%5===0)civilization();
+  thermal();
+  isostasy();
+  for(const c of borderList){
+    if(baseB[c]>0){const x=c%N,y=(c/N)|0,inn=x===0?c+1:x===N-1?c-1:y===0?c+N:y===N-1?c-N:-1;
+      if(inn>=0&&!border[inn]){const v=Math.min(baseB[c],h[inn]);baseB[c]=v;h[c]=v}else h[c]=baseB[c]}
+    else h[c]=Math.min(baseB[c],slNow);
+    sed[c]=0;lava[c]=0;U[c]=0}
+  t+=DT;dirty=true;
+}
+
+/* ---------- waterfalls & peaks ---------- */
+const PKMAX=Math.round(8*Math.sqrt(AF));const FALL=new Uint8Array(NN);let fallCount=0,peaks=[];
+function findFalls(){FALL.fill(0);fallCount=0;if(!on.water)return;const ar=AREA*P.rain;
+  for(let c=0;c<NN;c++){const r=rec[c];if(r<0||h[c]<=slNow+1||lk[c]>.5||ice[c]>2||h[c]>elaNow)continue;if(acc[c]/ar<300)continue;
+    if((h[c]-h[r])/rd[c]>.3){FALL[c]=1;fallCount++}}}
+function findPeaks(){
+  peaks=[];if(!P.peaks)return;const cand=[];
+  for(let y=16;y<N-16;y++)for(let x=16;x<N-16;x++){const c=y*N+x,v=h[c];if(v<=slNow+80||border[c])continue;let mx=true;for(let j=0;j<8;j++)if(h[c+NB[j]]>v){mx=false;break}if(mx)cand.push(c)}
+  cand.sort((a,b)=>h[b]-h[a]);
+  for(const c of cand){if(peaks.length>=PKMAX)break;const x=c%N,y=(c/N)|0;if(peaks.some(q=>Math.hypot(q.x-x,q.y-y)<28))continue;
+    let lo=Infinity;for(let k=0;k<24;k++){const a=k/24*Math.PI*2,sx=Math.round(x+Math.cos(a)*16),sy=Math.round(y+Math.sin(a)*16);if(sx<10||sy<10||sx>=N-10||sy>=N-10)continue;lo=Math.min(lo,h[sy*N+sx])}
+    if(h[c]-lo<100)continue;peaks.push({x,y,h:h[c]})}
+}
+
+/* ---------- GPU renderer (WebGL2) ---------- */
+let GPU=null;
+const FS=`#version 300 es
+precision highp float;precision highp int;precision highp sampler2D;
+uniform sampler2D d0,d1;uniform int N,mode;uniform float K,DX,SD,IK,hmax,ela,sl;uniform bool rivers,water,wind,contour;uniform vec3 rockc[8];
+out vec4 o;
+float H(ivec2 p){return texelFetch(d0,clamp(p,ivec2(0),ivec2(N-1)),0).r;}
+vec4 S(sampler2D t,vec2 g){g=clamp(g,vec2(0),vec2(float(N-1)));ivec2 i=ivec2(floor(g));vec2 f=g-vec2(i);ivec2 j=min(i+1,ivec2(N-1));
+ return mix(mix(texelFetch(t,i,0),texelFetch(t,ivec2(j.x,i.y),0),f.x),mix(texelFetch(t,ivec2(i.x,j.y),0),texelFetch(t,j,0),f.x),f.y);}
+float Hb(vec2 g){return S(d0,g).r;}
+float hs1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn1(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs1(i),hs1(i+vec2(1,0)),f.x),mix(hs1(i+vec2(0,1)),hs1(i+vec2(1,1)),f.x),f.y);}
+vec3 tintc(float v){v=clamp(v,0.,1.);
+ if(v<.12)return mix(vec3(96,158,110),vec3(168,196,122),v/.12);
+ if(v<.3)return mix(vec3(168,196,122),vec3(227,212,139),(v-.12)/.18);
+ if(v<.55)return mix(vec3(227,212,139),vec3(196,146,92),(v-.3)/.25);
+ if(v<.8)return mix(vec3(196,146,92),vec3(155,123,107),(v-.55)/.25);
+ return mix(vec3(155,123,107),vec3(246,246,246),(v-.8)/.2);}
+void main(){
+ vec2 g=vec2(gl_FragCoord.x,float(N)*K-gl_FragCoord.y)/K-.5;
+ ivec2 p=clamp(ivec2(floor(g+.5)),ivec2(0),ivec2(N-1));
+ vec4 a=S(d0,g),b=S(d1,g),bn=texelFetch(d1,p,0);b.b=bn.b;b.g=bn.g;float h0=a.r;
+ int x=p.x,y=p.y;
+ float gx=(Hb(g+vec2(.5,0))-Hb(g-vec2(.5,0)))/DX,gy=(Hb(g+vec2(0,.5))-Hb(g-vec2(0,.5)))/DX;
+ float slope=degrees(atan(length(vec2(gx,gy))));
+ const int RAD[8]=int[8](1,2,3,5,7,10,14,19);
+ const ivec2 DIR[8]=ivec2[8](ivec2(-1,-1),ivec2(0,-1),ivec2(1,-1),ivec2(-1,0),ivec2(1,0),ivec2(-1,1),ivec2(0,1),ivec2(1,1));
+ float po=0.,ne=0.;
+ for(int d=0;d<8;d++){ivec2 o2=DIR[d];float dl=(o2.x!=0&&o2.y!=0)?DX*1.41421356:DX;float mx=-1e9,mn=1e9;bool f=false;
+  for(int r=0;r<8;r++){ivec2 q=p+o2*RAD[r];if(q.x<0||q.y<0||q.x>=N||q.y>=N)break;float tt=(texelFetch(d0,q,0).r-h0)/(float(RAD[r])*dl);mx=max(mx,tt);mn=min(mn,tt);f=true;}
+  if(!f){po+=90.;ne+=90.;continue;}po+=90.-degrees(atan(mx));ne+=90.+degrees(atan(mn));}
+ float I=(po-ne)/16.,sat=min(1.,slope/SD);vec3 col;
+ if(mode==0)col=vec3(255.-sat*59.,255.-sat*217.,255.-sat*227.);
+ else if(mode==1){col=rockc[int(b.g+.5)];col=mix(col,vec3(200,50,35),sat*.25);}
+ else if(mode==2){col=tintc(h0/max(1500.,hmax));col=mix(col,vec3(196,38,28),sat*.65);}
+ if(mode==3){
+  float tl=ela-450.,jit=(vn1(g*.7)*.6+vn1(g*2.3)*.4-.5)*70.,he=h0+jit;
+  float wt=b.a,dry=1.-smoothstep(.3,.85,wt),fr=smoothstep(.75,1.25,wt);
+  vec3 low=mix(mix(vec3(96,134,64),vec3(58,96,50),fr),vec3(184,168,112),dry);
+  if(he<tl)col=mix(low,mix(vec3(70,104,56),vec3(150,138,100),dry),smoothstep(tl*.45,tl,he)*.6);
+  else{float f=min(1.,(he-tl)/350.);col=vec3(56.+92.*f,98.+42.*f,52.+56.*f);}
+  int lv=int(b.b+.5),lu=lv&15;bool fall=lv>=16;float hh=vn1(g/2.5);
+  if(lu==3)col=mix(vec3(150,146,142),vec3(118,112,110),hh);else if(lu==1)col=mix(vec3(150,168,84),vec3(196,178,108),hh);else if(lu==2)col=vec3(156,176,100);
+  if(a.b>1.5&&slope<20.&&(wind||b.r>40.||a.b>8.))col=mix(col,vec3(208,192,148),min(1.,(a.b-1.5)/4.)*(wind?1.:.6));
+  col=mix(col,vec3(124,98,76),clamp((slope-36.)/14.,0.,1.));
+  if(he>ela){float lim=50.+(he-ela)*.07;col=mix(col,vec3(246,248,252),clamp((lim-slope)/16.,0.,1.)*min(1.,(he-ela)/80.));}
+  if(fall&&water)col=vec3(236,244,248);
+  float nz=1./length(vec3(gx,gy,1.)),hs=max(0.,(gx*.5+gy*.5+.707)*nz);col*=max(.25,.5+.7*hs+I*.006);
+ }else{float v=clamp(1.+I*IK,.15,1.7);if(v<1.)col*=v;else col=mix(col,vec3(255),min(1.,(v-1.)*1.1));}
+ bool frz=a.g>2.||h0>ela;
+ if(h0<=sl+.01)col=mix(col,vec3(70,130,190),.85);else if(water&&a.a>2.)col=mix(col,frz?vec3(226,236,244):vec3(80,150,215),.7);
+ if(rivers&&water&&!frz&&b.r>120.)col=mix(col,vec3(30,100,200),min(.9,log(b.r/120.)/2.5));
+ if(a.g>2.)col=mix(col,vec3(232,244,255),min(.85,a.g/70.));
+ if(contour&&h0>sl){float e=1./K,hx=Hb(g+vec2(e,0)),hy=Hb(g+vec2(0,e)),c0=floor(h0/200.);bool ln=floor(hx/200.)!=c0||floor(hy/200.)!=c0;
+  if(ln){bool ix=floor(h0/1000.)!=floor(hx/1000.)||floor(h0/1000.)!=floor(hy/1000.);col=mix(col,vec3(110,62,30),ix?.85:.55);}}
+ o=vec4(clamp(col,0.,255.)/255.,1.);
+}`;
+const KX=N>=768?2:N>=544?3:4;
+const FS2=`#version 300 es
+precision highp float;precision highp int;precision highp sampler2D;
+uniform sampler2D d0,d1;uniform int N;uniform float K,DX,ela,sl;uniform bool wind,water,contour;
+out vec4 o;
+vec4 S(sampler2D t,vec2 g){g=clamp(g,vec2(0),vec2(float(N-1)));ivec2 i=ivec2(floor(g));vec2 f=g-vec2(i);ivec2 j=min(i+1,ivec2(N-1));
+ return mix(mix(texelFetch(t,i,0),texelFetch(t,ivec2(j.x,i.y),0),f.x),mix(texelFetch(t,ivec2(i.x,j.y),0),texelFetch(t,j,0),f.x),f.y);}
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int k=0;k<5;k++){v+=a*vn(p);p*=2.03;a*=.5;}return v;}
+void main(){
+ float M=float(N)*K;vec2 g=vec2(gl_FragCoord.x,M-gl_FragCoord.y)/K-.5;
+ vec4 a=S(d0,g),b=S(d1,g);float h0=a.r;
+ float gx=(S(d0,g+vec2(.5,0)).r-S(d0,g-vec2(.5,0)).r)/DX,gy=(S(d0,g+vec2(0,.5)).r-S(d0,g-vec2(0,.5)).r)/DX;
+ float gl=length(vec2(gx,gy)),slope=degrees(atan(gl));
+ float lap=(S(d0,g+vec2(2,0)).r+S(d0,g-vec2(2,0)).r+S(d0,g+vec2(0,2)).r+S(d0,g-vec2(0,2)).r-4.*h0)/(8.*DX);
+ vec2 w=g*DX;float n1=fbm(w/900.),n2=fbm(w/110.),n3=vn(w/16.),n4=vn(w/5.);
+ float tl=ela-450.,he=h0+(n1-.5)*140.;
+ float wt=b.a,dry=1.-smoothstep(.3,.85,wt+(n2-.5)*.15);
+ vec3 grass=mix(mix(vec3(112,138,66),vec3(84,114,50),n2),mix(vec3(188,170,112),vec3(166,150,98),n2),dry);
+ if(wt<.3)grass=mix(grass,vec3(204,184,140)*(.92+.12*n3),smoothstep(.3,.15,wt));
+ vec3 forest=mix(vec3(50,78,40),vec3(28,50,28),smoothstep(.35,.65,n3)*.7+n4*.3);
+ float fd=smoothstep(.7,1.15,wt+(n2-.5)*.35+min(slope,25.)*.006)*(1.-smoothstep(tl-60.,tl+90.,he));
+ vec3 col=mix(grass,forest,fd);
+ ivec2 ip=clamp(ivec2(g+.5),ivec2(0),ivec2(N-1));int lv=int(texelFetch(d1,ip,0).b+.5),lu=lv&15;bool fall=lv>=16;
+ if(lu==1){vec2 q=w/vec2(110.,80.);vec2 fq=floor(q);float hv=hs(fq);vec3 fc=hv<.3?vec3(116,150,58):hv<.55?vec3(198,180,104):hv<.75?vec3(140,118,80):vec3(158,170,72);
+   fc*=.93+.12*vn(w/4.);vec2 e2=fract(q);if(min(min(e2.x,e2.y),min(1.-e2.x,1.-e2.y))<.04)fc=vec3(92,110,60);col=fc;}
+ else if(lu==2){col=mix(vec3(150,172,92),vec3(128,154,80),n2)*(.95+.08*n4);}
+ else if(lu==3){vec2 q=w/46.;vec2 e2=fract(q);float hv=hs(floor(q));vec3 rf=hv<.4?vec3(178,170,162):hv<.7?vec3(128,120,116):vec3(170,96,74);
+   col=min(min(e2.x,e2.y),min(1.-e2.x,1.-e2.y))<.13?vec3(84,84,88):rf*(.9+.15*vn(w/3.));}
+ vec3 alp=mix(vec3(124,124,84),vec3(142,134,112),n2),scree=vec3(150,143,132)*(.82+.3*n3);
+ if(lu==0)col=mix(col,alp,smoothstep(tl-60.,tl+90.,he));col=mix(col,scree,smoothstep(tl+250.,tl+750.,he)*.85);
+ vec3 rock=mix(vec3(116,103,90),vec3(84,79,76),vn(vec2(w.x/60.+w.y/90.,h0/9.)))*(.9+.2*n4);
+ col=mix(col,rock,smoothstep(31.,45.,slope+(n2-.5)*12.)*(lu==3?0.:1.));
+ if(a.b>1.5&&slope<18.&&(wind||b.r>40.||a.b>8.))col=mix(col,wind?vec3(216,196,152)*(.92+.12*n3):vec3(170,160,132)*(.9+.2*n4),min(1.,(a.b-1.5)/4.)*(wind?1.:.75));
+ float north=gl>1e-4?gy/gl:0.;
+ if(he>ela-150.){float lim=48.+(he-ela)*.07+north*10.;float sn=clamp((lim-slope)/14.,0.,1.)*smoothstep(ela-150.,ela+120.,he+north*70.);col=mix(col,vec3(240,244,250)*(.96+.06*n3),sn);}
+ if(a.g>2.)col=mix(col,vec3(206,222,236)*(.94+.1*n2),min(.92,a.g/40.));
+ bool frz=a.g>2.||h0>ela+50.;
+ if(water&&!frz&&b.r>300.)col=mix(col,vec3(72,100,112),min(.85,log(b.r/300.)/2.));
+ if(water&&a.a>2.)col=mix(col,frz?vec3(222,234,244):vec3(50,86,110),.9);
+ if(fall&&water&&b.r>200.)col=mix(col,vec3(238,244,248)*(.9+.12*vn(vec2(w.x/4.,w.y/14.))),.92);
+ if(h0<=sl+.01)col=vec3(40,78,104);
+ col*=clamp(1.-lap*3.,.72,1.08);
+ if(contour&&h0>sl){float c0=floor(h0/200.),e=1./K;float cx=floor(S(d0,g+vec2(e,0)).r/200.),cy=floor(S(d0,g+vec2(0,e)).r/200.);
+  if(cx!=c0||cy!=c0){bool ix=floor(h0/1000.)!=floor(S(d0,g+vec2(e,0)).r/1000.)||floor(h0/1000.)!=floor(S(d0,g+vec2(0,e)).r/1000.);col=mix(col,vec3(110,62,30),ix?.8:.5);}}
+ o=vec4(clamp(col,0.,255.)/255.,1.);
+}`;
+function initGPU(){
+  try{
+    const cv=document.createElement('canvas');cv.width=cv.height=N*KX;
+    const gl=cv.getContext('webgl2',{preserveDrawingBuffer:true,antialias:false,premultipliedAlpha:false});if(!gl)return;
+    const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
+    const pr=gl.createProgram();
+    gl.attachShader(pr,sh(gl.VERTEX_SHADER,`#version 300 es
+void main(){vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));gl_Position=vec4(P[gl_VertexID],0,1);}`));
+    gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));
+    const mk=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);
+      for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,N,N,0,gl.RGBA,gl.FLOAT,null);return t};
+    const pr2=gl.createProgram();
+    gl.attachShader(pr2,sh(gl.VERTEX_SHADER,`#version 300 es
+void main(){vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));gl_Position=vec4(P[gl_VertexID],0,1);}`));
+    gl.attachShader(pr2,sh(gl.FRAGMENT_SHADER,FS2));gl.linkProgram(pr2);if(!gl.getProgramParameter(pr2,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr2));
+    const u2={};for(const n of ['d0','d1','N','K','DX','ela','sl','wind','water','contour'])u2[n]=gl.getUniformLocation(pr2,n);
+    const t0=mk(),t1=mk(),u={};
+    for(const n of ['d0','d1','N','mode','K','DX','SD','IK','hmax','ela','sl','rivers','water','wind','contour','rockc'])u[n]=gl.getUniformLocation(pr,n);
+    GPU={gl,cv,pr,pr2,u2,t0,t1,u,b0:new Float32Array(NN*4),b1:new Float32Array(NN*4),rc:new Float32Array(RGB.flat())};
+    const info=gl.getExtension('WEBGL_debug_renderer_info');GPU.name=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'WebGL2';
+  }catch(err){console.warn('GPU描画を使えません',err);GPU=null}
+}
+function paintGPU(SD,IK,hmax){
+  try{
+    const {gl,u,b0,b1}=GPU,ar=AREA*P.rain;findFalls();
+    for(let c=0;c<NN;c++){const k=c*4;b0[k]=h[c];b0[k+1]=ice[c];b0[k+2]=sed[c];b0[k+3]=lk[c];b1[k]=acc[c]/ar;b1[k+1]=RK[c];b1[k+2]=LU[c]+(FALL[c]?16:0);b1[k+3]=P.rain*RF[c]}
+    const M0=N*KX;gl.viewport(0,0,M0,M0);gl.useProgram(GPU.pr);gl.uniform1f(u.K,KX);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,GPU.t0);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,N,N,gl.RGBA,gl.FLOAT,b0);
+    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,GPU.t1);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,N,N,gl.RGBA,gl.FLOAT,b1);
+    gl.uniform1i(u.d0,0);gl.uniform1i(u.d1,1);gl.uniform1i(u.N,N);gl.uniform1i(u.mode,['rrim','geo','tint','real'].indexOf(P.view));
+    gl.uniform1f(u.DX,DX);gl.uniform1f(u.SD,SD);gl.uniform1f(u.IK,IK);gl.uniform1f(u.hmax,hmax);gl.uniform1f(u.ela,elaNow);gl.uniform1f(u.sl,slNow);
+    gl.uniform1i(u.rivers,P.rivers?1:0);gl.uniform1i(u.contour,P.contour?1:0);gl.uniform1i(u.water,on.water?1:0);gl.uniform1i(u.wind,on.wind?1:0);gl.uniform3fv(u.rockc,GPU.rc);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    if(tex.width!==M0)tex.width=tex.height=M0;tctx.clearRect(0,0,M0,M0);tctx.drawImage(GPU.cv,0,0);
+    if(P.view==='real'){const M=N*KX,u2=GPU.u2;gl.viewport(0,0,M,M);gl.useProgram(GPU.pr2);
+      gl.uniform1i(u2.d0,0);gl.uniform1i(u2.d1,1);gl.uniform1i(u2.N,N);gl.uniform1f(u2.K,KX);gl.uniform1f(u2.DX,DX);gl.uniform1f(u2.ela,elaNow);gl.uniform1f(u2.sl,slNow);
+      gl.uniform1i(u2.wind,on.wind?1:0);gl.uniform1i(u2.contour,P.contour?1:0);gl.uniform1i(u2.water,on.water?1:0);gl.drawArrays(gl.TRIANGLES,0,3);
+      if(tex3.width!==M){tex3.width=tex3.height=M}t3ctx.drawImage(GPU.cv,0,0);albedoHi=true}
+    return true;
+  }catch(err){console.warn(err);GPU=null;return false}
+}
+
+/* ---------- rendering ---------- */
+const tex=document.createElement('canvas');tex.width=tex.height=N;const tctx=tex.getContext('2d');
+const tex3=document.createElement('canvas');tex3.width=tex3.height=N;const t3ctx=tex3.getContext('2d');let albedoHi=false;const img=tctx.createImageData(N,N);
+const RAD=[1,2,3,5,7,10,14,19];
+const TINT=[[0,[96,158,110]],[.12,[168,196,122]],[.3,[227,212,139]],[.55,[196,146,92]],[.8,[155,123,107]],[1,[246,246,246]]];
+function tint(v){v=Math.max(0,Math.min(1,v));for(let i=1;i<TINT.length;i++)if(v<=TINT[i][0]){const[a,ca]=TINT[i-1],[b,cb]=TINT[i],f=(v-a)/(b-a);return ca.map((x,k)=>x+(cb[k]-x)*f)}return TINT[5][1]}
+const mix=(c,d,a)=>{c[0]+=(d[0]-c[0])*a;c[1]+=(d[1]-c[1])*a;c[2]+=(d[2]-c[2])*a};
+function paint(){
+  climate();
+  const D=img.data;let hmax=1;for(let c=0;c<NN;c++)if(h[c]>hmax)hmax=h[c];
+  const col=[0,0,0];let smp=[];for(let i=0;i<600;i++){const c=(Math.random()*NN)|0,x=c%N;if(x<1||x>N-2||c<N||c>=NN-N)continue;smp.push(Math.hypot(h[c+1]-h[c-1],h[c+N]-h[c-N])/(2*DX))}
+  smp.sort((a,b)=>a-b);const p95=Math.atan(smp[(smp.length*.95)|0]||0)*57.2958,SD=Math.max(6,Math.min(42,p95*1.1)),IK=.045*Math.min(4,42/SD);
+  computeRock();
+  if(!(GPU&&paintGPU(SD,IK,hmax))){if(tex.width!==N)tex.width=tex.height=N;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const c=y*N+x,h0=h[c];
+    const xl=x>0?x-1:x,xr=x<N-1?x+1:x,yu=y>0?y-1:y,yd=y<N-1?y+1:y;
+    const gx=(h[y*N+xr]-h[y*N+xl])/((xr-xl)*DX),gy=(h[yd*N+x]-h[yu*N+x])/((yd-yu)*DX);
+    const slope=Math.atan(Math.hypot(gx,gy))*57.2958;
+    let po=0,ne=0;
+    for(let d=0;d<8;d++){const ox=OX[d],oy=OY[d],dl=ND[d];let mx=-1e9,mn=1e9;
+      for(const r of RAD){const sx=x+ox*r,sy=y+oy*r;if(sx<0||sy<0||sx>=N||sy>=N)break;const tt=(h[sy*N+sx]-h0)/(r*dl);if(tt>mx)mx=tt;if(tt<mn)mn=tt}
+      if(mx===-1e9){po+=90;ne+=90;continue}po+=90-Math.atan(mx)*57.2958;ne+=90+Math.atan(mn)*57.2958}
+    const I=(po-ne)/16,sat=Math.min(1,slope/SD);
+    if(P.view==='rrim'){col[0]=255-sat*59;col[1]=255-sat*217;col[2]=255-sat*227}
+    else if(P.view==='geo'){const g=RGB[RK[c]];col[0]=g[0];col[1]=g[1];col[2]=g[2];mix(col,[200,50,35],sat*.25)}
+    else if(P.view==='tint'){const g=tint(h0/Math.max(1500,hmax));col[0]=g[0];col[1]=g[1];col[2]=g[2];mix(col,[196,38,28],sat*.65)}
+    if(P.view==='real'){
+      const tl=elaNow-450,jit=(hash(x,y,7)-.5)*70,he=h0+jit;
+      if(he<tl*.45){col[0]=86;col[1]=128;col[2]=62}else if(he<tl){const f=(he-tl*.45)/(tl*.55);col[0]=86-30*f;col[1]=128-30*f;col[2]=62-10*f}
+      else{const f=Math.min(1,(he-tl)/350);col[0]=56+92*f;col[1]=98+42*f;col[2]=52+56*f}
+      if(sed[c]>1.5&&slope<20&&(on.wind||acc[c]/(AREA*P.rain)>40||sed[c]>8))mix(col,[208,192,148],Math.min(1,(sed[c]-1.5)/4)*(on.wind?1:.6));
+      mix(col,[124,98,76],Math.max(0,Math.min(1,(slope-36)/14)));
+      if(he>elaNow){const lim=50+(he-elaNow)*.07;mix(col,[246,248,252],Math.max(0,Math.min(1,(lim-slope)/16))*Math.min(1,(he-elaNow)/80))}
+      const nz=1/Math.hypot(gx,gy,1),hs=Math.max(0,(gx*.5+gy*.5+.707)*nz);
+      const v=Math.max(.25,.5+.7*hs+I*.006);col[0]*=v;col[1]*=v;col[2]*=v;
+    }else{
+    const v=Math.max(.15,Math.min(1.7,1+I*IK));
+    if(v<1){col[0]*=v;col[1]*=v;col[2]*=v}else mix(col,[255,255,255],Math.min(1,(v-1)*1.1));}
+    if(h0<=slNow+.01)mix(col,[70,130,190],.85);
+    else if(on.water&&lk[c]>2)mix(col,[80,150,215],.7);
+    if(P.rivers&&on.water&&ice[c]<=2&&h0<=elaNow){const a=acc[c]/(AREA*P.rain);if(a>120)mix(col,[30,100,200],Math.min(.9,Math.log(a/120)/2.5))}
+    if(ice[c]>2)mix(col,[232,244,255],Math.min(.85,ice[c]/70));
+    const k=c*4;D[k]=col[0];D[k+1]=col[1];D[k+2]=col[2];D[k+3]=255}
+  tctx.putImageData(img,0,0);albedoHi=false;if(tex3.width!==N)tex3.width=tex3.height=N;t3ctx.drawImage(tex,0,0)}
+  findPeaks();drawMap();
+}
+const VZ={z:1,x0:0,y0:0};
+function clampView(){VZ.z=Math.max(1,Math.min(12,VZ.z));const span=N/VZ.z;VZ.x0=Math.max(0,Math.min(N-span,VZ.x0));VZ.y0=Math.max(0,Math.min(N-span,VZ.y0));
+  const zl=document.getElementById('zoomlv');if(zl)zl.textContent=VZ.z>1.01?`×${VZ.z.toFixed(1)}`:''}
+function drawMap(){
+  const cv=mapC,ctx=cv.getContext('2d'),W=cv.width,tw=tex.width,span=N/VZ.z;
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,W);
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(tex,VZ.x0*tw/N,VZ.y0*tw/N,span*tw/N,span*tw/N,0,0,W,W);
+  const s=W/span,sy=(P.secY+.5-VZ.y0)*s;
+  if(sy>=0&&sy<=W){ctx.setLineDash([6*devicePixelRatio,4*devicePixelRatio]);ctx.lineWidth=1.5*devicePixelRatio;ctx.strokeStyle='rgba(20,20,20,.8)';
+  ctx.beginPath();ctx.moveTo(0,sy);ctx.lineTo(W,sy);ctx.stroke();ctx.setLineDash([]);
+  ctx.font=`${12*devicePixelRatio}px sans-serif`;ctx.fillStyle='#111';ctx.fillText('A',4*devicePixelRatio,sy-4*devicePixelRatio);ctx.fillText('A′',W-16*devicePixelRatio,sy-4*devicePixelRatio);}
+  ctx.translate(-VZ.x0*s,-VZ.y0*s);
+  for(const m of marks){ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=2*devicePixelRatio;ctx.beginPath();
+    if(m.fold){drawFold(ctx,s,m.fold,Math.min(1,m.ttl/15));continue}
+    if(m.segs)drawSegs(ctx,m.segs,s);
+    else ctx.arc((m.x+.5)*s,(m.y+.5)*s,10*devicePixelRatio,0,7);
+    ctx.globalAlpha=Math.min(1,m.ttl/15);ctx.stroke();ctx.globalAlpha=1;
+    if(m.type==='strike')drawStrike(ctx,s,m.x,m.y,m.nx,m.ny,m.dir||1,Math.min(1,m.ttl/15))}
+  sources.forEach((z,i)=>{const a=z.ang*Math.PI/180,nx=Math.sin(a),ny=-Math.cos(a),L=N*1.5,px=(z.x+.5)*s,py=(z.y+.5)*s,dp=devicePixelRatio;
+    if(z.type==='strike'){const b=z.ang*Math.PI/180;drawStrike(ctx,s,z.x,z.y,Math.cos(b),Math.sin(b),z.rate>=0?1:-1,1)}
+    if(z.type==='fold')drawFold(ctx,s,z.fold,1);
+    ctx.beginPath();
+    if(z.segs)drawSegs(ctx,z.segs,s);
+    else if(z.type!=='fold')ctx.arc(px,py,(z.type==='dome'?16:9)*dp,0,7);
+    ctx.lineWidth=4*dp;ctx.strokeStyle='rgba(0,0,0,.55)';ctx.stroke();ctx.lineWidth=2*dp;ctx.strokeStyle='#ffd23f';ctx.stroke();
+    if(z.type==='fault'){ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+nx*22*dp,py+ny*22*dp);ctx.stroke()}
+    ctx.font=`bold ${13*dp}px sans-serif`;ctx.lineWidth=3*dp;ctx.strokeStyle='rgba(0,0,0,.7)';ctx.strokeText(String(i+1),px+6*dp,py-6*dp);ctx.fillStyle='#ffd23f';ctx.fillText(String(i+1),px+6*dp,py-6*dp)});
+  const dp=devicePixelRatio,ox0=VZ.x0*s;
+  for(const q of peaks){const px=(q.x+.5)*s,py=(q.y+.5)*s,tx=`${Math.round(q.h).toLocaleString()} m`;
+    ctx.beginPath();ctx.moveTo(px,py-6*dp);ctx.lineTo(px-5*dp,py+3*dp);ctx.lineTo(px+5*dp,py+3*dp);ctx.closePath();ctx.fillStyle='#fff';ctx.strokeStyle='rgba(0,0,0,.8)';ctx.lineWidth=1.5*dp;ctx.fill();ctx.stroke();
+    ctx.font=`bold ${12*dp}px sans-serif`;const rt=px-ox0>W*.85;ctx.textAlign=rt?'right':'left';const ox=rt?-8*dp:8*dp;
+    ctx.lineWidth=3*dp;ctx.strokeStyle='rgba(0,0,0,.75)';ctx.strokeText(tx,px+ox,py+4*dp);ctx.fillStyle='#fff';ctx.fillText(tx,px+ox,py+4*dp);ctx.textAlign='left'}
+  if(PEND)drawPending(ctx,s);
+  ctx.setTransform(1,0,0,1,0,0);
+}
+/* ---------- one-shot placement (position by click, direction by drag, then fire) ---------- */
+let PEND=null;
+const DIRTYPES=['fault','graben','strike','fold'];
+function pendOpt(g){const[tx,ty]=g.t;return{seed:g.seed,n:[-ty,tx],dir:-1,foldAng:((Math.atan2(tx,-ty)*180/Math.PI)+360)%360}}
+function setPending(type,x,y){
+  if(!PEND||PEND.type!==type){const a=Math.random()*Math.PI*2;PEND={type,x,y,t:PEND?PEND.t:[Math.cos(a),Math.sin(a)],seed:(Math.random()*2**31)|0}}
+  else{PEND.x=x;PEND.y=y}
+  PEND.x=Math.max(8,Math.min(N-9,PEND.x));PEND.y=Math.max(8,Math.min(N-9,PEND.y));updPendUI();
+}
+function firePending(){if(!PEND)return;const g=PEND;PEND=null;trigger(g.type,g.x|0,g.y|0,false,pendOpt(g));updPendUI();dirty=true;drawMap()}
+function cancelPending(){PEND=null;updPendUI();drawMap()}
+function updPendUI(){const f=document.getElementById('firebtn'),c=document.getElementById('cancelbtn');if(!f)return;f.hidden=c.hidden=!PEND;
+  if(PEND)f.textContent=`発動：${UPS.find(u=>u.id===PEND.type).n}`}
+function arrowLine(ctx,x1,y1,x2,y2,col,dp){const a=Math.atan2(y2-y1,x2-x1),hl=10*dp;
+  for(const[lw,c]of [[6*dp,'rgba(0,0,0,.55)'],[3*dp,col]]){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineWidth=lw;ctx.strokeStyle=c;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x2+Math.cos(a)*2*dp,y2+Math.sin(a)*2*dp);ctx.lineTo(x2-Math.cos(a-.5)*hl,y2-Math.sin(a-.5)*hl);ctx.lineTo(x2-Math.cos(a+.5)*hl,y2-Math.sin(a+.5)*hl);ctx.closePath();ctx.fillStyle=c;ctx.fill()}}
+function plabel(ctx,t,x,y,dp,col='#fff'){ctx.font=`bold ${12*dp}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3*dp;ctx.strokeStyle='rgba(0,0,0,.75)';ctx.strokeText(t,x,y);ctx.fillStyle=col;ctx.fillText(t,x,y);ctx.textAlign='left';ctx.textBaseline='alphabetic'}
+function drawPending(ctx,s){
+  const g=PEND,dp=devicePixelRatio,[tx,ty]=g.t,nx=-ty,ny=tx,o=pendOpt(g),cx=(g.x+.5)*s,cy=(g.y+.5)*s;ctx.save();
+  if(g.type==='fault'||g.type==='graben'||g.type==='strike'){
+    const segs=faultZone(g.x,g.y,nx,ny,g.seed,g.type==='strike');ctx.setLineDash([7*dp,5*dp]);
+    ctx.beginPath();drawSegs(ctx,segs,s);ctx.lineWidth=5*dp;ctx.strokeStyle='rgba(0,0,0,.6)';ctx.stroke();ctx.lineWidth=2.5*dp;ctx.strokeStyle='#fff';ctx.stroke();ctx.setLineDash([]);
+    if(g.type==='fault'){arrowLine(ctx,cx,cy,cx+nx*40*dp,cy+ny*40*dp,'#ff7a45',dp);plabel(ctx,'隆起側',cx+nx*58*dp,cy+ny*58*dp,dp,'#ffb38f')}
+    else if(g.type==='graben'){for(const sg of [1,-1])arrowLine(ctx,cx+sg*nx*44*dp,cy+sg*ny*44*dp,cx+sg*nx*14*dp,cy+sg*ny*14*dp,'#7cc4ff',dp);plabel(ctx,'沈降帯',cx+tx*30*dp,cy+ty*30*dp,dp,'#bfe3ff')}
+    else drawStrike(ctx,s,g.x,g.y,nx,ny,-1,.95)}
+  else if(g.type==='fold'){drawFold(ctx,s,foldGeom(g.x,g.y,o.foldAng,g.seed),.9)}
+  else{const r=(g.type==='volcano'?1600:g.type==='dome'?2600:3600)/DX*s;ctx.setLineDash([7*dp,5*dp]);ctx.beginPath();ctx.arc(cx,cy,r,0,7);
+    ctx.lineWidth=5*dp;ctx.strokeStyle='rgba(0,0,0,.6)';ctx.stroke();ctx.lineWidth=2.5*dp;ctx.strokeStyle='#fff';ctx.stroke();ctx.setLineDash([]);
+    ctx.beginPath();ctx.moveTo(cx-8*dp,cy);ctx.lineTo(cx+8*dp,cy);ctx.moveTo(cx,cy-8*dp);ctx.lineTo(cx,cy+8*dp);ctx.lineWidth=2*dp;ctx.stroke()}
+  if(DIRTYPES.includes(g.type))plabel(ctx,'ドラッグで向きを変更',cx,cy-22*dp,dp);
+  ctx.restore();
+}
+const secC=document.getElementById('sec'),sctx=secC.getContext('2d'),simg=sctx.createImageData(secC.width,secC.height);
+function paintSection(){
+  const W=secC.width,H=secC.height,row=P.secY,D=simg.data;let top=200,rmin=1e9;
+  for(let c=0;c<NN;c++)if(h[c]+ice[c]>top)top=h[c]+ice[c];
+  for(let x=0;x<N;x++)rmin=Math.min(rmin,h[row*N+x]);
+  const zT=top+60,zB=Math.min(rmin,0)-450,dz=(zT-zB)/(H-1);
+  for(let px=0;px<W;px++){const i=Math.min(N-1,(px*N/W)|0),c=row*N+i,s=h[c];
+    for(let py=0;py<H;py++){const e=zT-py*dz,k=(py*W+px)*4;let g,a=255;
+      if(e>s){if(e<=s+ice[c])g=[226,240,252];else if(e<=0)g=[95,150,200];else{a=0;g=[0,0,0]}}
+      else if(e>s-sed[c])g=RGB[SEDR];else if(e>s-sed[c]-lava[c])g=RGB[lavaRock[c]];
+      else g=RGB[bedrock(i,row,e-U[c])];
+      if(a&&e<=s&&e>s-dz*1.5)g=[30,30,30];
+      D[k]=g[0];D[k+1]=g[1];D[k+2]=g[2];D[k+3]=a}}
+  sctx.putImageData(simg,0,0);
+  document.getElementById('ztop').textContent=`${Math.round(zT).toLocaleString()} m`;
+  document.getElementById('zbot').textContent=`${Math.round(zB).toLocaleString()} m`;
+}
+function stats(){
+  let mx=-1e9,sum=0,ic=0,fc=0,mxc=0;for(let c=0;c<NN;c++){if(h[c]>mx){mx=h[c];mxc=c}sum+=h[c];if(ice[c]>2)ic++;if(fz[c]>P.fst*.5&&P.fst>0)fc++}
+  const yrs=t>=1e4?`${(t/1e4).toFixed(t<1e5?1:0)} 万年`:`${t.toLocaleString()} 年`;
+  document.getElementById('time').textContent=`経過 ${yrs}`;
+  const so=RW.chem?(()=>{let a=0,n=0;for(let c=0;c<NN;c++)if(h[c]>slNow&&!border[c]){a+=sed[c];n++}return `<br>平均の土・堆積物 ${(a/Math.max(1,n)).toFixed(1)} m`})():'',sl=RW.slide&&slideCount?`<br>地すべり 累計${slideCount}か所`:'';
+  const cl=RW.cycle?`<br>${coldNow>.5?'氷期':coldNow>.15?'寒冷化':'間氷期'}：雪線 ${Math.round(elaNow).toLocaleString()} m・海面 ${Math.round(slNow)} m`:'',ro=RW.oro&&rfInfo?`<br>${rfInfo}`:'';
+  const ar=running?actualRate():0,want=SPD[Math.max(0,Math.min(7,P.speed|0))],sp=running&&ar>0?`<br>実際の速度 ${fmtYr(ar*10*DT)}/10秒${ar<want*.85?'（計算が追いつかず上限）':''}`:'';
+  const fl=on.water&&P.view==='real'&&fallCount?`<br>滝 ${fallCount}か所`:'';
+  document.getElementById('stats').innerHTML=(`最高点 ${Math.round(mx).toLocaleString()} m（${ROCKS[surf(mxc)].n}）<br>平均 ${Math.round(sum/NN).toLocaleString()} m${ic?`<br>氷河 ${(ic*AREA/1e6).toFixed(1)} km²`:''}${fc?`<br>凍結地盤 ${(fc*AREA/1e6).toFixed(1)} km²`:''}${cl}${ro}${so}${sl}${RW.civ?`<br>${civInfo}`:''}${fl}${sp}`).split('<br>').map(x=>`<span>${x}</span>`).join('');
+}
+
+/* ---------- 3D ---------- */
+const mapC=document.getElementById('map'),c3=document.getElementById('v3'),box3=c3.parentElement;
+let R3=null;const orb={th:.5,ph:.62,r:3.1};
+const drone={on:false,x:0,y:.3,z:1,yaw:0,pitch:-.2,speed:250,keys:{}};
+const HALF=N*DX/2,SUN=[-.58,.57,.58];
+function init3D(){
+  if(!window.THREE){document.getElementById('msg3').style.display='grid';return}
+  try{
+    const T=THREE,renderer=new T.WebGLRenderer({canvas:c3,antialias:true,alpha:true,logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+    renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+    const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.0001,200);
+    const geo=new T.PlaneGeometry(2,2,N-1,N-1),tt=new T.CanvasTexture(tex),tr=new T.CanvasTexture(tex3);tt.anisotropy=tr.anisotropy=renderer.capabilities.getMaxAnisotropy();tr.encoding=T.sRGBEncoding;
+    const matB=new T.MeshLambertMaterial({map:tt}),matR=new T.MeshStandardMaterial({map:tr,roughness:.95,metalness:0});
+    const mesh=new T.Mesh(geo,matB);mesh.rotation.x=-Math.PI/2;mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);
+    const amb=new T.AmbientLight(0xffffff,.72),dl=new T.DirectionalLight(0xffffff,.45);dl.position.set(-1,2,-.6);scene.add(amb,dl);
+    const hemi=new T.HemisphereLight(0xcfe3ff,0x5d5442,.55),sun=new T.DirectionalLight(0xfff0d8,2.4);
+    sun.position.set(SUN[0]*5,SUN[1]*5,SUN[2]*5);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);
+    Object.assign(sun.shadow.camera,{left:-1.5,right:1.5,top:1.5,bottom:-1.5,near:.5,far:12});sun.shadow.bias=-.0003;sun.shadow.normalBias=.003;scene.add(hemi,sun,sun.target);
+    const sky=new T.Mesh(new T.SphereGeometry(60,48,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{sd:{value:new T.Vector3(...SUN).normalize()}},
+      vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:'uniform vec3 sd;varying vec3 vP;void main(){vec3 d=normalize(vP);float y=d.y;vec3 top=vec3(.22,.45,.82),hor=vec3(.74,.85,.95);vec3 c=mix(hor,top,pow(max(y,0.),.55));if(y<0.)c=mix(hor,vec3(.62,.68,.72),min(1.,-y*5.));float s=max(dot(d,sd),0.);c+=vec3(1.,.92,.75)*pow(s,400.)*3.+vec3(1.,.85,.6)*pow(s,10.)*.22;gl_FragColor=vec4(c,1.);}'}));
+    sky.renderOrder=-1;scene.add(sky);
+    const water=new T.Mesh(new T.PlaneGeometry(120,120),new T.MeshStandardMaterial({color:0x2a5d80,roughness:.08,metalness:.15,transparent:true,opacity:.9}));water.rotation.x=-Math.PI/2;water.receiveShadow=true;scene.add(water);
+    const ground=new T.Mesh(new T.PlaneGeometry(120,120),new T.MeshStandardMaterial({color:0x6f8446,roughness:1}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+    const sg=new T.BufferGeometry(),sp=new Float32Array(4*N*2*3),si=[];
+    for(let e=0;e<4;e++)for(let i=0;i<N-1;i++){const a=(e*N+i)*2;si.push(a,a+1,a+2,a+1,a+3,a+2)}
+    sg.setAttribute('position',new T.BufferAttribute(sp,3));sg.setIndex(si);
+    const skirt=new T.Mesh(sg,new T.MeshStandardMaterial({color:0x6a5646,roughness:1,side:T.DoubleSide}));scene.add(skirt);
+    const bld=new T.InstancedMesh(new T.BoxGeometry(1,1,1).translate(0,.5,0),new T.MeshStandardMaterial({color:0xd8d4cc,roughness:.8}),12000);bld.castShadow=bld.receiveShadow=true;bld.count=0;bld.frustumCulled=false;scene.add(bld);
+    const fogC=new T.Color(.74,.85,.95).convertSRGBToLinear();
+    R3={T,renderer,scene,cam,geo,tt,tr,mesh,matB,matR,amb,dl,hemi,sun,sky,water,ground,skirt,sp,fogC,bld,bm:new T.Matrix4(),real:null};
+  }catch(err){console.warn(err);document.getElementById('msg3').style.display='grid'}
+}
+function apply3DMode(){
+  const r=P.view==='real',X=R3;if(X.real===r)return;X.real=r;const T=X.T;
+  X.mesh.material=r?X.matR:X.matB;X.amb.visible=X.dl.visible=!r;X.hemi.visible=X.sun.visible=X.sky.visible=X.ground.visible=r;
+  X.renderer.outputEncoding=r?T.sRGBEncoding:T.LinearEncoding;X.renderer.toneMapping=r?T.ACESFilmicToneMapping:T.NoToneMapping;X.renderer.toneMappingExposure=1.05;
+  X.skirt.material.color.set(r?0x6a5646:0xb9a89c);
+  X.scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});
+  box3.classList.toggle('real',r);
+}
+function hAt(gx,gy){gx=Math.max(0,Math.min(N-1.001,gx));gy=Math.max(0,Math.min(N-1.001,gy));const x=gx|0,y=gy|0,fx=gx-x,fy=gy-y,c=y*N+x,m=v=>Math.max(v,0);
+  return m(h[c])*(1-fx)*(1-fy)+m(h[c+1])*fx*(1-fy)+m(h[c+N])*(1-fx)*fy+m(h[c+N+1])*fx*fy}
+function update3D(){if(!R3)return;apply3DMode();const X=R3,p=X.geo.attributes.position.array,s=2/(N*DX)*P.exag;
+  for(let c=0;c<NN;c++)p[c*3+2]=Math.max(h[c],0)*s;
+  X.geo.attributes.position.needsUpdate=true;X.geo.computeVertexNormals();X.geo.computeBoundingSphere();
+  let sea=false,emin=Infinity;for(const c of borderList){if(h[c]<=slNow+.01)sea=true;if(c%N===0||c%N===N-1||c<N||c>=NN-N)emin=Math.min(emin,Math.max(h[c],0))}
+  const bot=(sea?slNow-60:emin-30)*s,sp=X.sp;let k=0;
+  const edges=[i=>i,i=>(N-1)*N+i,i=>i*N,i=>i*N+N-1];
+  for(const ed of edges)for(let i=0;i<N;i++){const c=ed(i),x=-1+2*(c%N)/(N-1),z=-1+2*((c/N)|0)/(N-1),y=Math.max(h[c],0)*s;sp.set([x,y,z,x,bot,z],k);k+=6}
+  X.skirt.geometry.attributes.position.needsUpdate=true;X.skirt.geometry.computeVertexNormals();
+  X.sea=sea;X.water.visible=sea;X.water.position.y=(slNow+3)*s;X.ground.position.y=bot+2*s;
+  X.tt.needsUpdate=true;if(X.real)X.tr.needsUpdate=true;
+  let bi=0;if(RW.civ){const hs2=2/(N*DX),m=X.bm;for(let c=0;c<NN&&bi<12000;c++){if(LU[c]!==3)continue;const x=c%N,y=(c/N)|0;
+    let cen=0;for(const q of civSites){const d=Math.hypot(q.x-x,q.y-y)/q.r;if(d<1)cen=Math.max(cen,1-d)}
+    for(let k=0;k<3&&bi<12000;k++){const r1=hash(x,y,11+k),r2=hash(x,y,21+k),r3=hash(x,y,31+k);if(r3<.25)continue;
+      const fx=x+(r1-.5)*.8,fy=y+(r2-.5)*.8,ht=(8+r3*r3*25+cen*cen*90*hash(x,y,41+k))*s,fw=(14+r1*16)*hs2;
+      m.makeScale(fw,ht,fw*(.7+r2*.6));m.setPosition(-1+2*fx/(N-1),hAt(fx,fy)*s-2*s,-1+2*fy/(N-1));X.bld.setMatrixAt(bi++,m)}}}
+  X.bld.count=bi;X.bld.instanceMatrix.needsUpdate=true;
+}
+let lastT=performance.now();
+function render3D(){if(!R3)return;const now=performance.now(),dt=Math.min(.1,(now-lastT)/1000);lastT=now;const X=R3,cam=X.cam,s=2/(N*DX)*P.exag;
+  if(drone.on){const k=drone.keys,u=drone.speed/HALF*dt,
+      f=(k.ArrowUp||k.KeyW?1:0)-(k.ArrowDown||k.KeyS?1:0),st=(k.KeyD?1:0)-(k.KeyA?1:0),tn=(k.ArrowRight?1:0)-(k.ArrowLeft?1:0),v=(k.Space?1:0)-(k.ShiftLeft||k.ShiftRight?1:0);
+    drone.yaw+=tn*1.1*dt;const fx=Math.sin(drone.yaw),fz=-Math.cos(drone.yaw);
+    drone.x=Math.max(-6,Math.min(6,drone.x+(fx*f+(-fz)*st)*u));drone.z=Math.max(-6,Math.min(6,drone.z+(fz*f+fx*st)*u));drone.y+=v*u;
+    const gnd=(Math.abs(drone.x)<=1&&Math.abs(drone.z)<=1?hAt((drone.x+1)/2*(N-1),(drone.z+1)/2*(N-1)):0)*s;
+    drone.y=Math.max(drone.y,gnd+12*s);drone.y=Math.min(drone.y,8);
+    cam.position.set(drone.x,drone.y,drone.z);const cp=Math.cos(drone.pitch);cam.lookAt(drone.x+fx*cp,drone.y+Math.sin(drone.pitch),drone.z+fz*cp);
+    const hd=((Math.round(drone.yaw*180/Math.PI)%360)+360)%360;
+    $('hud').textContent=`標高 ${Math.round(drone.y/s).toLocaleString()} m　対地 ${Math.round((drone.y-gnd)/s).toLocaleString()} m　速度 ${drone.speed} m/s　方位 ${DIRS[Math.round(hd/22.5)%16]}`;
+    if(X.scene.fog){X.scene.fog.near=1;X.scene.fog.far=28}
+  }else{if(P.auto&&!drag)orb.th+=.0025;
+    cam.position.set(orb.r*Math.cos(orb.ph)*Math.sin(orb.th),orb.r*Math.sin(orb.ph),orb.r*Math.cos(orb.ph)*Math.cos(orb.th));cam.lookAt(0,.08,0);
+    if(X.scene.fog){X.scene.fog.near=orb.r*.9;X.scene.fog.far=orb.r*4}}
+  X.scene.fog=X.real?(X.scene.fog||new X.T.Fog(X.fogC,1,10)):null;
+  X.ground.visible=X.real&&!X.sea&&drone.on;X.sky.position.copy(cam.position);X.renderer.render(X.scene,cam);
+  const pl=$('plabels');while(pl.children.length<PKMAX)pl.appendChild(document.createElement('span'));const w=c3.clientWidth,hh=c3.clientHeight,v=X.pv||(X.pv=new X.T.Vector3());
+  for(let i=0;i<PKMAX;i++){const el=pl.children[i],q=P.peaks?peaks[i]:null;if(!q){el.style.display='none';continue}
+    v.set(-1+2*q.x/(N-1),Math.max(q.h,0)*s,-1+2*q.y/(N-1)).project(cam);
+    if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05){el.style.display='none';continue}
+    el.style.display='';el.style.left=((v.x+1)/2*w)+'px';el.style.top=((1-v.y)/2*hh)+'px';const tx=`${Math.round(q.h).toLocaleString()} m`;if(el.textContent!==tx)el.textContent=tx}}
+let drag=null;
+c3.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};c3.setPointerCapture(e.pointerId)});
+c3.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(drone.on){drone.yaw+=dx*.004;drone.pitch=Math.max(-1.4,Math.min(1.2,drone.pitch-dy*.004))}
+  else{orb.th-=dx*.008;orb.ph=Math.max(.12,Math.min(1.45,orb.ph+dy*.006))}drag={x:e.clientX,y:e.clientY}});
+c3.addEventListener('pointerup',()=>drag=null);c3.addEventListener('pointercancel',()=>drag=null);
+c3.addEventListener('wheel',e=>{e.preventDefault();if(drone.on){drone.speed=Math.round(Math.max(10,Math.min(3000,drone.speed*(e.deltaY<0?1.2:1/1.2))))}else orb.r=Math.max(1.3,Math.min(7,orb.r*(1+Math.sign(e.deltaY)*.08)))},{passive:false});
+const DKEYS=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','KeyW','KeyA','KeyS','KeyD']);
+const keyOk=e=>drone.on&&DKEYS.has(e.code)&&!/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'');
+window.addEventListener('keydown',e=>{if(e.code==='Escape'&&drone.on&&!document.fullscreenElement){setDrone(false);return}if(!keyOk(e))return;e.preventDefault();drone.keys[e.code]=true});
+window.addEventListener('keyup',e=>{if(!keyOk(e))return;e.preventDefault();drone.keys[e.code]=false});
+window.addEventListener('blur',()=>{drone.keys={}});
+function setDrone(v){
+  drone.on=v;drone.keys={};$('dronebtn').classList.toggle('on',v);$('dronebtn').textContent=v?'ドローン視点を終了':'ドローン視点';$('hud').hidden=$('keyhelp').hidden=!v;
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  if(!R3)return;const cam=R3.cam;cam.fov=v?62:38;cam.updateProjectionMatrix();
+  if(v){let mx=0;for(let c=0;c<NN;c++)if(h[c]>mx)mx=h[c];const s=2/(N*DX)*P.exag;Object.assign(drone,{x:0,z:1.15,yaw:0,pitch:-.18,y:mx*s+.06})}
+}
+document.getElementById('dronebtn').addEventListener('click',()=>setDrone(!drone.on));
+document.getElementById('fsbtn').addEventListener('click',e=>{const b=e.currentTarget;try{if(document.fullscreenElement)document.exitFullscreen();else{const r=box3.requestFullscreen&&box3.requestFullscreen();if(r&&r.catch)r.catch(()=>{b.disabled=true})}}catch(err){b.disabled=true}});
+const ro=new ResizeObserver(()=>{const w=mapC.clientWidth*devicePixelRatio|0;if(w&&mapC.width!==w){mapC.width=mapC.height=w;dirty=true}
+  if(R3){const a=c3.clientWidth,b=c3.clientHeight;if(a&&b){R3.renderer.setSize(a,b,false);R3.cam.aspect=a/b;R3.cam.updateProjectionMatrix()}}});
+ro.observe(mapC);ro.observe(c3);
+const toGrid=e=>{const r=mapC.getBoundingClientRect();return[VZ.x0+(e.clientX-r.left)/r.width*N/VZ.z,VZ.y0+(e.clientY-r.top)/r.height*N/VZ.z]};
+let mpan=null,pdrag=null;
+const placing=()=>P.mode==='once'||!SRC_DEF[P.armed];
+mapC.addEventListener('contextmenu',e=>e.preventDefault());
+mapC.addEventListener('pointerdown',e=>{mapC.setPointerCapture(e.pointerId);
+  if(e.button===0&&!e.shiftKey&&placing()){const[gx,gy]=toGrid(e);setPending(P.armed,gx,gy);pdrag={x:PEND.x,y:PEND.y};drawMap();return}
+  mpan={x:e.clientX,y:e.clientY,x0:VZ.x0,y0:VZ.y0,moved:false,btn:e.button}});
+mapC.addEventListener('pointermove',e=>{
+  if(pdrag&&PEND){const[gx,gy]=toGrid(e),dx=gx-pdrag.x,dy=gy-pdrag.y,l=Math.hypot(dx,dy);if(l>1.5&&DIRTYPES.includes(PEND.type)){PEND.t=[dx/l,dy/l];drawMap()}return}
+  if(!mpan)return;const dx=e.clientX-mpan.x,dy=e.clientY-mpan.y;if(!mpan.moved&&Math.hypot(dx,dy)<5)return;mpan.moved=true;
+  if(VZ.z<=1.001)return;const r=mapC.getBoundingClientRect();VZ.x0=mpan.x0-dx/r.width*N/VZ.z;VZ.y0=mpan.y0-dy/r.height*N/VZ.z;clampView();mapC.style.cursor='grabbing';drawMap()});
+mapC.addEventListener('pointerup',e=>{if(pdrag){pdrag=null;return}const p0=mpan;mpan=null;mapC.style.cursor='';if(!p0||p0.moved||p0.btn!==0)return;
+  const[gx,gy]=toGrid(e),x=gx|0,y=gy|0;if(!placing())addSource(P.armed,x,y);dirty=true});
+mapC.addEventListener('pointercancel',()=>{mpan=null;pdrag=null});
+document.getElementById('firebtn').addEventListener('click',firePending);
+document.getElementById('cancelbtn').addEventListener('click',cancelPending);
+window.addEventListener('keydown',e=>{if(!PEND||/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||''))return;
+  if(e.key==='Enter'){e.preventDefault();firePending()}else if(e.key==='Escape'&&!drone.on){cancelPending()}});
+mapC.addEventListener('wheel',e=>{e.preventDefault();const[gx,gy]=toGrid(e),r=mapC.getBoundingClientRect(),u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height;
+  VZ.z*=e.deltaY<0?1.25:1/1.25;clampView();VZ.x0=gx-u*N/VZ.z;VZ.y0=gy-v*N/VZ.z;clampView();drawMap()},{passive:false});
+mapC.addEventListener('dblclick',e=>{e.preventDefault();VZ.z=1;VZ.x0=VZ.y0=0;clampView();drawMap()});
+document.getElementById('zoomreset').addEventListener('click',()=>{VZ.z=1;VZ.x0=VZ.y0=0;clampView();drawMap()});
+
+/* ---------- UI ---------- */
+const $=id=>document.getElementById(id);
+function chips(el,items,html,isOn,click){const node=$(el);node.innerHTML=items.map((it,i)=>`<button type="button" data-i="${i}">${html(it,i)}</button>`).join('');
+  const sync=()=>node.querySelectorAll('button').forEach(b=>b.classList.toggle('on',isOn(items[b.dataset.i],+b.dataset.i)));
+  node.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;click(items[b.dataset.i],+b.dataset.i);sync();refreshUI();dirty=true});sync();return sync}
+const syncs=[];
+syncs.push(chips('umode',[{id:'once',n:'単発イベント'},{id:'fix',n:'固定して継続'}],u=>u.n,u=>u.id===P.mode,u=>{P.mode=u.id}));
+syncs.push(chips('ups',UPS,u=>`${u.n}<small>${u.s}</small>`,u=>u.id===P.armed,u=>{P.armed=u.id;if(PEND){if(placing())setPending(u.id,PEND.x,PEND.y);else PEND=null;updPendUI();drawMap()}}));
+$('randfire').addEventListener('click',()=>{const t=P.armed;setPending(t,N*(.25+Math.random()*.5),N*(.25+Math.random()*.5));const a=Math.random()*Math.PI*2;PEND.t=[Math.cos(a),Math.sin(a)];firePending()});
+syncs.push(chips('scales',[{v:.001,n:'1/1000（1 km→1 m）'},{v:1,n:'実寸（1 m→1 m）'}],u=>u.n,u=>u.v===P.escale,u=>{P.escale=u.v}));
+const srcName=z=>UPS.find(u=>u.id===z.type).n;
+const az=(vx,vy)=>DIRS[Math.round(((Math.atan2(vx,-vy)*180/Math.PI+360)%360)/22.5)%16];
+const rateTxt=z=>{const v=z.rate,sg=v>0?'+':'';if(z.type==='strike'){const a=z.ang*Math.PI/180,nx=Math.cos(a),ny=Math.sin(a),sg2=v>=0?1:-1;return `${v} mm/年（${az(nx,ny)}側が${az(-ny*sg2,nx*sg2)}へ）`}if(z.type==='fold')return `${sg}${v} mm/年（中央の${v>=0?'背斜が隆起':'背斜が沈降して向斜に'}）`;if(z.type==='volcano')return `${sg}${v} mm/年（${v>0?'噴出':v<0?'カルデラ沈降':'休止'}）`;return `${sg}${v} mm/年（${v>0?'隆起':v<0?'沈降':'停止'}）`};
+const angTxt=z=>z.type==='fold'?`褶曲軸 ${DIRS[Math.round((z.ang%180)/22.5)%16]}–${DIRS[(Math.round((z.ang%180)/22.5)+8)%16]}`:z.type==='strike'?`走向 ${DIRS[Math.round((z.ang%180)/22.5)%16]}–${DIRS[(Math.round((z.ang%180)/22.5)+8)%16]}`:z.type==='fault'?`${DIRS[Math.round(z.ang/22.5)%16]}側が${z.rate>=0?'隆起':'沈降'}`:`走向 ${DIRS[Math.round(((z.ang+90)%180)/22.5)%16]}`;
+function renderSrc(){
+  const el=$('srcs');
+  if(!sources.length){el.innerHTML='';dirty=true;return}
+  el.innerHTML=sources.map((z,i)=>{const d=SRC_DEF[z.type];return `<div class="src" data-id="${z.id}"><div class="srch"><b>${i+1}. ${srcName(z)}</b><span>${(z.x*DX/1000).toFixed(1)} km, ${(z.y*DX/1000).toFixed(1)} km</span><button type="button" data-act="del">削除</button></div>
+<div class="rng"><span>${d.lab}</span><input type="range" data-act="rate" min="${d.r[0]}" max="${d.r[1]}" step="${d.r[2]}" value="${z.rate}"><output>${rateTxt(z)}</output></div>
+${d.ang?`<div class="rng"><span>向き</span><input type="range" data-act="ang" min="0" max="${d.ang}" step="5" value="${z.ang}"><output>${angTxt(z)}</output></div>`:''}</div>`}).join('')+'<button type="button" data-act="clear" style="text-align:center">固定した変動源をすべて削除</button>';
+  dirty=true;
+}
+$('srcs').addEventListener('input',e=>{const box=e.target.closest('.src');if(!box)return;const z=sources.find(q=>q.id==box.dataset.id);if(!z)return;const v=+e.target.value,o=e.target.nextElementSibling;
+  if(e.target.dataset.act==='rate'){z.rate=v;o.textContent=rateTxt(z);const ao=box.querySelector('[data-act=ang]');if(ao)ao.nextElementSibling.textContent=angTxt(z)}
+  else if(e.target.dataset.act==='ang'){z.ang=v;z.f=srcField(z);o.textContent=angTxt(z);const ro=box.querySelector('[data-act=rate]');if(ro)ro.nextElementSibling.textContent=rateTxt(z)}dirty=true});
+$('srcs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.act==='clear')sources=[];else if(b.dataset.act==='del'){const id=b.closest('.src').dataset.id;sources=sources.filter(q=>q.id!=id)}renderSrc()});
+syncs.push(chips('ers',ERS,u=>`${u.n}<small>${u.s}</small>`,u=>on[u.id],u=>{on[u.id]=!on[u.id];if(!on.ice)ice.fill(0)}));
+syncs.push(chips('geo',GEOS,u=>u.n,u=>u.id===G.mode,u=>{G.mode=u.id;if(u.id==='pluton'&&G.a!==0){G.a=0;G.b=5}if(u.id==='mosaic'&&!MOS)genMosaic()}));
+$('storm').addEventListener('click',()=>{computeRock();route();const n=landslides(true);$('rwnote').textContent=n?`豪雨で地すべりが${n}か所発生しました（白丸の位置）。`:'崩れやすい急斜面が見つかりませんでした。もう少し隆起させてから試してください。';dirty=true});
+$('mosroll').addEventListener('click',()=>{genMosaic();refreshUI();dirty=true});
+const RWS=[{id:'oro',n:'地形性降水',s:'風上で多雨・風下で雨陰'},{id:'cycle',n:'氷期サイクル',s:'10万年周期で雪線・海面が変動'},{id:'iso',n:'アイソスタシー',s:'削られた分だけ地殻が浮き上がる'},{id:'chem',n:'化学風化',s:'暖かく湿った所で岩が土になる'},{id:'slide',n:'地すべり',s:'豪雨で斜面が大きく崩れる'},{id:'civ',n:'文明',s:'川沿いに都市・農地、高原に牧場'}];
+syncs.push(chips('rws',RWS,u=>`${u.n}<small>${u.s}</small>`,u=>RW[u.id],u=>{RW[u.id]=!RW[u.id];if(u.id==='oro'){oroDir=-1;orographic();route()}climate();if(u.id==='civ'){computeRock();route();civilization()}}));
+const rockHtml=(r,i)=>`<span class="sw" style="background:${r.c}"></span>${r.n}<div class="bar"><b style="width:${Math.round(r.kf/1.8*100)}%"></b></div>`;
+const R7=ROCKS.slice(0,7);
+const sA=chips('rockA',R7,rockHtml,(r,i)=>i===G.a,(r,i)=>{G.a=i});
+const sB=chips('rockB',R7,rockHtml,(r,i)=>i===G.b,(r,i)=>{G.b=i});
+syncs.push(sA,sB);
+syncs.push(chips('views',VIEWS,u=>u.n,u=>u.id===P.view,u=>{P.view=u.id}));
+const OPTS=[{id:'rivers',n:'河川を表示'},{id:'auto',n:'3D自動回転'},{id:'contour',n:'等高線（200 m）'},{id:'peaks',n:'主なピークの標高'}];
+syncs.push(chips('opts',OPTS,u=>u.n,u=>P[u.id],u=>{P[u.id]=!P[u.id]}));
+syncs.push(chips('inits',INITS,u=>u.n,u=>u.id===P.init,u=>{P.init=u.id;init(u.id)}));
+function refreshUI(){
+  syncs.forEach(f=>f());
+  const lab={single:['岩石',''],layer:['A層','B層'],tilt:['A層','B層'],fold:['A層','B層'],pluton:['貫入岩体','周囲の母岩'],mosaic:['','']}[G.mode];
+  $('labA').textContent=lab[0];$('labB').textContent=lab[1];$('labA').style.display=$('rockA').style.display=lab[0]?'':'none';$('labB').style.display=$('rockB').style.display=lab[1]?'':'none';
+  $('mosbox').hidden=G.mode!=='mosaic';
+  if(MOS)$('moslegend').innerHTML=[...MOS.belts.map((r,i)=>[r,`付加体${'ABC'[i]}`]),[MOS.pluton,'貫入岩体'],[MOS.cover,'火山岩の被覆']].map(([r,l])=>`<span><i style="background:${ROCKS[r].c}"></i>${l}：${ROCKS[r].n}</span>`).join('');
+  $('rwnote').textContent=[RW.oro?'地形性降水：「風向」スライダーの方向から湿った風が当たり、山の風上側に雨が集中、風下は雨陰になります。':'',RW.cycle?'氷期サイクル：「雪線高度」を間氷期の値として、9万年かけて最大900 m下がり（海面は最大120 m低下）、1万年で戻ります。氷河を出すには浸食の「氷河」もオンにしてください。':'',RW.iso?'アイソスタシー：浸食で軽くなった地域が約16 km四方の範囲でならされ、削られた厚さの82%だけ隆起します。':'',RW.chem?'化学風化：気温（標高100 mごとに0.65 °C低下、氷期はさらに6 °C低下）が高く雨が多い所ほど、岩が土に変わります。花崗岩は真砂土に、石灰岩は溶けて失われ、土が厚いほど風化は遅くなります。土は崩れやすく、斜面が丸くなります。':'',RW.civ?'文明：大河や海岸に近い平坦で暖かい所に最大6つの都市ができ、周りの平地が農地、涼しい高原や乾いた土地が牧場になります。寒冷化（氷期）で縮小し、海面上昇や氷河で沈んだ・覆われた土地からは撤退します。5千年ごとに更新。':'',RW.slide?'地すべり：平均2.5万年に1回の豪雨で、水の集まる急斜面が深さ10〜50 m・幅最大800 mほど崩れ、土砂が谷を流れ下って堆積します。谷をせき止めると湖ができます。':''].filter(Boolean).join(' ')||'実際の地球で効いている仕組みを追加できます。';
+  const fixOk=P.mode==='fix'&&SRC_DEF[P.armed];
+  $('armed').textContent=fixOk?`クリックで固定：${UPS.find(u=>u.id===P.armed).n}`:`${UPS.find(u=>u.id===P.armed).n}：クリックで位置${DIRTYPES.includes(P.armed)?'・ドラッグで向き':''}→発動`;
+  $('randfire').hidden=!!fixOk;
+  $('upnote').textContent=P.mode==='once'?'種類を選び、地図をクリックして位置を決めます（断層・地溝・横ずれ・褶曲はドラッグで向きも決まります）。点線のプレビューを確認して「発動」かEnterで一度だけ発生します。一時停止中は一気に起こり（噴火などの短期変動）、再生中は数万年かけて進みます。「元に戻す」かCtrl+Zで最大10回まで取り消せます。':'種類を選んで地図をクリックすると、その場所に変動源を固定します。速度・向きは下の一覧で個別に設定でき、広域隆起とは独立に働き続けます（溶岩台地は単発のみ）。';
+  const used=new Set(G.mode==='mosaic'&&MOS?[...MOS.belts,MOS.pluton,MOS.cover,SEDR,1,2]:[G.a,SEDR,1,2]);if(G.mode!=='single'&&G.mode!=='mosaic')used.add(G.b);
+  $('legend').innerHTML=[...used].sort((a,b)=>a-b).map(i=>`<span><i style="background:${ROCKS[i].c}"></i>${ROCKS[i].n}${i===1||i===2?'（溶岩）':''}</span>`).join('')+'<span><i style="background:#e2f0fc"></i>氷河</span><span><i style="background:#5f96c8"></i>海・湖</span>';
+}
+const DIRS=['北','北北東','北東','東北東','東','東南東','南東','南南東','南','南南西','南西','西南西','西','西北西','北西','北北西'];
+const SPD=[.5,1,2,5,10,20,50,100];
+const fmtYr=y=>y>=1e4?`${+(y/1e4).toFixed(1)}万年`:`${Math.round(y).toLocaleString()}年`;
+const sliders={up:v=>`${v} mm/年`,rain:v=>`×${v}`,ela:v=>`${(+v).toLocaleString()} m`,fst:v=>`${Math.round(v*100)}%`,wdir:v=>`${DIRS[Math.round(v/22.5)%16]}風`,exag:v=>`×${v}`,speed:v=>`${fmtYr(SPD[Math.max(0,Math.min(7,+v))]*10*DT)}/10秒`};
+for(const k in sliders){const el=$(k),o=$(k+'o');const up=()=>{P[k]=+el.value;o.textContent=sliders[k](el.value);dirty=true};el.addEventListener('input',up);up()}
+$('secY').max=N-3;$('secY').value=P.secY;$('secY').addEventListener('input',e=>{P.secY=+e.target.value;dirty=true});
+$('play').addEventListener('click',()=>{running=!running;$('play').textContent=running?'一時停止':'再生';$('exp').disabled=running});
+$('exp').disabled=running;
+$('exp').addEventListener('click',()=>{exportZip().catch(err=>{$('expmsg').textContent='書き出しに失敗しました：'+err.message})});
+$('stepb').addEventListener('click',()=>{step();dirty=true});
+$('reset').addEventListener('click',()=>init(P.init));
+
+/* ---------- export (Blender) ---------- */
+const CRC=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CRC[n]=c>>>0}
+function crc32(u8,c=0xFFFFFFFF){for(let i=0;i<u8.length;i++)c=CRC[(c^u8[i])&255]^(c>>>8);return c}
+const enc=t=>new TextEncoder().encode(t);
+function cat(parts){let n=0;for(const p of parts)n+=p.length;const o=new Uint8Array(n);let k=0;for(const p of parts){o.set(p,k);k+=p.length}return o}
+function heightPng(){
+  let mn=Infinity,mx=-Infinity;for(let c=0;c<NN;c++){if(h[c]<mn)mn=h[c];if(h[c]>mx)mx=h[c]}const rg=Math.max(1e-6,mx-mn);
+  const raw=new Uint8Array(N*(1+2*N));let p=0;
+  for(let y=0;y<N;y++){raw[p++]=0;for(let x=0;x<N;x++){const v=Math.round((h[y*N+x]-mn)/rg*65535);raw[p++]=v>>8;raw[p++]=v&255}}
+  const nb=Math.ceil(raw.length/65535),z=new Uint8Array(2+raw.length+nb*5+4);z[0]=0x78;z[1]=1;let q=2,a=1,b=0;
+  for(let i=0;i<nb;i++){const o=i*65535,len=Math.min(65535,raw.length-o);z[q++]=i===nb-1?1:0;z[q++]=len&255;z[q++]=len>>8;z[q++]=~len&255;z[q++]=(~len>>8)&255;z.set(raw.subarray(o,o+len),q);q+=len}
+  for(let i=0;i<raw.length;i++){a=(a+raw[i])%65521;b=(b+a)%65521}
+  const ad=((b<<16)|a)>>>0;z[q++]=ad>>>24;z[q++]=(ad>>>16)&255;z[q++]=(ad>>>8)&255;z[q++]=ad&255;
+  const chunk=(type,data)=>{const t=enc(type),hd=new Uint8Array(4),ft=new Uint8Array(4),dv=new DataView(hd.buffer);dv.setUint32(0,data.length);new DataView(ft.buffer).setUint32(0,(crc32(data,crc32(t))^0xFFFFFFFF)>>>0);return cat([hd,t,data,ft])};
+  const ih=new Uint8Array(13),iv=new DataView(ih.buffer);iv.setUint32(0,N);iv.setUint32(4,N);ih[8]=16;ih[9]=0;
+  return{png:cat([new Uint8Array([137,80,78,71,13,10,26,10]),chunk('IHDR',ih),chunk('IDAT',z),chunk('IEND',new Uint8Array(0))]),mn,mx};
+}
+function buildGLB(texPng,sc,ex){
+  const half=(N-1)/2,pos=new Float32Array(NN*3),nor=new Float32Array(NN*3),uv=new Float32Array(NN*2);let minY=Infinity,maxY=-Infinity;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=y*N+x,Y=Math.max(h[c],0)*ex*sc;
+    pos[c*3]=(x-half)*DX*sc;pos[c*3+1]=Y;pos[c*3+2]=(y-half)*DX*sc;if(Y<minY)minY=Y;if(Y>maxY)maxY=Y;
+    uv[c*2]=x/(N-1);uv[c*2+1]=y/(N-1);
+    const xl=x>0?x-1:x,xr=x<N-1?x+1:x,yu=y>0?y-1:y,yd=y<N-1?y+1:y;
+    const gx=(Math.max(h[y*N+xr],0)-Math.max(h[y*N+xl],0))/((xr-xl)*DX)*ex,gz=(Math.max(h[yd*N+x],0)-Math.max(h[yu*N+x],0))/((yd-yu)*DX)*ex,l=Math.hypot(gx,1,gz);
+    nor[c*3]=-gx/l;nor[c*3+1]=1/l;nor[c*3+2]=-gz/l}
+  const idx=new Uint32Array((N-1)*(N-1)*6);let k=0;
+  for(let y=0;y<N-1;y++)for(let x=0;x<N-1;x++){const a=y*N+x,b=a+1,c=a+N,d=c+1;idx[k++]=a;idx[k++]=c;idx[k++]=b;idx[k++]=b;idx[k++]=c;idx[k++]=d}
+  const parts=[new Uint8Array(pos.buffer),new Uint8Array(nor.buffer),new Uint8Array(uv.buffer),new Uint8Array(idx.buffer),texPng],views=[];let off=0;const bins=[];
+  parts.forEach((p,i)=>{views.push({buffer:0,byteOffset:off,byteLength:p.length,...(i<3?{target:34962}:i===3?{target:34963}:{})});bins.push(p);off+=p.length;const pad=(4-off%4)%4;if(pad){bins.push(new Uint8Array(pad));off+=pad}});
+  const E=half*DX*sc;
+  const json={asset:{version:'2.0',generator:'Uplift-Erosion Simulator'},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0,name:'Terrain'}],
+    meshes:[{name:'Terrain',primitives:[{attributes:{POSITION:0,NORMAL:1,TEXCOORD_0:2},indices:3,material:0}]}],
+    materials:[{name:'TerrainTexture',pbrMetallicRoughness:{baseColorTexture:{index:0},metallicFactor:0,roughnessFactor:1}}],
+    textures:[{source:0,sampler:0}],samplers:[{magFilter:9729,minFilter:9987,wrapS:33071,wrapT:33071}],images:[{bufferView:4,mimeType:'image/png'}],
+    accessors:[{bufferView:0,componentType:5126,count:NN,type:'VEC3',min:[-E,minY,-E],max:[E,maxY,E]},{bufferView:1,componentType:5126,count:NN,type:'VEC3'},{bufferView:2,componentType:5126,count:NN,type:'VEC2'},{bufferView:3,componentType:5125,count:idx.length,type:'SCALAR'}],
+    bufferViews:views,buffers:[{byteLength:off}]};
+  let js=enc(JSON.stringify(json));const jp=(4-js.length%4)%4;if(jp)js=cat([js,new Uint8Array(jp).fill(32)]);
+  const bin=cat(bins),total=12+8+js.length+8+bin.length,hd=new Uint8Array(20),dv=new DataView(hd.buffer);
+  dv.setUint32(0,0x46546C67,true);dv.setUint32(4,2,true);dv.setUint32(8,total,true);dv.setUint32(12,js.length,true);dv.setUint32(16,0x4E4F534A,true);
+  const bh=new Uint8Array(8),bv=new DataView(bh.buffer);bv.setUint32(0,bin.length,true);bv.setUint32(4,0x004E4942,true);
+  return cat([hd,js,bh,bin]);
+}
+function makeZip(files){
+  const locals=[],central=[];let off=0;
+  for(const f of files){const nm=enc(f.name),cr=(crc32(f.data)^0xFFFFFFFF)>>>0,L=new Uint8Array(30),lv=new DataView(L.buffer);
+    lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);lv.setUint16(8,0,true);lv.setUint16(10,0,true);lv.setUint16(12,33,true);
+    lv.setUint32(14,cr,true);lv.setUint32(18,f.data.length,true);lv.setUint32(22,f.data.length,true);lv.setUint16(26,nm.length,true);lv.setUint16(28,0,true);
+    locals.push(L,nm,f.data);
+    const C=new Uint8Array(46),cv=new DataView(C.buffer);cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x0800,true);cv.setUint16(10,0,true);cv.setUint16(12,0,true);cv.setUint16(14,33,true);
+    cv.setUint32(16,cr,true);cv.setUint32(20,f.data.length,true);cv.setUint32(24,f.data.length,true);cv.setUint16(28,nm.length,true);cv.setUint32(42,off,true);
+    central.push(C,nm);off+=30+nm.length+f.data.length}
+  const cd=cat(central),E=new Uint8Array(22),ev=new DataView(E.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);ev.setUint32(12,cd.length,true);ev.setUint32(16,off,true);
+  return cat([...locals,cd,E]);
+}
+let dlNS=null;(async()=>{try{if(window.claude&&window.claude.use)dlNS=await window.claude.use('downloads')}catch(e){}})();
+async function saveFile(name,blob){
+  if(dlNS){try{await dlNS.save({filename:name,data:blob});return '保存しました。'}catch(e){if(e&&(e.code==='declined'))return '保存はキャンセルされました。';if(e&&e.code==='rate_limited')return '確認画面が開いています。閉じてからもう一度お試しください。'}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000);
+  return 'ダウンロードを開始しました。';
+}
+async function exportZip(){
+  if(running)return;const msg=$('expmsg');msg.textContent='書き出し中…';$('exp').disabled=true;
+  try{
+    paint();
+    const tsrc=(P.view==='real'&&albedoHi)?tex3:tex,tb=await new Promise(r=>tsrc.toBlob(r,'image/png')),texPng=new Uint8Array(await tb.arrayBuffer());
+    const sc=P.escale,ex=P.exag,glb=buildGLB(texPng,sc,ex),hm=heightPng();
+    const size=N*DX,ka=Math.round(t/1000),vm=VIEWS.find(v=>v.id===P.view).n;
+    const readme=`隆起と浸食シミュレーター 書き出しデータ\r\n\r\n経過時間: ${t.toLocaleString()} 年\r\n範囲: ${(size/1000).toFixed(1)} km × ${(size/1000).toFixed(1)} km（${N}×${N} 点、${DX} m 間隔）\r\n標高: 最低 ${hm.mn.toFixed(1)} m / 最高 ${hm.mx.toFixed(1)} m\r\n縮尺: ${sc===1?'実寸（1 m = 1 m）':'1/1000（実際の 1 km = Blender の 1 m）'}\r\n鉛直誇張: ×${ex}\r\nテクスチャ: ${vm} 表示\r\n\r\n■ terrain.glb（おすすめ）\r\nBlender で ファイル → インポート → glTF 2.0 (.glb/.gltf) を選び terrain.glb を開きます。\r\nテクスチャが埋め込まれています。マテリアルプレビューかレンダー表示で色が見えます。\r\n北が Blender の +Y、東が +X です。海面下は 0 m に揃えています。\r\n${sc===1?'実寸なので、ビューの「クリップ終了」を 50000 m 程度に広げてください（N パネル → ビュー）。\r\n':''}\r\n■ heightmap_16bit.png\r\n16bit グレースケール。黒 = 最低標高、白 = 最高標高。\r\n平面を細分化してディスプレイスモディファイアで使う場合:\r\n  平面サイズ = ${(size*sc).toFixed(sc===1?0:2)}、中間レベル = 0、\r\n  強度 = (最高 − 最低) × 縮尺 × 鉛直誇張 = ${((hm.mx-hm.mn)*sc*ex).toFixed(sc===1?1:4)}\r\n  画像テクスチャの色空間は Non-Color、補間はリニアにしてください。\r\n\r\n■ texture.png\r\n地図の色（${tsrc.width}×${tsrc.width} px）。リアル表示では陰影を焼き込まない色（アルベド）です。\r\n`;
+    const zip=makeZip([{name:'terrain.glb',data:glb},{name:'heightmap_16bit.png',data:hm.png},{name:'texture.png',data:texPng},{name:'README.txt',data:enc(readme)}]);
+    msg.textContent=await saveFile(`terrain_${ka}ka.zip`,new Blob([zip],{type:'application/zip'}));
+  }finally{$('exp').disabled=running}
+}
+
+/* ---------- real terrain (AWS Terrain Tiles, terrarium) ---------- */
+const REALS=[
+ {n:'富士山',lat:35.3606,lon:138.7274,g:{mode:'single',a:1},ela:4000,s:'成層火山'},
+ {n:'阿蘇山',lat:32.8841,lon:131.1040,g:{mode:'single',a:2},ela:2500,s:'カルデラ'},
+ {n:'槍・穂高',lat:36.3200,lon:137.6450,g:{mode:'single',a:0},ela:3100,s:'氷河地形'},
+ {n:'剱岳・立山',lat:36.5900,lon:137.6100,g:{mode:'single',a:0},ela:2600,s:'岩峰'},
+ {n:'桜島',lat:31.5850,lon:130.6570,g:{mode:'single',a:2},ela:2500,s:'海に囲まれた火山'},
+ {n:'浅間山',lat:36.4063,lon:138.5230,g:{mode:'single',a:2},ela:2600,s:'成層火山'},
+ {n:'エベレスト',lat:27.9881,lon:86.9250,g:{mode:'layer',a:3,b:0},ela:5500,s:'ヒマラヤの氷河'},
+ {n:'キリマンジャロ',lat:-3.0674,lon:37.3556,g:{mode:'single',a:1},ela:5700,s:'赤道直下の乾いた火山'},
+ {n:'マッターホルン',lat:45.9763,lon:7.6586,g:{mode:'single',a:0},ela:3000,s:'ホルン'},
+ {n:'グランドキャニオン',lat:36.0850,lon:-112.1100,g:{mode:'layer',a:3,b:4},ela:4000,s:'水平な地層'}];
+const ELA_LAT=[[0,5100],[20,5300],[28,5500],[33,4600],[37,3400],[46,2900],[55,1900],[65,1000],[75,300],[90,0]];
+function elaForLat(lat){const a=Math.abs(lat);for(let i=1;i<ELA_LAT.length;i++)if(a<=ELA_LAT[i][0]){const[a0,e0]=ELA_LAT[i-1],[a1,e1]=ELA_LAT[i];return Math.round((e0+(e1-e0)*(a-a0)/(a1-a0))/50)*50}return 0}
+/* repair DEM voids: closed depressions deeper than 350 m are data gaps (real lakes are flat in DEMs; real craters are shallower) */
+function repairDEM(){
+  const F=new Float32Array(NN),V=new Uint8Array(NN);hn=0;
+  for(let c=0;c<NN;c++){const x=c%N,y=(c/N)|0;if(x===0||y===0||x===N-1||y===N-1||h[c]<=0){F[c]=h[c];V[c]=1;hpush(c,h[c])}}
+  while(hn>0){const c=hpop(),x=c%N,y=(c/N)|0;for(let j=0;j<8;j++){const X=x+OX[j],Y=y+OY[j];if(X<0||Y<0||X>=N||Y>=N)continue;const n=Y*N+X;if(V[n])continue;V[n]=1;F[n]=Math.max(h[n],F[c]);hpush(n,F[n])}}
+  const mk=new Uint8Array(NN),seen=new Uint8Array(NN);let cnt=0;
+  for(let c0=0;c0<NN;c0++){if(seen[c0]||F[c0]-h[c0]<=3)continue;const comp=[c0];seen[c0]=1;let dmax=0;
+    for(let i=0;i<comp.length;i++){const c=comp[i],x=c%N,y=(c/N)|0;dmax=Math.max(dmax,F[c]-h[c]);
+      for(let j=0;j<8;j++){const X=x+OX[j],Y=y+OY[j];if(X<0||Y<0||X>=N||Y>=N)continue;const n=Y*N+X;if(!seen[n]&&F[n]-h[n]>3){seen[n]=1;comp.push(n)}}}
+    if(dmax>350)for(const c of comp)mk[c]=1}
+  const cells=[];for(let c=0;c<NN;c++){const x=c%N,y=(c/N)|0;if(mk[c]&&x>0&&y>0&&x<N-1&&y<N-1){cells.push(c);h[c]=F[c];cnt++}}
+  for(let it=0;it<600&&cells.length;it++)for(const c of cells)h[c]=(h[c-1]+h[c+1]+h[c-N]+h[c+N])*.25;
+  return cnt;
+}
+async function fetchTile(z,x,y){
+  const r=await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`,{mode:'cors'});
+  if(!r.ok)throw new Error(`タイル取得失敗 ${r.status}`);
+  const bm=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'});
+  const cv=document.createElement('canvas');cv.width=cv.height=256;const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(bm,0,0);
+  const d=cx.getImageData(0,0,256,256).data,out=new Float32Array(65536);
+  for(let i=0;i<65536;i++)out[i]=d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768;return out;
+}
+async function loadReal(lat,lon,preset){
+  const msg=$('realmsg');
+  if(!(Math.abs(lat)<84&&Math.abs(lon)<=180)){msg.textContent='緯度は±84°、経度は±180°の範囲で入力してください。';return}
+  msg.textContent='標高データを取得中…';
+  try{
+    const z=12,W=256*2**z,half=(N-1)/2*DX,mLat=111320,mLon=111320*Math.cos(lat*Math.PI/180);
+    const mx=lo=>(lo+180)/360*W,my=la=>{const r=la*Math.PI/180;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*W};
+    const px0=mx(lon-half/mLon)-2,px1=mx(lon+half/mLon)+2,py0=my(lat+half/mLat)-2,py1=my(lat-half/mLat)+2;
+    const tx0=Math.floor(px0/256),tx1=Math.floor(px1/256),ty0=Math.floor(py0/256),ty1=Math.floor(py1/256),TW=tx1-tx0+1,TH=ty1-ty0+1;
+    const jobs=[];for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++)jobs.push(fetchTile(z,((tx%2**z)+2**z)%2**z,ty).then(a=>[tx-tx0,ty-ty0,a]));
+    const tiles=await Promise.all(jobs),MW=TW*256,MH=TH*256,M=new Float32Array(MW*MH);
+    for(const[ix,iy,a]of tiles)for(let r=0;r<256;r++)M.set(a.subarray(r*256,r*256+256),(iy*256+r)*MW+ix*256);
+    const S=(X,Y)=>{X=Math.max(0,Math.min(MW-1.001,X));Y=Math.max(0,Math.min(MH-1.001,Y));const x0=X|0,y0=Y|0,fx=X-x0,fy=Y-y0,i=y0*MW+x0;
+      return M[i]*(1-fx)*(1-fy)+M[i+1]*fx*(1-fy)+M[i+MW]*(1-fx)*fy+M[i+MW+1]*fx*fy};
+    h.fill(0);U.fill(0);lava.fill(0);sed.fill(0);ice.fill(0);
+    let mn=Infinity,mxh=-Infinity;
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=y*N+x,la=lat-((y-(N-1)/2)*DX)/mLat,lo=lon+((x-(N-1)/2)*DX)/mLon;
+      const v=S(mx(lo)-tx0*256-.5,my(la)-ty0*256-.5);h[c]=v;if(v<mn)mn=v;if(v>mxh)mxh=v}
+    const fixed=repairDEM();
+    setBorder(c=>h[c]<=0);
+    for(const c of borderList)baseB[c]=Math.min(h[c],h[c]<=0?0:h[c]);
+    for(const c of borderList){if(h[c]<=0)h[c]=baseB[c]=Math.min(0,h[c])}
+    t=0;events=[];marks=[];for(const q of sources){q.acc=0;q.k=0}
+    realInfo={lat,lon,name:preset?preset.n:''};UNDO.length=0;updUndo();
+    const set=(id,v)=>{const e=$(id);e.value=v;e.dispatchEvent(new Event('input'))};
+    set('up',0);
+    if(preset)Object.assign(G,preset.g);
+    const elaSet=preset?preset.ela:elaForLat(lat);set('ela',elaSet);
+    const glac=mxh>elaSet;if(glac){on.ice=true;on.frost=true;on.aval=true}
+    $('lat').value=lat;$('lon').value=lon;
+    route();refreshUI();dirty=true;
+    msg.textContent=`${preset?preset.n+'：':''}北緯${lat.toFixed(4)}°・東経${lon.toFixed(4)}°を読み込みました（標高 ${Math.round(mn).toLocaleString()}〜${Math.round(mxh).toLocaleString()} m）。地質は目安として${ROCKS[G.a].n}${G.mode==='layer'?'・'+ROCKS[G.b].n+'の互層':''}にしています。${fixed?`標高データの欠損と思われる閉じたくぼみ ${(fixed*AREA/1e6).toFixed(1)} km² を周囲から補間して埋めました。`:''}雪線は${preset?'この地域の目安':'緯度からの目安'}として${elaSet.toLocaleString()} m${glac?'にし、雪線より高い所があるため氷河をオンにしました':'にしました'}。`;
+  }catch(err){
+    msg.textContent=location.protocol==='file:'?`取得できませんでした（${err.message}）。インターネット接続を確認してください。`:'このページからは外部の標高データを取得できません（公開ページの制限）。HTMLファイルを手元に保存して開くと使えます。';
+  }
+}
+
+const sR=chips('reals',REALS,u=>`${u.n}<small>${u.s}</small>`,u=>realInfo&&realInfo.name===u.n,u=>{loadReal(u.lat,u.lon,u)});syncs.push(sR);
+$('llgo').addEventListener('click',()=>loadReal(+$('lat').value,+$('lon').value,null));
+
+/* ---------- save / load ---------- */
+const SAVE_NAME='mountain_save.js';
+async function gz(u8,mode){const cs=mode==='c'?new CompressionStream('gzip'):new DecompressionStream('gzip');return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(cs)).arrayBuffer())}
+function b64e(u8){let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s)}
+function b64d(str){const b=atob(str),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+const SAVE_ARR=()=>[h,U,lava,sed,baseB,lavaRock,border];
+async function makeSave(){
+  const arrs=SAVE_ARR(),bytes=cat(arrs.map(a=>new Uint8Array(a.buffer,a.byteOffset,a.byteLength)));
+  return{app:'uplift-erosion',v:1,N,saved:new Date().toISOString(),t,P:{...P},on:{...on},RW:{...RW},G:{...G},mosSeed:MOS?MOS.seed:null,
+    sources:sources.map(z=>({type:z.type,x:z.x,y:z.y,ang:z.ang,rate:z.rate,seed:z.seed,acc:z.acc,k:z.k})),realInfo,slideCount,data:b64e(await gz(bytes,'c'))};
+}
+async function applySave(o){
+  if(!o||o.app!=='uplift-erosion')throw new Error('このシミュレーターのセーブデータではありません');
+  if(o.N!==N){const mx=+Object.keys(MAP_SIZES).find(k=>MAP_SIZES[k]===o.N);if(!mx)throw new Error(`対応していないマップの大きさです（${o.N}）`);smsg(`セーブデータのマップの広さ（×${mx}）に切り替えて読み込み直します…`);switchMap(mx,window.MOUNTAIN_SAVE===o?null:o);await new Promise(()=>{})}
+  const bytes=await gz(b64d(o.data),'d');let off=0;
+  for(const a of SAVE_ARR()){const n=a.byteLength;new Uint8Array(a.buffer,a.byteOffset,n).set(bytes.subarray(off,off+n));off+=n}
+  borderList=[];for(let c=0;c<NN;c++)if(border[c])borderList.push(c);
+  Object.assign(P,o.P);Object.assign(on,o.on);Object.assign(RW,o.RW);Object.assign(G,o.G);
+  MOS=null;if(G.mode==='mosaic'||o.mosSeed!=null)genMosaic(o.mosSeed);
+  sources=(o.sources||[]).map(q=>{const z={...q,id:++srcId};z.f=srcField(z);return z});
+  t=o.t||0;realInfo=o.realInfo||null;UNDO.length=0;updUndo();slideCount=o.slideCount||0;events=[];marks=[];ice.fill(0);oroDir=-1;RF.fill(1);rfInfo='';
+  syncSliders();climate();computeRock();if(RW.oro)orographic();route();civilization();renderSrc();refreshUI();dirty=true;
+}
+function syncSliders(){for(const k in sliders){const el=$(k);if(!el||P[k]==null)continue;el.value=P[k];$(k+'o').textContent=sliders[k](P[k])}$('secY').value=P.secY}
+const smsg=t=>{$('savemsg').textContent=t};
+function switchMap(mx,pending){try{localStorage.setItem('mountainMapX',String(mx))}catch(e){}
+  const go=()=>{location.hash='map'+mx;location.reload()};if(pending)IDB('set','pendingSave',pending).then(go);else go()}
+syncs.push(chips('mapsz',[1,2,4].map(m=>({m,n:`×${m}（${(MAP_SIZES[m]*DX/1000).toFixed(1)} km四方）`})),u=>`${u.n}<small>${MAP_SIZES[u.m]}×${MAP_SIZES[u.m]}マス</small>`,u=>u.m===MAPX,u=>{if(u.m!==MAPX){smsg('マップの広さを切り替えています…');switchMap(u.m)}}));
+for(const el of document.querySelectorAll('.kmsz'))el.textContent=(N*DX/1000).toFixed(1);$('gridsz').textContent=`${N}×${N}`;
+$('undob').addEventListener('click',()=>{if(undoEvent())smsg('単発イベントを取り消しました')});
+window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.code==='KeyZ'&&!/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'')){e.preventDefault();if(undoEvent())smsg('単発イベントを取り消しました（Ctrl+Z）')}});
+const IDB=(mode,k,v)=>new Promise(res=>{try{const q=indexedDB.open('mountain-sim',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');
+  q.onsuccess=()=>{try{const tx=q.result.transaction('kv',mode==='set'?'readwrite':'readonly'),st=tx.objectStore('kv');if(mode==='set'){st.put(v,k);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false)}else{const g=st.get(k);g.onsuccess=()=>res(g.result||null);g.onerror=()=>res(null)}}catch(e){res(null)}};q.onerror=()=>res(null)}catch(e){res(null)}});
+let saveDir=null;
+const htmlName=()=>{try{return decodeURIComponent(location.pathname.split('/').pop()||'')}catch(e){return ''}};
+async function pickSaveDir(){
+  smsg('HTMLファイル（'+(htmlName()||'mountain_sim.html')+'）があるフォルダを選んでください');
+  const d=await window.showDirectoryPicker({id:'mountain-sim',mode:'readwrite'});let ok=false;
+  try{if(htmlName()){await d.getFileHandle(htmlName());ok=true}}catch(e){}
+  saveDir=d;await IDB('set','saveDir',d);return ok;
+}
+async function ensureSaveDir(){
+  if(!window.showDirectoryPicker)return false;
+  if(!saveDir)saveDir=await IDB('get','saveDir');
+  if(saveDir){try{let p=await saveDir.queryPermission({mode:'readwrite'});if(p!=='granted')p=await saveDir.requestPermission({mode:'readwrite'});if(p!=='granted')saveDir=null}catch(e){saveDir=null}}
+  if(!saveDir){const ok=await pickSaveDir();if(!ok)smsg('選んだフォルダにHTMLが見当たりません（次回の自動読み込みにはHTMLと同じフォルダが必要です）')}
+  return !!saveDir;
+}
+$('savedirb').addEventListener('click',async()=>{if(!window.showDirectoryPicker){smsg('このブラウザでは保存先フォルダを選べません');return}
+  try{const ok=await pickSaveDir();smsg(`保存先：${saveDir.name}${ok?'（HTMLと同じフォルダ）':'（HTMLが見当たらないフォルダ）'}`)}catch(e){smsg(e&&e.name==='AbortError'?'保存先の変更をキャンセルしました':'保存先を選べませんでした：'+e.message)}});
+$('saveb').addEventListener('click',async()=>{
+  const was=running;running=false;
+  let useDir=false;try{useDir=await ensureSaveDir()}catch(e){if(e&&e.name==='AbortError'){smsg('セーブをキャンセルしました');running=was;return}useDir=false}
+  smsg('セーブ中…');
+  try{
+    const o=await makeSave(),text=`/* 隆起と浸食シミュレーター セーブデータ（${o.saved}） */\nwindow.MOUNTAIN_SAVE=${JSON.stringify(o)};\n`;
+    let done=false;
+    if(useDir){try{const fh=await saveDir.getFileHandle(SAVE_NAME,{create:true}),w=await fh.createWritable();await w.write(text);await w.close();done=true;
+      smsg(`保存しました（${saveDir.name}／${SAVE_NAME}）。次回はこのセーブから始まります`)}catch(e){console.warn(e)}}
+    if(!done&&window.showSaveFilePicker){try{const fh=await window.showSaveFilePicker({id:'mountain-sim',suggestedName:SAVE_NAME,types:[{description:'セーブデータ',accept:{'text/javascript':['.js']}}]});
+      const w=await fh.createWritable();await w.write(text);await w.close();done=true;smsg(`保存しました（${fh.name}）。HTMLと同じフォルダに ${SAVE_NAME} として置くと次回自動で読み込みます`)}
+      catch(e){if(e&&e.name==='AbortError'){smsg('セーブをキャンセルしました');running=was;return}}}
+    if(!done){const r=await saveFile(dlNS?'mountain_save.json':SAVE_NAME,new Blob([dlNS?JSON.stringify(o):text],{type:'text/plain'}));
+      smsg(dlNS?`${r} 公開ページでは自動読み込みできないため、「ロード」で読み込んでください`:`${r} ダウンロードした ${SAVE_NAME} をHTMLと同じフォルダに置くと次回自動で読み込みます`)}
+  }catch(e){smsg('セーブに失敗しました：'+e.message)}
+  running=was;$('play').textContent=running?'一時停止':'再生';$('exp').disabled=running;
+});
+$('loadb').addEventListener('click',async()=>{
+  if(window.showOpenFilePicker){try{if(!saveDir)saveDir=await IDB('get','saveDir');
+    const [fh]=await window.showOpenFilePicker({id:'mountain-sim',...(saveDir?{startIn:saveDir}:{}),types:[{description:'セーブデータ',accept:{'text/javascript':['.js'],'application/json':['.json']}}]});
+    const f=await fh.getFile();smsg('読み込み中…');const tx=await f.text(),i=tx.indexOf('{'),j=tx.lastIndexOf('}');await applySave(JSON.parse(tx.slice(i,j+1)));smsg(`${f.name} を読み込みました`);return}
+    catch(e){if(e&&e.name==='AbortError')return;if(e&&e.name!=='SecurityError'&&e.name!=='TypeError'){smsg('読み込めませんでした：'+e.message);return}}}
+  $('loadf').click()});
+$('loadf').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  smsg('読み込み中…');try{const tx=await f.text(),i=tx.indexOf('{'),j=tx.lastIndexOf('}');await applySave(JSON.parse(tx.slice(i,j+1)));smsg(`${f.name} を読み込みました`)}catch(err){smsg('読み込めませんでした：'+err.message)}});
+
+/* ---------- loop ---------- */
+let lastPaint=0,lastFrame=performance.now(),stepDebt=0;const rateAcc=[];
+function actualRate(){if(rateAcc.length<2)return 0;const dt=(rateAcc[rateAcc.length-1][0]-rateAcc[0][0])/1000;let n=0;for(const r of rateAcc)n+=r[1];return dt>0?n/dt:0}
+function frame(){
+  const tn=performance.now(),fdt=Math.min(.25,(tn-lastFrame)/1000);lastFrame=tn;
+  if(running){const want=SPD[Math.max(0,Math.min(7,P.speed|0))];stepDebt=Math.min(stepDebt+want*fdt,Math.max(2,want*.25));let n=0;
+    while(stepDebt>=1){step();stepDebt-=1;n++;if(performance.now()-tn>45){stepDebt=Math.min(stepDebt,1);break}}
+    rateAcc.push([tn,n]);while(rateAcc.length&&tn-rateAcc[0][0]>3000)rateAcc.shift()}else{stepDebt=0;rateAcc.length=0}
+  const now=performance.now();if(dirty&&(!running||now-lastPaint>150)){paint();paintSection();update3D();stats();dirty=false;lastPaint=now}
+  render3D();requestAnimationFrame(frame);
+}
+initGPU();init3D();init('hills');refreshUI();
+$('gpuinfo').textContent=GPU?'描画：GPU（WebGL2）':'描画：CPU';if(GPU)$('gpuinfo').title=GPU.name;
+function startDefault(){trigger('fault',N/2|0,N/2|0,true);for(let i=0,n=Math.max(4,Math.round(15/AF));i<n;i++)step();route()}
+(async()=>{const pend=await IDB('get','pendingSave');if(pend){await IDB('set','pendingSave',null);running=false;try{await applySave(pend);smsg('セーブデータを読み込みました')}catch(e){smsg('読み込めませんでした：'+e.message)}running=true}})();
+const MS=window.MOUNTAIN_SAVE,msOk=MS&&MS.N===N;if(MS&&!msOk)setTimeout(()=>smsg(`${SAVE_NAME} はマップの広さが違う（${MS.N}×${MS.N}）ため自動では読み込みませんでした。「ロード」で読み込むと広さを切り替えます`),0);
+if(msOk){running=false;applySave(window.MOUNTAIN_SAVE).then(()=>smsg(`${SAVE_NAME} を読み込みました`)).catch(e=>{smsg('セーブデータを読み込めなかったため初期状態から開始しました：'+e.message);init('hills');startDefault()}).finally(()=>{running=true;$('play').textContent='一時停止';$('exp').disabled=true})}
+else startDefault();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

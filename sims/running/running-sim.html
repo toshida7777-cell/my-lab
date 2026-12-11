@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>統計的ランニングトレーニング・シミュレータ</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#0e131a; --panel:#141b24; --card:#19222e; --card2:#1e2936; --line:#263241;
+  --text:#e6edf3; --muted:#8a9aad; --accent:#4cc2ff; --good:#3fd08a; --bad:#ff6b6b; --warn:#ffb547; --violet:#b48cff;
+  --radius:12px;
+  font-family: "Hiragino Sans","Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);background:#0b1016;position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.02em}
+header h1 small{color:var(--muted);font-weight:400;font-size:12px;margin-left:8px}
+#status{color:var(--muted);font-size:12px;white-space:nowrap}
+.app{display:grid;grid-template-columns:590px minmax(0,1fr);gap:16px;padding:16px;align-items:start}
+@media (max-width:1250px){.app{grid-template-columns:1fr}}
+aside.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:4px 14px 14px;position:sticky;top:70px;max-height:calc(100vh - 86px);overflow:auto}
+@media (max-width:1250px){aside.panel{position:static;max-height:none}}
+.sec{border-bottom:1px solid var(--line);padding:12px 0}
+.sec:last-child{border-bottom:none}
+.sec h2{font-size:13px;margin:0 0 10px;color:var(--accent);letter-spacing:.04em}
+.row{display:grid;grid-template-columns:120px 1fr;align-items:center;gap:8px;margin:7px 0}
+.row label{color:var(--muted);font-size:12.5px}
+.inline{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+input[type=number],input[type=text],select{background:#0f151d;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:5px 7px;font-size:13px;font-family:inherit}
+input[type=number]{width:70px}
+input[type=number]:focus,input[type=text]:focus,select:focus{outline:none;border-color:var(--accent)}
+input[type=range]{accent-color:var(--accent);width:100%}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11.5px;background:var(--card2);color:var(--muted);border:1px solid var(--line)}
+.pill.good{color:var(--good);border-color:#2a5a44}.pill.warn{color:var(--warn);border-color:#6a5326}.pill.bad{color:var(--bad);border-color:#6b2f33}
+.hint{color:var(--muted);font-size:11.5px;margin-top:4px}
+button{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12.5px;cursor:pointer;font-family:inherit}
+button:hover{border-color:var(--accent)}
+button.primary{background:linear-gradient(180deg,#2b8fd0,#1f6ea3);border-color:#2b8fd0;font-weight:700}
+button.danger:hover{border-color:var(--bad);color:var(--bad)}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 10px}
+.presets button{text-align:left;line-height:1.3;padding:7px 9px}
+.presets button b{display:block;font-size:12.5px}
+.presets button span{font-size:11px;color:var(--muted)}
+table.menu{width:100%;border-collapse:collapse;font-size:12.5px}
+table.menu th,table.menu td{padding:4px 3px;text-align:center;border-bottom:1px solid var(--line)}
+table.menu th:first-child,table.menu td:first-child{text-align:left}
+table.menu td input{width:46px;text-align:center;padding:4px 2px}
+table.menu .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+table.menu tfoot td{font-weight:700}
+table.menu tfoot td.over{color:var(--bad)}
+table.menu tfoot tr.km td{font-weight:400;color:var(--muted)}
+.warnbox{background:#3a1d21;border:1px solid #6b2f33;color:#ffb3b3;border-radius:8px;padding:6px 9px;font-size:12px;margin-top:8px;display:none}
+.savelist{width:100%;min-height:92px}
+.btnrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+main{display:flex;flex-direction:column;gap:16px;min-width:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px}
+.card .k{color:var(--muted);font-size:11.5px}
+.card .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+.card .d{font-size:12px;font-variant-numeric:tabular-nums}
+.d.good{color:var(--good)}.d.bad{color:var(--bad)}.d.flat{color:var(--muted)}
+.panelc{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
+.panelc h3{margin:0 0 8px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.panelc h3 small{color:var(--muted);font-weight:400;font-size:11.5px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{padding:4px 10px;font-size:12px;border-radius:99px}
+.tabs button.on{background:var(--accent);color:#06121b;border-color:var(--accent);font-weight:700}
+.chartbox{position:relative;height:330px}
+.chartbox.sm{height:230px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.splitHead{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.splitHead input[type=range]{width:260px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;font-size:12.5px;font-weight:700}
+.badge.warn{background:#3d2a12;color:var(--warn);border:1px solid #6a5326}
+.badge.ok{background:#12302a;color:var(--good);border:1px solid #2a5a44}
+.stats{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.stats b{color:var(--text);font-variant-numeric:tabular-nums}
+.params{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 14px;font-size:12px;color:var(--muted)}
+.params b{color:var(--text);font-variant-numeric:tabular-nums}
+footer{color:var(--muted);font-size:11.5px;padding:0 20px 20px}
+.nochart{padding:30px;text-align:center;color:var(--warn)}
+table.menu tr.restrow td{color:var(--muted)}
+table.menu tr.restrow td.auto{font-weight:700;color:var(--text)}
+.sessGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+@media (max-width:640px){.sessGrid{grid-template-columns:1fr}}
+.sess{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--c);border-radius:9px;padding:8px 10px}
+.sess h4{margin:0 0 6px;font-size:12.5px;display:flex;align-items:center;gap:6px}
+.sess .f{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:4px 0;font-size:12px;color:var(--muted)}
+.sess .f input{width:58px;padding:4px 5px;text-align:center}
+.sess .f input.pace{width:62px}
+.sess .f input.bad{border-color:var(--bad);color:var(--bad)}
+.sess .info{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.45;border-top:1px dashed var(--line);padding-top:5px}
+.sess .info b{color:var(--text)}
+.sess .info .z{font-weight:700}
+.card .pace{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header>
+  <h1>統計的ランニングトレーニング・シミュレータ<small>Banister拡張 × 加齢 × BMI × モンテカルロ</small></h1>
+  <div id="status">準備中…</div>
+</header>
+
+<div class="app">
+<!-- ============ 左：操作パネル ============ -->
+<aside class="panel">
+  <section class="sec">
+    <h2>① プロフィール</h2>
+    <div class="row"><label>年齢（歳）</label>
+      <div class="inline"><input type="range" id="ageRange" min="20" max="75" step="1" style="width:170px"><input type="number" id="age" min="20" max="75" step="1"></div></div>
+    <div class="row"><label>身長（cm）</label><div class="inline"><input type="number" id="height" min="140" max="200" step="0.5"></div></div>
+    <div class="row"><label>初期体重（kg）</label><div class="inline"><input type="number" id="weight" min="40" max="110" step="0.1"><span id="bmiPill" class="pill">BMI --</span></div></div>
+  </section>
+
+  <section class="sec">
+    <h2>② 現在の基準走力（持ちタイム）</h2>
+    <div class="row"><label>基準距離</label>
+      <select id="refDist">
+        <option value="3000">3000m</option><option value="5000">5000m</option><option value="10k">10km</option>
+        <option value="half">ハーフマラソン</option><option value="full">フルマラソン</option>
+      </select></div>
+    <div class="row"><label>タイム（時:分:秒）</label>
+      <div class="inline"><input type="number" id="refH" min="0" max="7" style="width:52px">:<input type="number" id="refM" min="0" max="59" style="width:56px">:<input type="number" id="refS" min="0" max="59" style="width:56px"></div></div>
+    <div class="hint" id="vdotHint">推定VDOT: --</div>
+  </section>
+
+  <section class="sec">
+    <h2>③ 食事・体重管理スタンス</h2>
+    <select id="diet" style="width:100%">
+      <option value="maintain">現状維持（消費相殺）</option>
+      <option value="lose">緩やかな減量（-250kcal/日）</option>
+      <option value="gain">増量・食べ過ぎ傾向（+200kcal/日）</option>
+    </select>
+  </section>
+
+  <section class="sec">
+    <h2>④ 周期トレーニング（メゾサイクル・ビルダー）</h2>
+    <div class="row"><label>サイクル長</label>
+      <select id="cycleLen"><option value="3">3週間 / ブロック</option><option value="4">4週間 / ブロック</option></select></div>
+    <div class="row"><label>繰り返し回数</label><select id="cycles"></select></div>
+    <div class="presets">
+      <button data-preset="balanced"><b>① バランス王道型</b><span>3週負荷＋1週リカバリー</span></button>
+      <button data-preset="speed"><b>② スピード偏重型</b><span>インターバル多め・ロング無し</span></button>
+      <button data-preset="lsd"><b>③ ジョグ・LSD偏重型</b><span>速い練習なし・持久力特化</span></button>
+      <button data-preset="overtrain"><b>④ オーバートレーニング型</b><span>休養なし高負荷連続</span></button>
+    </div>
+    <table class="menu" id="menuTable"></table>
+    <div class="hint">数値は週あたりの実施回数（0〜7）。完全休養（アクティブレスト含む）は「7 − 練習回数」で自動算出します。7回を超える週は二部練として同日に配置します。</div>
+    <div class="warnbox" id="menuWarn"></div>
+  </section>
+
+  <section class="sec">
+    <h2>⑤ 各メニューの内容（全週共通）</h2>
+    <div class="hint" style="margin-top:0">ペースは「分:秒/km」。強度は現在の閾値（LT）ペースに対する速度比で、適応刺激・疲労・故障リスクはこの強度と時間から計算します。走力が伸びると、同じペースでも強度は下がります。</div>
+    <div class="sessGrid" id="sessEditor"></div>
+    <div class="btnrow"><button id="btnAutoPace">現在の走力から推奨ペースを自動設定</button><span class="hint" id="paceRef" style="align-self:center;margin:0"></span></div>
+  </section>
+
+  <section class="sec">
+    <h2>⑥ セーブ・ロード</h2>
+    <div class="inline"><input type="text" id="saveName" placeholder="保存名（例：サブ3.5挑戦プラン）" style="flex:1;min-width:160px"><button id="btnSave">保存 / 上書き</button></div>
+    <select id="saveList" class="savelist" size="5" style="margin-top:6px"></select>
+    <div class="btnrow"><button id="btnLoad">読込</button><button id="btnDelete" class="danger">削除</button></div>
+    <div class="btnrow" style="margin-top:10px">
+      <button id="btnExport">JSONで書き出し</button>
+      <button id="btnImport">JSONから読込</button>
+      <input type="file" id="fileImport" accept=".json,application/json" style="display:none">
+    </div>
+    <div class="hint" id="saveMsg"></div>
+  </section>
+
+  <section class="sec">
+    <h2>⑦ 実行</h2>
+    <div class="row"><label>乱数シード</label><div class="inline"><input type="number" id="seed" min="1" max="999999999" style="width:120px"><label style="font-size:12px;color:var(--muted)"><input type="checkbox" id="autoRun" checked> 変更時に自動再計算</label></div></div>
+    <button class="primary" id="btnRun" style="width:100%;margin-top:6px">シミュレーション実行（500試行 / 週）</button>
+  </section>
+</aside>
+
+<!-- ============ 右：ダッシュボード ============ -->
+<main>
+  <div class="cards" id="summary"></div>
+
+  <div class="panelc">
+    <h3><span>チャート1：マルチ距離・統計的予測タイム推移 <small>中央値（太線）＋ 上位10%〜下位10%帯 ／ クリックで週を選択</small></span>
+      <div class="tabs" id="distTabs"></div></h3>
+    <div class="chartbox"><canvas id="chart1"></canvas></div>
+  </div>
+
+  <div class="panelc">
+    <h3><span>チャート2：動的平衡（適応3軸・急性疲労）＆ 体重・故障リスク推移 <small>適応軸はWeek0=100の指数</small></span></h3>
+    <div class="grid2">
+      <div class="chartbox sm"><canvas id="chart2a"></canvas></div>
+      <div class="chartbox sm"><canvas id="chart2b"></canvas></div>
+    </div>
+  </div>
+
+  <div class="panelc">
+    <h3><span>チャート3：フルマラソン 5kmごとスプリット予測 <small>30km以降の失速チェック</small></span></h3>
+    <div class="splitHead">
+      <label>対象週：<b id="weekLabel">Week 0</b></label>
+      <input type="range" id="weekSel" min="0" max="16" value="16">
+      <span id="wallBadge"></span>
+    </div>
+    <div class="stats" id="splitStats"></div>
+    <div class="chartbox"><canvas id="chart3"></canvas></div>
+  </div>
+
+  <div class="panelc">
+    <h3><span>モデル内部パラメータ（年齢補正・初期化結果）</span></h3>
+    <div class="params" id="params"></div>
+  </div>
+</main>
+</div>
+<footer>※ 本ツールは文献上の傾向を単純化した教育・検討用モデルです。係数はスクリプト冒頭の <code>SIM_CONFIG</code> で調整できます。医学的・競技的な判断の根拠にはしないでください。</footer>
+
+<script>
+/* =====================================================================
+ *  SIM_CONFIG : 数理モデルの係数・時定数・重みをすべてここに集約
+ * ===================================================================== */
+const SIM_CONFIG = {
+  monteCarlo: { trials: 500, defaultSeed: 20261204 },
+  maxWeeks: 24,
+
+  // ---- 3-2 年齢による変調（20歳と60歳のアンカー値を線形補間。60歳超は緩く外挿し 70歳相当でクランプ）
+  age: {
+    tauSpd:        { a20: 30,   a60: 13   },   // F_spd 減衰時定数 [日]
+    tauLt:         { a20: 28,   a60: 21   },   // F_lt  減衰時定数 [日]
+    tauEnd:        { a20: 60,   a60: 48   },   // F_end 減衰時定数 [日]（遅い）
+    tauFatigue:    { a20: 5.0,  a60: 8.5  },   // 急性疲労 H 減衰時定数 [日]
+    acwrThreshold: { a20: 1.50, a60: 1.25 },   // 故障リスクが急増する ACWR 閾値
+    spillover: { max: 0.33, fullUntil: 25, zeroFrom: 55 }, // F_end 上昇の F_spd/F_lt への波及率
+    extrapolateMaxT: 1.25,                       // (age-20)/40 の上限（=70歳相当）
+    floorDecline: { startAge: 35, perYear: 0.008 } // 加齢による素地の年次低下率
+  },
+
+  // ---- 各練習メニュー（表示名・色・消費カロリー）。中身（距離・ペース・時間）はUIの「メニュー内容」で設定
+  sessions: {
+    interval:  { label:'ショートインターバル', color:'#ff6b6b', kcalPerKgKm:1.05 },
+    threshold: { label:'ビルドアップ / 閾値走', color:'#ffb547', kcalPerKgKm:1.03 },
+    jog:       { label:'イージージョグ',       color:'#3fd08a', kcalPerKgKm:1.00 },
+    long:      { label:'ロング走 / LSD',       color:'#4cc2ff', kcalPerKgKm:1.00 }
+  },
+  // ---- メニュー内容 → 刺激への変換。IF = 走速度 ÷ 現在の閾値速度
+  intensity: {
+    paceVo2: { I:0.975, T:0.88, M:0.80, E:0.68 },  // Danielsの各ペース＝VO2maxの何%の速度か
+    warmupIF: 0.78, recoveryIF: 0.55,               // W-up/C-down・レストジョグの強度
+    spd: { from:0.95, span:0.15, max:1.6, exp:1.5, coef:0.045 },  // 1分あたり ((IF-0.95)/0.15)^1.5
+    lt:  { center:1.00, width:0.10, coef:0.037 },                  // 閾値付近でピークのガウス型
+    end: { hi:1.20, min:0.15, max:0.45, coef:0.0075, durFrom:60, durSpan:60, durGain:1.8, durMax:1.5 }, // 長時間で増幅
+    fatigue: { k:8, coef:0.017, durFrom:75, durSpan:60, durGain:1.2, durMax:1.5 },  // exp(8(IF-1))・長時間で増幅
+    loadCoef: 2.0,         // ACWR用の負荷 = 分 × IF² × 係数
+    hard: { from:0.97, base:0.5, gain:0.5, span:0.12, max:1.5, coef:0.044 }  // 高強度ストレス：閾値以上の時間 × 重み(0.5〜1.5)。標準インターバル1回≈1.0、閾値走1回≈0.55
+  },
+  restDayExtraFatigueDecay: 0.20,     // 休養日の追加疲労減衰（exp(-x)）
+  // 開始時点の適応状態は「この習慣的な週（標準内容のメニュー）」を長期間続けた平衡状態と仮定して初期化
+  habitualWeek: { interval:0, threshold:0, jog:4, long:1 },
+
+  // ---- 3-1 適応（インパルス・レスポンス＋飽和）
+  adaptation: {
+    k:   { spd: 1.30, lt: 0.95, end: 0.55 },  // 刺激→適応ゲイン（VDOT50基準のポイント/負荷100）
+    sat: { spd: 3.5,  lt: 4.5,  end: 10.0 },  // 収穫逓減: gain × exp(-G/sat)
+    refVdot: 50,
+    responderSD: 0.15                          // 個人の反応性ばらつき（試行ごと）
+  },
+  fatigue: {
+    k: 0.45,               // 負荷100あたりの疲労上昇
+    impairStart: 1.15,     // H がこれを超えると適応効率が低下
+    impairWidth: 0.6,
+    overreachStart: 1.4,   // 非機能的オーバーリーチング：H超過分に応じて適応が日々目減り
+    overreachDecay: 0.015,
+    perfK: 0.018,          // レース時残存疲労1単位あたりのタイム悪化率
+    raceRestDays: 2        // 予測は「2日間の調整後に走った」と仮定
+  },
+
+  // ---- 3-4 距離別予測（VDOT等価の加重和 → Danielsの式でタイム化）
+  performance: {
+    w: {
+      d3000:  { spd:0.55, lt:0.35, end:0.10 },
+      d5000:  { spd:0.40, lt:0.45, end:0.15 },
+      d10k:   { spd:0.20, lt:0.55, end:0.25 },
+      cruise: { spd:0.05, lt:0.57, end:0.38 }  // ハーフ/フルの巡航ベース（10km等価）
+    },
+    raceNoiseSD: 0.012     // 当日コンディションの正規ノイズ（対数タイム）
+  },
+  riegel: {               // 動的リーゲル指数 b(t)
+    bMin: 1.06, bMax: 1.12,
+    ratioGood: 0.955,      // F_end / F_spd がこれ以上なら bMin
+    ratioBad: 0.85,        // これ以下なら bMax
+    halfShare: 0.45,       // ハーフは b の悪化分をこの割合だけ受ける
+    bmiAddPerPoint: 0.003  // 最適BMI上限を超える1ポイントごとに b に加算
+  },
+  wall: {                  // 30km以降の失速ペナルティ [秒/km]
+    baseSecPerKm: 3,
+    ratioGood: 0.97,        // F_end / F_lt の基準
+    deficitSecPerKm: 420,   // 比の不足1.0あたり（0.05不足で約21秒/km）
+    bmiSecPerKmPerPoint: 5, // BMI 21超 1ポイントあたり
+    fatigueSecPerKmPerH: 3,
+    shape: [0.45, 1.0, 1.35], // 30-35, 35-40, 40-42.2 区間への配分
+    noiseSD: 0.35,            // 失速量の対数正規ばらつき
+    warnSecPerKm: 15          // 35-40km区間で巡航比これ以上の失速で警告
+  },
+
+  // ---- 3-3 BMI
+  bmi: {
+    optLow: 20.0, optHigh: 21.0,
+    penaltyPerPctWeight: 0.8, // 最適上限体重から1%重いごとにタイム0.8%悪化
+    lowMildPerPoint: 0.004,   // 20.0未満〜18.5の緩いペナルティ
+    lowLimit: 18.5,
+    lowSteepPerPoint: 0.03,   // 18.5未満の急峻なペナルティ（エネルギー枯渇・筋量不足）
+    impactPerPoint: 0.06      // BMI21超1ポイントごとに疲労上昇係数+6%（着地衝撃）
+  },
+  weight: {
+    kcalPerKg: 7700,
+    diet: { maintain: 0, lose: -250, gain: 200 }, // kcal/日
+    trainingCompensation: 0.5,  // 習慣週からの運動消費の増減のうち、食事で埋まらない割合
+    maxWeeklyChange: 0.4,       // kg/週
+    noiseSD: 0.07,
+    lowBmiAdaptation: 0.6       // BMI19未満では減量ペースが鈍化
+  },
+
+  // ---- 3-5 故障・不調イベント（週ごとの確率）
+  injury: {
+    baseWeekly: 0.004, ageFrom: 40, agePerYear: 0.03,
+    acwrSoftFrom: 1.0, acwrSoftK: 0.03,       // ACWR 1.0超の緩い上昇
+    acwrK: 0.45, acwrExp: 1.5,                // 年齢別閾値超過分の急上昇
+    chronicFloorRatio: 0.3,                   // 慢性負荷の下限（習慣週比）
+    fatigueSafe: 1.05, fatigueK: 0.04,        // 週平均疲労Hによる上乗せ
+    kmRef: 50, kmPer10: 0.003,                // 週間走行距離による上乗せ
+    lowBmiK: 0.012, highBmiFrom: 23, highBmiK: 0.002,
+    // 高強度の頻度：週の高強度ストレス（インターバル1回≈1.0、閾値走1回≈0.55）が安全域を超えた分
+    hardSafe: 2.0, hardK: 0.022, hardExp: 1.5, hardAgeFrom: 30, hardAgePerYear: 0.02,   // 安全域 ≈ ポイント練習2回/週
+    backToBackK: 0.008,       // ポイント練習（インターバル・閾値走・ロング走）が連日になる回数あたり
+    maxWeekly: 0.5,
+    minorBase: 0.02, minorMult: 2.0, minorMax: 0.6,
+    injuryQueues: [[0, 0.4, 0.7], [0, 0, 0.4, 0.7]], // 故障後の週負荷倍率
+    injuryFitnessLoss: 0.88,  // 故障時、適応リザーブに乗算
+    injuryPerfPenalty: 0.06,  // 故障週の予測タイム悪化
+    minorQueue: [0.6],
+    minorPerfPenalty: 0.015
+  }
+};
+
+/*CORE-START*/
+/* =====================================================================
+ *  ユーティリティ
+ * ===================================================================== */
+const MENU_KEYS = ['interval','threshold','jog','long'];
+const DISTS = [
+  { key:'3000', label:'3000m',  m:3000 },
+  { key:'5000', label:'5000m',  m:5000 },
+  { key:'10k',  label:'10km',   m:10000 },
+  { key:'half', label:'ハーフ', m:21097.5 },
+  { key:'full', label:'フル',   m:42195 }
+];
+const SEG_LABELS = ['0-5','5-10','10-15','15-20','20-25','25-30','30-35','35-40','40-42.2'];
+const SEG_LEN = [5,5,5,5,5,5,5,5,2.195];
+
+const clamp = (x,a,b) => Math.max(a, Math.min(b, x));
+
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function makeRng(seed){
+  const u = mulberry32(seed>>>0); let spare = null;
+  return { u, n(){ if(spare!==null){ const s=spare; spare=null; return s; }
+    let a; do { a=u(); } while(a<=1e-12); const b=u(); const r=Math.sqrt(-2*Math.log(a));
+    spare = r*Math.sin(2*Math.PI*b); return r*Math.cos(2*Math.PI*b); } };
+}
+
+/* =====================================================================
+ *  年齢パラメータ
+ * ===================================================================== */
+function ageParams(age){
+  const A = SIM_CONFIG.age;
+  const t = clamp((age-20)/40, 0, A.extrapolateMaxT);
+  const L = (o) => o.a20 + (o.a60 - o.a20)*t;
+  const s = A.spillover;
+  return {
+    tauSpd: L(A.tauSpd), tauLt: L(A.tauLt), tauEnd: L(A.tauEnd), tauH: L(A.tauFatigue),
+    acwrThr: L(A.acwrThreshold),
+    spill: s.max * clamp((s.zeroFrom - age)/(s.zeroFrom - s.fullUntil), 0, 1)
+  };
+}
+
+/* =====================================================================
+ *  Daniels & Gilbert の VDOT 式（タイム⇔VDOT）
+ * ===================================================================== */
+function vdotFrom(dMeters, tSec){
+  const t = tSec/60, v = dMeters/t;
+  const vo2 = -4.60 + 0.182258*v + 0.000104*v*v;
+  const pct = 0.8 + 0.1894393*Math.exp(-0.012778*t) + 0.2989558*Math.exp(-0.1932605*t);
+  return vo2/pct;
+}
+function timeFrom(dMeters, V){
+  let lo = dMeters/1000*100, hi = dMeters/1000*1000;
+  for(let i=0;i<32;i++){ const mid=(lo+hi)/2; if(vdotFrom(dMeters,mid) > V) lo=mid; else hi=mid; }
+  return (lo+hi)/2;
+}
+
+/* =====================================================================
+ *  BMI によるタイム係数（U字）
+ * ===================================================================== */
+function bmiTimeFactor(W, h){
+  const c = SIM_CONFIG.bmi, bmi = W/(h*h);
+  if(bmi > c.optHigh){ const Wopt = c.optHigh*h*h; return 1 + c.penaltyPerPctWeight*(W/Wopt - 1); }
+  if(bmi >= c.optLow) return 1;
+  let f = 1 + c.lowMildPerPoint*(c.optLow - Math.max(bmi, c.lowLimit));
+  if(bmi < c.lowLimit) f += c.lowSteepPerPoint*Math.pow(c.lowLimit - bmi, 1.3);
+  return f;
+}
+function impactMult(W, h){ const c=SIM_CONFIG.bmi; return 1 + c.impactPerPoint*Math.max(0, W/(h*h) - c.optHigh); }
+
+/* =====================================================================
+ *  予測タイム（5種目）＋フル5kmスプリット
+ *  F: {spd,lt,end}（VDOT等価）, H: 急性疲労, W: 体重, h: 身長[m]
+ * ===================================================================== */
+function predict(F, H, W, h, ap, mult, wallMult){
+  const P=SIM_CONFIG.performance, R=SIM_CONFIG.riegel, Wc=SIM_CONFIG.wall, Bc=SIM_CONFIG.bmi, Fc=SIM_CONFIG.fatigue;
+  const bmi = W/(h*h);
+  const Hr = H*Math.exp(-Fc.raceRestDays/ap.tauH);
+  const m = bmiTimeFactor(W,h) * (1 + Fc.perfK*Hr) * mult;
+  const ws = (w) => Math.max(12, w.spd*F.spd + w.lt*F.lt + w.end*F.end);
+  const t3  = timeFrom(3000,  ws(P.w.d3000)) * m;
+  const t5  = timeFrom(5000,  ws(P.w.d5000)) * m;
+  const t10 = timeFrom(10000, ws(P.w.d10k))  * m;
+  const t10c = timeFrom(10000, ws(P.w.cruise));
+  // 動的リーゲル指数：F_spd に対して F_end が不足すると悪化
+  const rS = F.end/F.spd;
+  const b = R.bMin + (R.bMax-R.bMin)*clamp((R.ratioGood - rS)/(R.ratioGood - R.ratioBad), 0, 1)
+          + R.bmiAddPerPoint*Math.max(0, bmi - Bc.optHigh);
+  const bh = R.bMin + R.halfShare*(b - R.bMin);
+  const tH = t10c * Math.pow(21.0975/10, bh) * m;
+  const p0 = t10c * Math.pow(42.195/10, b) * m / 42.195;     // 0-30km 巡航ペース[秒/km]
+  // 30km以降の失速（持久ベース不足＋体重負荷＋残存疲労）
+  const rL = F.end/F.lt;
+  const wall = (Wc.baseSecPerKm + Wc.deficitSecPerKm*Math.max(0, Wc.ratioGood - rL)
+              + Wc.bmiSecPerKmPerPoint*Math.max(0, bmi - Bc.optHigh) + Wc.fatigueSecPerKmPerH*Hr) * wallMult;
+  const paces = new Array(9); let tF = 0;
+  for(let i=0;i<9;i++){
+    const pen = i<6 ? 0 : Wc.shape[i-6]*wall;
+    paces[i] = p0 + pen; tF += paces[i]*SEG_LEN[i];
+  }
+  return { t:[t3,t5,t10,tH,tF], paces, b, rL, wall, p0 };
+}
+
+/* =====================================================================
+ *  速度⇔VO2（Daniels）とトレーニングペース
+ * ===================================================================== */
+function vAtVo2(vo2){ const A=0.000104, B=0.182258, C=-(vo2+4.6); return (-B + Math.sqrt(B*B - 4*A*C))/(2*A); } // m/min
+function trainingPaces(V){ const P=SIM_CONFIG.intensity.paceVo2, out={}; for(const k in P) out[k] = 60000/vAtVo2(P[k]*V); return out; } // 秒/km
+function thresholdSpeed(Flt){ return vAtVo2(SIM_CONFIG.intensity.paceVo2.T*Flt); }   // m/min
+function defaultSessions(V){
+  const p = trainingPaces(V), r5 = (x) => Math.round(x/5)*5;
+  return { interval:{ repM:1000, reps:5, pace:r5(p.I), restSec:90, wuMin:30 },
+           threshold:{ pace:r5(p.T), min:20, wuMin:25 },
+           jog:{ pace:r5(p.E), min:50 },
+           long:{ pace:r5(p.E*1.03), km:20 } };
+}
+
+/* =====================================================================
+ *  メニュー内容 → 区間リスト → 刺激ベクトル
+ *  区間は v（固定速度 m/min）または IF（閾値速度比）で表す
+ * ===================================================================== */
+function buildSegments(key, d){
+  const I = SIM_CONFIG.intensity;
+  if(key==='interval'){ const v=60000/d.pace; return [{min:d.reps*d.repM/v, v}, {min:Math.max(0,d.reps-1)*d.restSec/60, IF:I.recoveryIF}, {min:d.wuMin, IF:I.warmupIF}]; }
+  if(key==='threshold'){ return [{min:d.min, v:60000/d.pace}, {min:d.wuMin, IF:I.warmupIF}]; }
+  if(key==='jog'){ return [{min:d.min, v:60000/d.pace}]; }
+  if(key==='long'){ const v=60000/d.pace; return [{min:d.km*1000/v, v}]; }
+  return [];
+}
+function sessionStim(segs, vT){
+  const I = SIM_CONFIG.intensity; let spd=0, lt=0, end=0, fat=0, load=0, min=0, km=0, hard=0;
+  for(const g of segs){
+    if(!(g.min > 0)) continue;
+    const IF = g.IF !== undefined ? g.IF : g.v/vT;
+    const v  = g.v  !== undefined ? g.v  : g.IF*vT;
+    spd  += g.min*Math.pow(clamp((IF - I.spd.from)/I.spd.span, 0, I.spd.max), I.spd.exp);
+    lt   += g.min*Math.exp(-Math.pow((IF - I.lt.center)/I.lt.width, 2));
+    end  += g.min*clamp(I.end.hi - IF, I.end.min, I.end.max);
+    fat  += g.min*Math.exp(I.fatigue.k*(IF - 1));
+    if(IF >= I.hard.from) hard += g.min*Math.min(I.hard.max, I.hard.base + I.hard.gain*(IF - I.hard.from)/I.hard.span);
+    load += g.min*IF*IF; min += g.min; km += g.min*v/1000;
+  }
+  const amp = (c) => 1 + c.durGain*clamp((min - c.durFrom)/c.durSpan, 0, c.durMax);
+  return { spd:spd*I.spd.coef, lt:lt*I.lt.coef, end:end*amp(I.end)*I.end.coef, fat:fat*amp(I.fatigue)*I.fatigue.coef, load:load*I.loadCoef, hard:hard*I.hard.coef, min, km };
+}
+function segsFor(defs){ const o={}; for(const k of MENU_KEYS) o[k] = buildSegments(k, defs[k]); return o; }
+function makeStims(segsByKey, vT){ const o={}; for(const k of MENU_KEYS) o[k] = sessionStim(segsByKey[k], vT); return o; }
+
+/* =====================================================================
+ *  週間メニュー → 7日間スケジュール（完全休養 = 7 − 練習回数）
+ * ===================================================================== */
+function sessionCount(c){ return MENU_KEYS.reduce((a,k) => a + (c[k]||0), 0); }
+function restDays(c){ return Math.max(0, 7 - sessionCount(c)); }
+function scheduleWeek(c){
+  const days = Array.from({length:7}, () => []);
+  const S = sessionCount(c);
+  if(S <= 0) return days;
+  const D = Math.min(7, S);
+  const pos = []; for(let i=0;i<D;i++) pos.push(Math.min(6, Math.floor(i*7/D)));
+  const keys = [...Array(c.interval).fill('interval'), ...Array(c.threshold).fill('threshold'), ...Array(c.long).fill('long')];
+  const jogs = Array(c.jog).fill('jog');
+  const seq = [];
+  // ポイント練習（インターバル・閾値走・ロング走）とジョグを交互に並べ、連日を避ける
+  while(keys.length || jogs.length){ if(keys.length) seq.push(keys.shift()); if(jogs.length) seq.push(jogs.shift()); }
+  // 7回超は二部練（後ろの日から重ねる）
+  for(let i=0;i<seq.length;i++){
+    const slot = i < D ? i : (D - 1 - ((i - D) % D));
+    days[pos[slot]].push(seq[i]);
+  }
+  return days;
+}
+const KEY_SESSIONS = ['interval','threshold','long'];
+function weekKm(c, stims){ return MENU_KEYS.reduce((a,k) => a + (c[k]||0)*stims[k].km, 0); }
+
+/* =====================================================================
+ *  1日分の状態更新（インパルス→飽和ゲイン→指数減衰）
+ *  st.g: 適応リザーブ（VDOT50基準ポイント）, st.H: 急性疲労
+ * ===================================================================== */
+function runDay(st, sessions, mult, ap, h, resp, stims){
+  const A=SIM_CONFIG.adaptation, Fc=SIM_CONFIG.fatigue;
+  const imp = impactMult(st.W, h);
+  let load=0, km=0, kcal=0, hard=0, isKey=false;
+  for(const key of sessions){
+    const s = stims[key]; if(!s || mult <= 0) continue;
+    hard += s.hard*mult; if(mult >= 0.5 && KEY_SESSIONS.includes(key)) isKey = true;
+    const x = Math.max(0, (st.H - Fc.impairStart)/Fc.impairWidth);
+    const gm = resp*mult / (1 + x*x);       // 疲労が高いほど適応効率が低下
+    const dEnd = A.k.end*s.end*gm*Math.exp(-st.g.end/A.sat.end);
+    const dSpd = A.k.spd*s.spd*gm*Math.exp(-st.g.spd/A.sat.spd) + ap.spill*dEnd;
+    const dLt  = A.k.lt *s.lt *gm*Math.exp(-st.g.lt /A.sat.lt ) + ap.spill*dEnd;
+    st.g.end += dEnd; st.g.spd += dSpd; st.g.lt += dLt;
+    st.H += Fc.k*s.fat*mult*imp;
+    load += s.load*mult; km += s.km*mult; kcal += s.km*mult*st.W*SIM_CONFIG.sessions[key].kcalPerKgKm;
+  }
+  if(load === 0) st.H *= Math.exp(-SIM_CONFIG.restDayExtraFatigueDecay);
+  st.g.spd *= Math.exp(-1/ap.tauSpd);
+  st.g.lt  *= Math.exp(-1/ap.tauLt);
+  st.g.end *= Math.exp(-1/ap.tauEnd);
+  st.H     *= Math.exp(-1/ap.tauH);
+  if(st.H > Fc.overreachStart){
+    const f = 1 - Fc.overreachDecay*(st.H - Fc.overreachStart);
+    st.g.spd *= f; st.g.lt *= f; st.g.end *= f;
+  }
+  return { load, km, kcal, hard, isKey };
+}
+
+/* =====================================================================
+ *  初期化：基準タイムから Week0 の F_spd, F_lt, F_end を逆算
+ * ===================================================================== */
+function calibrate(p){
+  const ap = ageParams(p.age);
+  const h = p.height/100;
+  const refIdx = DISTS.findIndex(d => d.key === p.refDist);
+  const refSec = p.refSec;
+  const V0 = vdotFrom(DISTS[refIdx].m, refSec);
+  // 習慣週は「その走力の標準ペースで行う標準内容のメニュー」とする
+  const habStims = makeStims(segsFor(defaultSessions(V0)), thresholdSpeed(V0));
+  const days = scheduleWeek(SIM_CONFIG.habitualWeek);
+  const st = { g:{spd:0,lt:0,end:0}, H:0, W:p.weight };
+  const loads = []; let Hsum=0, weekLoad=0, kcalKg=0;
+  for(let w=0; w<40; w++){
+    Hsum=0; weekLoad=0; kcalKg=0;
+    for(let d=0; d<7; d++){ const r = runDay(st, days[d], 1, ap, h, 1, habStims); loads.push(r.load); Hsum += st.H; weekLoad += r.load; kcalKg += r.kcal/st.W; }
+  }
+  // 3軸等値プロファイルを仮定し、予測タイム＝基準タイムとなる値をニ分探索
+  let lo=12, hi=95;
+  for(let i=0;i<50;i++){
+    const mid=(lo+hi)/2;
+    const t = predict({spd:mid,lt:mid,end:mid}, st.H, p.weight, h, ap, 1, 1).t[refIdx];
+    if(t > refSec) lo = mid; else hi = mid;
+  }
+  const V = (lo+hi)/2, scale = V/SIM_CONFIG.adaptation.refVdot;
+  return {
+    ap, h, V, scale, habStims,
+    gEq: { ...st.g }, Heq: st.H, HeqMean: Hsum/7,
+    floor: { spd: V - st.g.spd*scale, lt: V - st.g.lt*scale, end: V - st.g.end*scale },
+    loadHist: loads.slice(-28), habWeekLoad: weekLoad, habKcalPerKg: kcalKg,
+    rawVdotRef: V0
+  };
+}
+
+/* =====================================================================
+ *  モンテカルロ本体
+ * ===================================================================== */
+function expandPlan(s){
+  const n = s.cycleLen*s.cycles, out=[];
+  for(let w=0; w<n; w++) out.push(s.cycleWeeks[w % s.cycleLen]);
+  return out;
+}
+function percentileSorted(a, q){ const i=(a.length-1)*q, lo=Math.floor(i), hi=Math.ceil(i); return a[lo] + (a[hi]-a[lo])*(i-lo); }
+
+function simulate(s){
+  const p = { age:s.profile.age, height:s.profile.height, weight:s.profile.weight, refDist:s.profile.refDist,
+              refSec: s.profile.refTime.h*3600 + s.profile.refTime.m*60 + s.profile.refTime.s, diet:s.diet };
+  const cal = calibrate(p);
+  const { ap, h, scale } = cal;
+  const plan = expandPlan(s), N = plan.length, NW = N+1;
+  const sched = plan.map(scheduleWeek);
+  const userSegs = segsFor(s.sessions);
+  const T = SIM_CONFIG.monteCarlo.trials;
+  const rng = makeRng(s.seed || SIM_CONFIG.monteCarlo.defaultSeed);
+  const A=SIM_CONFIG.adaptation, I=SIM_CONFIG.injury, Wc=SIM_CONFIG.weight, PF=SIM_CONFIG.performance, WL=SIM_CONFIG.wall, FD=SIM_CONFIG.age.floorDecline;
+  const mk = () => new Float32Array(NW*T);
+  const M = { t:[mk(),mk(),mk(),mk(),mk()], paces:Array.from({length:9},mk), W:mk(), Fs:mk(), Fl:mk(), Fe:mk(), H:mk(),
+              inj:mk(), minor:mk(), b:mk(), rL:mk(), wall:mk(), p0:mk(), acwr:mk(), km:mk() };
+  let everInjured = 0;
+  const chronicFloor = I.chronicFloorRatio*cal.habWeekLoad;
+
+  const record = (wk, tr, st, F, Hmean, evMult, inj, minor, acwr, km) => {
+    const pr = predict(F, st.H, st.W, h, ap, Math.exp(PF.raceNoiseSD*rng.n())*evMult, Math.exp(WL.noiseSD*rng.n() - WL.noiseSD*WL.noiseSD/2));
+    const k = wk*T + tr;
+    for(let i=0;i<5;i++) M.t[i][k] = pr.t[i];
+    for(let i=0;i<9;i++) M.paces[i][k] = pr.paces[i];
+    M.W[k]=st.W; M.Fs[k]=F.spd; M.Fl[k]=F.lt; M.Fe[k]=F.end; M.H[k]=Hmean;
+    M.inj[k]=inj; M.minor[k]=minor; M.b[k]=pr.b; M.rL[k]=pr.rL; M.wall[k]=pr.wall; M.p0[k]=pr.p0; M.acwr[k]=acwr; M.km[k]=km;
+  };
+
+  for(let tr=0; tr<T; tr++){
+    const resp = clamp(1 + A.responderSD*rng.n(), 0.5, 1.6);
+    const st = { g:{...cal.gEq}, H:cal.Heq, W:p.weight };
+    const hist = cal.loadHist.slice();
+    let queue = [], injured = false, prevKey = false;
+    const Fnow = (wk) => {
+      const fd = p.age > FD.startAge ? (1 - FD.perYear*wk/52) : 1;
+      return { spd: cal.floor.spd*fd + st.g.spd*scale, lt: cal.floor.lt*fd + st.g.lt*scale, end: cal.floor.end*fd + st.g.end*scale };
+    };
+    record(0, tr, st, Fnow(0), cal.HeqMean, 1, 0, 0, 1, weekKm(SIM_CONFIG.habitualWeek, cal.habStims));
+
+    for(let w=0; w<N; w++){
+      const mult = queue.length ? queue.shift() : 1;
+      // その週の「実走ベース」の閾値速度で各メニューの強度を評価
+      // （内部F は疲労・体重補正後の値なので、開始時の差分 V−V0 を差し引いて実走力に戻す。体重変化は別途反映）
+      const vT = thresholdSpeed(Fnow(w).lt - (cal.V - cal.rawVdotRef)) * bmiTimeFactor(p.weight, h) / bmiTimeFactor(st.W, h);
+      const stims = makeStims(userSegs, vT);
+      let km=0, kcal=0, Hsum=0, hardW=0, b2b=0;
+      for(let d=0; d<7; d++){
+        const r = runDay(st, sched[w][d], mult, ap, h, resp, stims);
+        hist.push(r.load); km += r.km; kcal += r.kcal; Hsum += st.H; hardW += r.hard;
+        if(r.isKey && prevKey) b2b++; prevKey = r.isKey;
+      }
+      if(hist.length > 56) hist.splice(0, hist.length-56);
+      // ACWR = 直近1週 ÷ 過去4週平均
+      let acute=0, chronic=0;
+      for(let i=hist.length-28; i<hist.length; i++){ chronic += hist[i]; if(i >= hist.length-7) acute += hist[i]; }
+      const acwr = acute / Math.max(chronic/4, chronicFloor);
+      const Hmean = Hsum/7;
+
+      // 体重の週次変動（食事スタンス × 運動消費）
+      let bal = (Wc.diet[p.diet] || 0)*7;
+      if(p.diet !== 'maintain') bal -= Wc.trainingCompensation*(kcal - cal.habKcalPerKg*st.W);
+      if(bal < 0 && st.W/(h*h) < 19) bal *= Wc.lowBmiAdaptation;
+      st.W += clamp(bal/Wc.kcalPerKg + Wc.noiseSD*rng.n(), -Wc.maxWeeklyChange, Wc.maxWeeklyChange);
+      const bmi = st.W/(h*h);
+
+      // 故障・不調の確率
+      let pInj = I.baseWeekly*(1 + I.agePerYear*Math.max(0, p.age - I.ageFrom))
+               + I.acwrSoftK*Math.max(0, acwr - I.acwrSoftFrom)
+               + I.acwrK*Math.pow(Math.max(0, acwr - ap.acwrThr), I.acwrExp)
+               + I.fatigueK*Math.max(0, Hmean - I.fatigueSafe)
+               + I.kmPer10*Math.max(0, km - I.kmRef)/10*impactMult(st.W,h)
+               + I.lowBmiK*Math.max(0, SIM_CONFIG.bmi.lowLimit - bmi)
+               + I.highBmiK*Math.max(0, bmi - I.highBmiFrom)*km/40
+               + I.hardK*Math.pow(Math.max(0, hardW - I.hardSafe), I.hardExp)*(1 + I.hardAgePerYear*Math.max(0, p.age - I.hardAgeFrom))
+               + I.backToBackK*b2b*(1 + I.hardAgePerYear*Math.max(0, p.age - I.hardAgeFrom));
+      pInj = Math.min(I.maxWeekly, pInj) * (mult < 0.5 ? 0.5 : 1);
+      const pMinor = Math.min(I.minorMax, I.minorBase + I.minorMult*pInj);
+      const u = rng.u();
+      let inj=0, minor=0, evMult=1;
+      if(u < pInj){
+        inj=1; injured=true; evMult = 1 + I.injuryPerfPenalty;
+        queue = I.injuryQueues[Math.floor(rng.u()*I.injuryQueues.length)].slice();
+        st.g.spd *= I.injuryFitnessLoss; st.g.lt *= I.injuryFitnessLoss; st.g.end *= I.injuryFitnessLoss;
+      } else if(u < pInj + pMinor){
+        minor=1; evMult = 1 + I.minorPerfPenalty;
+        if(!queue.length) queue = I.minorQueue.slice();
+      }
+      record(w+1, tr, st, Fnow(w+1), Hmean, evMult, inj, minor, acwr, km);
+    }
+    if(injured) everInjured++;
+  }
+  return { M, T, N, NW, cal, p, plan, everInjured };
+}
+
+/* =====================================================================
+ *  集計（パーセンタイル）
+ * ===================================================================== */
+function aggregate(res){
+  const { M, T, NW } = res;
+  const buf = new Float64Array(T);
+  const q = (arr, wk, qs) => { for(let i=0;i<T;i++) buf[i]=arr[wk*T+i]; buf.sort(); return qs.map(x => percentileSorted(buf, x)); };
+  const mean = (arr, wk) => { let s=0; for(let i=0;i<T;i++) s+=arr[wk*T+i]; return s/T; };
+  const A = { times: DISTS.map(()=>({p10:[],p50:[],p90:[]})), paces: Array.from({length:9},()=>({p10:[],p50:[],p90:[]})),
+              W:{p10:[],p50:[],p90:[]}, Fs:[], Fl:[], Fe:[], H:[], inj:[], minor:[], b:[], rL:[], wall:[], p0:[], acwr:[], km:[] };
+  for(let w=0; w<NW; w++){
+    DISTS.forEach((d,i) => { const r=q(M.t[i], w, [0.1,0.5,0.9]); A.times[i].p10.push(r[0]); A.times[i].p50.push(r[1]); A.times[i].p90.push(r[2]); });
+    for(let i=0;i<9;i++){ const r=q(M.paces[i], w, [0.1,0.5,0.9]); A.paces[i].p10.push(r[0]); A.paces[i].p50.push(r[1]); A.paces[i].p90.push(r[2]); }
+    const rw = q(M.W, w, [0.1,0.5,0.9]); A.W.p10.push(rw[0]); A.W.p50.push(rw[1]); A.W.p90.push(rw[2]);
+    for(const k of ['Fs','Fl','Fe','H','b','rL','wall','p0','acwr','km']) A[k].push(q(M[k], w, [0.5])[0]);
+    A.inj.push(mean(M.inj, w)*100); A.minor.push(mean(M.minor, w)*100);
+  }
+  A.cumInjury = res.everInjured/T*100;
+  return A;
+}
+/*CORE-END*/
+
+/* =====================================================================
+ *  表示フォーマット
+ * ===================================================================== */
+function fmtTime(sec){
+  if(!isFinite(sec)) return '--';
+  sec = Math.round(sec); const h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), s=sec%60;
+  return h>0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${m}:${String(s).padStart(2,'0')}`;
+}
+function fmtPace(sec){ sec=Math.round(sec); return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`; }
+function fmtDelta(sec){ const sg = sec<0?'−':'+'; return sg + fmtTime(Math.abs(sec)); }
+
+/* =====================================================================
+ *  プリセット
+ * ===================================================================== */
+const W_ = (interval,threshold,jog,long) => ({interval,threshold,jog,long});
+const PRESETS = {
+  balanced:  { name:'バランス王道型',       cycleLen:4, weeks:[W_(1,1,3,1), W_(1,1,3,1), W_(1,2,2,1), W_(0,1,3,0)] },
+  speed:     { name:'スピード偏重型',       cycleLen:4, weeks:[W_(3,1,2,0), W_(3,1,2,0), W_(3,1,2,0), W_(2,1,2,0)] },
+  lsd:       { name:'ジョグ・LSD偏重型',     cycleLen:4, weeks:[W_(0,0,4,2), W_(0,0,4,2), W_(0,0,4,2), W_(0,0,4,1)] },
+  overtrain: { name:'オーバートレーニング型', cycleLen:4, weeks:[W_(2,2,1,2), W_(2,2,1,2), W_(2,2,1,2), W_(2,2,1,2)] }
+};
+
+function refSecOf(pr){ return pr.refTime.h*3600 + pr.refTime.m*60 + pr.refTime.s; }
+function refVdotOf(pr){ const d = DISTS.find(x => x.key === pr.refDist) || DISTS[2]; return clamp(vdotFrom(d.m, Math.max(60, refSecOf(pr))), 15, 90); }
+
+function defaultState(){
+  const profile = { age:55, height:170, weight:62, refDist:'10k', refTime:{h:0,m:50,s:0} };
+  return {
+    version: 2,
+    profile,
+    diet: 'maintain',
+    cycleLen: 4, cycles: 4,
+    seed: SIM_CONFIG.monteCarlo.defaultSeed,
+    cycleWeeks: PRESETS.balanced.weeks.map(w => ({...w})),
+    sessions: defaultSessions(refVdotOf(profile))
+  };
+}
+// メニュー内容の入力範囲
+const SESS_FIELDS = {
+  interval:  [ {f:'repM',  label:'1本', unit:'m',   min:100, max:5000, step:100},
+               {f:'reps',  label:'×',   unit:'本',  min:1,   max:40,   step:1},
+               {f:'pace',  label:'ペース', unit:'/km', pace:true, min:150, max:600},
+               {f:'restSec', label:'レスト', unit:'秒（つなぎジョグ）', min:0, max:600, step:15},
+               {f:'wuMin', label:'W-up＋C-down', unit:'分', min:0, max:60, step:5} ],
+  threshold: [ {f:'pace',  label:'ペース', unit:'/km', pace:true, min:150, max:600},
+               {f:'min',   label:'×',   unit:'分', min:5, max:90, step:5},
+               {f:'wuMin', label:'W-up＋C-down', unit:'分', min:0, max:60, step:5} ],
+  jog:       [ {f:'pace',  label:'ペース', unit:'/km', pace:true, min:150, max:600},
+               {f:'min',   label:'×',   unit:'分', min:10, max:150, step:5} ],
+  long:      [ {f:'pace',  label:'ペース', unit:'/km', pace:true, min:150, max:600},
+               {f:'km',    label:'×',   unit:'km', min:5, max:45, step:1} ]
+};
+function sanitizeSessions(src, fallback){
+  const out = {};
+  for(const k of MENU_KEYS){
+    out[k] = {};
+    for(const fd of SESS_FIELDS[k]){
+      const v = Number(src?.[k]?.[fd.f]);
+      out[k][fd.f] = isFinite(v) ? clamp(fd.pace ? Math.round(v) : v, fd.min, fd.max) : fallback[k][fd.f];
+    }
+  }
+  return out;
+}
+function sanitizeState(o){
+  const d = defaultState(); if(!o || typeof o !== 'object') return d;
+  const num = (v, lo, hi, def) => { v = Number(v); return isFinite(v) ? clamp(v, lo, hi) : def; };
+  const pr = o.profile || {};
+  const s = {
+    version: 2,
+    profile: {
+      age: Math.round(num(pr.age, 20, 75, d.profile.age)),
+      height: num(pr.height, 140, 200, d.profile.height),
+      weight: num(pr.weight, 40, 110, d.profile.weight),
+      refDist: DISTS.some(x => x.key === pr.refDist) ? pr.refDist : d.profile.refDist,
+      refTime: { h: Math.round(num(pr.refTime?.h, 0, 7, 0)), m: Math.round(num(pr.refTime?.m, 0, 59, 50)), s: Math.round(num(pr.refTime?.s, 0, 59, 0)) }
+    },
+    diet: ['maintain','lose','gain'].includes(o.diet) ? o.diet : d.diet,
+    cycleLen: Number(o.cycleLen) === 3 ? 3 : 4,
+    cycles: 1,
+    seed: Math.round(num(o.seed, 1, 999999999, d.seed)),
+    cycleWeeks: []
+  };
+  s.cycles = Math.round(num(o.cycles, 1, Math.floor(SIM_CONFIG.maxWeeks/s.cycleLen), 4));
+  for(let i=0;i<4;i++){
+    const src = (Array.isArray(o.cycleWeeks) && o.cycleWeeks[i]) || d.cycleWeeks[i];
+    const wk = {}; MENU_KEYS.forEach(k => wk[k] = Math.round(num(src[k], 0, 7, 0))); s.cycleWeeks.push(wk);
+  }
+  // 旧版（v1）の保存データにはメニュー内容がないので、走力から推奨値を作る
+  s.sessions = sanitizeSessions(o.sessions, defaultSessions(refVdotOf(s.profile)));
+  return s;
+}
+
+/* =====================================================================
+ *  UI 状態とイベント
+ * ===================================================================== */
+let state = defaultState();
+let lastRes = null, lastAgg = null;
+let distMode = 4;          // 0..4 = 種目, 'cmp' = 比較モード
+let selWeek = null;
+const $ = (id) => document.getElementById(id);
+
+function bmiInfo(){
+  const h = state.profile.height/100, bmi = state.profile.weight/(h*h);
+  let cls='good', txt='最適域';
+  if(bmi < 18.5){ cls='bad'; txt='低体重'; } else if(bmi < 20){ cls='warn'; txt='やや軽い'; }
+  else if(bmi > 23){ cls='bad'; txt='重め'; } else if(bmi > 21){ cls='warn'; txt='やや重い'; }
+  return { bmi, cls, txt };
+}
+
+function writeForm(){
+  const p = state.profile;
+  $('age').value = p.age; $('ageRange').value = p.age;
+  $('height').value = p.height; $('weight').value = p.weight;
+  $('refDist').value = p.refDist; $('refH').value = p.refTime.h; $('refM').value = p.refTime.m; $('refS').value = p.refTime.s;
+  $('diet').value = state.diet; $('cycleLen').value = state.cycleLen; $('seed').value = state.seed;
+  buildCycleOptions(); buildSessionEditor(); buildMenuTable(); updateBmi();
+}
+function readForm(){
+  const n = (id, def) => { const v = Number($(id).value); return isFinite(v) ? v : def; };
+  state.profile.age = Math.round(clamp(n('age',55),20,75));
+  state.profile.height = clamp(n('height',170),140,200);
+  state.profile.weight = clamp(n('weight',62),40,110);
+  state.profile.refDist = $('refDist').value;
+  state.profile.refTime = { h:Math.round(clamp(n('refH',0),0,7)), m:Math.round(clamp(n('refM',0),0,59)), s:Math.round(clamp(n('refS',0),0,59)) };
+  state.diet = $('diet').value;
+  state.seed = Math.round(clamp(n('seed', SIM_CONFIG.monteCarlo.defaultSeed), 1, 999999999));
+}
+function updateBmi(){
+  const b = bmiInfo(); const el = $('bmiPill');
+  el.className = 'pill ' + b.cls; el.textContent = `BMI ${b.bmi.toFixed(1)}（${b.txt}）`;
+}
+function buildCycleOptions(){
+  const sel = $('cycles'); const maxC = Math.floor(SIM_CONFIG.maxWeeks/state.cycleLen);
+  state.cycles = clamp(state.cycles, 1, maxC);
+  sel.innerHTML = '';
+  for(let c=1;c<=maxC;c++){ const o=document.createElement('option'); o.value=c; o.textContent=`${c} サイクル（計 ${c*state.cycleLen} 週）`; sel.appendChild(o); }
+  sel.value = state.cycles;
+}
+function buildMenuTable(){
+  const t = $('menuTable'); const L = state.cycleLen;
+  let html = '<thead><tr><th>メニュー</th>';
+  for(let w=0; w<L; w++) html += `<th>W${w+1}</th>`;
+  html += '</tr></thead><tbody>';
+  for(const k of MENU_KEYS){
+    const s = SIM_CONFIG.sessions[k];
+    html += `<tr><td><span class="dot" style="background:${s.color}"></span>${s.label}</td>`;
+    for(let w=0; w<L; w++) html += `<td><input type="number" min="0" max="7" step="1" data-w="${w}" data-k="${k}" value="${state.cycleWeeks[w][k]}"></td>`;
+    html += '</tr>';
+  }
+  html += '<tr class="restrow"><td><span class="dot" style="background:#8a9aad"></span>完全休養（自動）</td>';
+  for(let w=0; w<L; w++) html += `<td class="auto" id="rest${w}"></td>`;
+  html += '</tr></tbody><tfoot><tr><td>練習回数 / 7日</td>';
+  for(let w=0; w<L; w++) html += `<td id="tot${w}"></td>`;
+  html += '</tr><tr class="km"><td>週間距離（目安）</td>';
+  for(let w=0; w<L; w++) html += `<td id="km${w}"></td>`;
+  html += '</tr><tr class="km"><td>週間練習時間</td>';
+  for(let w=0; w<L; w++) html += `<td id="hr${w}"></td>`;
+  html += '</tr><tr class="km"><td title="閾値ペース以上で走った時間の重み付き合計。標準的なインターバル1回≈1.0、閾値走1回≈0.55">高強度ストレス（安全域≦' + SIM_CONFIG.injury.hardSafe.toFixed(1) + '）</td>';
+  for(let w=0; w<L; w++) html += `<td id="hs${w}"></td>`;
+  html += '</tr></tfoot>';
+  t.innerHTML = html;
+  t.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => {
+    const w = +inp.dataset.w, k = inp.dataset.k;
+    state.cycleWeeks[w][k] = Math.round(clamp(Number(inp.value)||0, 0, 7));
+    updateMenuTotals(); scheduleRun();
+  }));
+  updateMenuTotals();
+}
+// 現在（入力中の持ちタイム）の閾値速度で評価したメニュー刺激
+function uiStims(){ const V = refVdotOf(state.profile); return makeStims(segsFor(state.sessions), thresholdSpeed(V)); }
+function updateMenuTotals(){
+  const msgs = [], st = uiStims();
+  for(let w=0; w<state.cycleLen; w++){
+    const c = state.cycleWeeks[w]; const tot = sessionCount(c);
+    const el = $('tot'+w); el.textContent = tot; el.className = tot > 7 ? 'over' : '';
+    $('rest'+w).textContent = restDays(c);
+    $('km'+w).textContent = Math.round(weekKm(c, st)) + 'km';
+    const mins = MENU_KEYS.reduce((a,k) => a + c[k]*st[k].min, 0);
+    $('hr'+w).textContent = (mins/60).toFixed(1) + 'h';
+    const hs = MENU_KEYS.reduce((a,k) => a + c[k]*st[k].hard, 0), hsEl = $('hs'+w);
+    hsEl.textContent = hs.toFixed(1); hsEl.style.color = hs > SIM_CONFIG.injury.hardSafe ? 'var(--bad)' : '';
+    hsEl.style.fontWeight = hs > SIM_CONFIG.injury.hardSafe ? '700' : '';
+    if(hs > SIM_CONFIG.injury.hardSafe) msgs.push(`W${w+1}: 高強度ストレス ${hs.toFixed(1)}（安全域 ${SIM_CONFIG.injury.hardSafe.toFixed(1)} 超え → 故障リスク増）`);
+    if(tot > 7) msgs.push(`W${w+1}: 練習 ${tot} 回（週7日を超過 → 二部練として計算、休養0日）`);
+    else if(tot === 7) msgs.push(`W${w+1}: 完全休養 0 日（疲労が抜けにくくなります）`);
+  }
+  const box = $('menuWarn');
+  box.style.display = msgs.length ? 'block' : 'none';
+  box.innerHTML = '⚠️ ' + msgs.join('<br>⚠️ ');
+}
+
+/* ---- メニュー内容エディタ ---- */
+function parsePace(str){
+  const m = String(str).trim().match(/^(\d{1,2})[:：'](\d{1,2})$/);
+  if(!m) return NaN; const sec = (+m[1])*60 + (+m[2]);
+  return (+m[2] < 60) ? sec : NaN;
+}
+function buildSessionEditor(){
+  const box = $('sessEditor'); let html = '';
+  for(const k of MENU_KEYS){
+    const sd = SIM_CONFIG.sessions[k];
+    html += `<div class="sess" style="--c:${sd.color}"><h4><span class="dot" style="background:${sd.color};width:8px;height:8px;border-radius:50%;display:inline-block"></span>${sd.label}</h4>`;
+    const fs = SESS_FIELDS[k];
+    // 1行目：主構成（距離×本数 / ペース×時間 など）、以降は1項目ずつ
+    const line = (arr) => '<div class="f">' + arr.map(fd => {
+      const v = state.sessions[k][fd.f];
+      const inp = fd.pace
+        ? `<input type="text" class="pace" data-sk="${k}" data-f="${fd.f}" value="${fmtPace(v)}" inputmode="numeric">`
+        : `<input type="number" data-sk="${k}" data-f="${fd.f}" min="${fd.min}" max="${fd.max}" step="${fd.step}" value="${v}">`;
+      return `${fd.label} ${inp} ${fd.unit}`;
+    }).join('　') + '</div>';
+    if(k === 'interval'){ html += line([fs[0], fs[1]]) + line([fs[2]]) + line([fs[3]]) + line([fs[4]]); }
+    else if(k === 'threshold'){ html += line([fs[0], fs[1]]) + line([fs[2]]); }
+    else html += line(fs);
+    html += `<div class="info" id="info_${k}"></div></div>`;
+  }
+  box.innerHTML = html;
+  box.querySelectorAll('input').forEach(inp => {
+    const handler = () => {
+      const k = inp.dataset.sk, f = inp.dataset.f, fd = SESS_FIELDS[k].find(x => x.f === f);
+      const v = fd.pace ? parsePace(inp.value) : Number(inp.value);
+      const ok = isFinite(v) && v >= fd.min && v <= fd.max;
+      inp.classList.toggle('bad', !ok);
+      if(!ok) return;
+      state.sessions[k][f] = v;
+      updateSessionInfo(); updateMenuTotals(); scheduleRun();
+    };
+    inp.addEventListener('input', handler);
+    if(inp.classList.contains('pace')) inp.addEventListener('blur', () => { if(!inp.classList.contains('bad')) inp.value = fmtPace(state.sessions[inp.dataset.sk][inp.dataset.f]); });
+  });
+  updateSessionInfo();
+}
+function zoneOf(IF){
+  if(IF >= 1.05) return ['VO2max域', 'var(--bad)'];
+  if(IF >= 0.97) return ['閾値域', 'var(--warn)'];
+  if(IF >= 0.90) return ['マラソン域', '#ffd15a'];
+  return ['有酸素域', 'var(--good)'];
+}
+function updateSessionInfo(){
+  const V = refVdotOf(state.profile), vT = thresholdSpeed(V), tp = trainingPaces(V);
+  const st = makeStims(segsFor(state.sessions), vT);
+  const rec = { interval:`Iペース ${fmtPace(tp.I)}`, threshold:`Tペース ${fmtPace(tp.T)}`, jog:`Eペース ${fmtPace(tp.E)}`, long:`E〜Mペース ${fmtPace(tp.E)}〜${fmtPace(tp.M)}` };
+  for(const k of MENU_KEYS){
+    const IF = (60000/state.sessions[k].pace)/vT; const [zn, zc] = zoneOf(IF); const s = st[k];
+    let warn = '';
+    if(k === 'interval' && IF > 1.22) warn = '<br><span style="color:var(--bad)">⚠️ 現在の走力に対して速すぎ（疲労・故障リスク大）</span>';
+    if(k === 'interval' && IF < 1.0)  warn = '<br><span style="color:var(--warn)">※ 閾値より遅く、スピード刺激はほぼ入りません</span>';
+    if(k === 'threshold' && IF > 1.07) warn = '<br><span style="color:var(--warn)">※ 閾値走としては速め（VO2max寄り）</span>';
+    if((k === 'jog' || k === 'long') && IF > 0.92) warn = '<br><span style="color:var(--warn)">※ イージーとしては速め（疲労が溜まりやすい）</span>';
+    $('info_'+k).innerHTML =
+      `計 <b>${s.km.toFixed(1)}km</b>・<b>${Math.round(s.min)}分</b>　強度 <b>${Math.round(IF*100)}%</b> <span class="z" style="color:${zc}">${zn}</span><br>` +
+      `刺激 速度 <b>${s.spd.toFixed(2)}</b> / 閾値 <b>${s.lt.toFixed(2)}</b> / 持久 <b>${s.end.toFixed(2)}</b> ／ 疲労 <b>${s.fat.toFixed(2)}</b> ／ 高強度 <b>${s.hard.toFixed(2)}</b><br>目安：${rec[k]}` + warn;
+  }
+  $('paceRef').textContent = `現在の推奨：I ${fmtPace(tp.I)} / T ${fmtPace(tp.T)} / M ${fmtPace(tp.M)} / E ${fmtPace(tp.E)}（/km）`;
+}
+function autoPace(){
+  readForm();
+  const d = defaultSessions(refVdotOf(state.profile));
+  for(const k of MENU_KEYS) state.sessions[k].pace = d[k].pace;
+  buildSessionEditor(); updateMenuTotals(); scheduleRun();
+  setStatus('現在の走力からペースを自動設定しました');
+}
+function applyPreset(key){
+  const P = PRESETS[key]; if(!P) return;
+  state.cycleLen = P.cycleLen;
+  state.cycleWeeks = P.weeks.map(w => ({...w}));
+  if(state.cycles*state.cycleLen > SIM_CONFIG.maxWeeks) state.cycles = Math.floor(SIM_CONFIG.maxWeeks/state.cycleLen);
+  $('cycleLen').value = state.cycleLen;
+  buildCycleOptions(); buildMenuTable();
+  setStatus(`プリセット「${P.name}」を読み込みました`);
+  runNow();
+}
+
+let runTimer = null;
+function scheduleRun(){ if(!$('autoRun').checked) return; clearTimeout(runTimer); runTimer = setTimeout(runNow, 350); }
+function setStatus(t){ $('status').textContent = t; }
+
+function runNow(){
+  readForm();
+  setStatus('計算中…（500試行 × ' + state.cycleLen*state.cycles + '週）');
+  setTimeout(() => {
+    const t0 = performance.now();
+    lastRes = simulate(state);
+    lastAgg = aggregate(lastRes);
+    const ms = performance.now() - t0;
+    if(selWeek === null || selWeek > lastRes.N) selWeek = lastRes.N;
+    renderAll();
+    setStatus(`計算完了：${SIM_CONFIG.monteCarlo.trials}試行 × ${lastRes.N}週（${ms.toFixed(0)} ms）`);
+  }, 15);
+}
+
+/* =====================================================================
+ *  セーブ・ロード
+ * ===================================================================== */
+const LS_KEY = 'runsim_saves_v1';
+function lsGet(){ try { const o = JSON.parse(localStorage.getItem(LS_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch(e){ return {}; } }
+function lsSet(o){ try { localStorage.setItem(LS_KEY, JSON.stringify(o)); return true; } catch(e){ saveMsg('この環境ではブラウザ保存が使えません（JSON書き出しをご利用ください）', true); return false; } }
+function saveMsg(t, bad){ const el=$('saveMsg'); el.textContent=t; el.style.color = bad ? 'var(--bad)' : 'var(--muted)'; }
+function refreshSaveList(sel){
+  const o = lsGet(); const list = $('saveList'); list.innerHTML = '';
+  Object.keys(o).sort((a,b) => (o[b].savedAt||'').localeCompare(o[a].savedAt||'')).forEach(name => {
+    const op = document.createElement('option'); op.value = name;
+    const d = o[name].savedAt ? new Date(o[name].savedAt) : null;
+    op.textContent = name + (d ? `　(${d.toLocaleString('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})})` : '');
+    list.appendChild(op);
+  });
+  if(sel) list.value = sel;
+}
+function doSave(){
+  readForm();
+  const name = $('saveName').value.trim() || $('saveList').value;
+  if(!name){ saveMsg('保存名を入力してください', true); return; }
+  const o = lsGet();
+  if(o[name] && !confirm(`「${name}」を上書きしますか？`)) return;
+  o[name] = { savedAt: new Date().toISOString(), state: JSON.parse(JSON.stringify(state)) };
+  if(lsSet(o)){ refreshSaveList(name); saveMsg(`「${name}」を保存しました`); }
+}
+function doLoad(){
+  const name = $('saveList').value; if(!name){ saveMsg('読み込む項目を選択してください', true); return; }
+  const o = lsGet(); if(!o[name]) return;
+  state = sanitizeState(o[name].state); $('saveName').value = name;
+  writeForm(); runNow(); saveMsg(`「${name}」を読み込みました`);
+}
+function doDelete(){
+  const name = $('saveList').value; if(!name) return;
+  if(!confirm(`「${name}」を削除しますか？`)) return;
+  const o = lsGet(); delete o[name]; if(lsSet(o)){ refreshSaveList(); saveMsg(`「${name}」を削除しました`); }
+}
+function doExport(){
+  readForm();
+  const name = ($('saveName').value.trim() || 'runsim_config').replace(/[\\/:*?"<>|]/g, '_');
+  const payload = { app:'running-training-simulator', exportedAt:new Date().toISOString(), name, state };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type:'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + '.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  saveMsg(`${name}.json を書き出しました`);
+}
+function doImport(file){
+  const fr = new FileReader();
+  fr.onload = () => {
+    try {
+      const o = JSON.parse(fr.result);
+      state = sanitizeState(o.state || o);
+      if(o.name) $('saveName').value = o.name;
+      writeForm(); runNow(); saveMsg(`${file.name} を読み込みました`);
+    } catch(e){ saveMsg('JSONの読み込みに失敗しました：' + e.message, true); }
+  };
+  fr.readAsText(file);
+}
+
+/* =====================================================================
+ *  チャート
+ * ===================================================================== */
+let ch1, ch2a, ch2b, ch3;
+const COL = { spd:'#ff6b6b', lt:'#ffb547', end:'#4cc2ff', H:'#b48cff', dist:['#ff7b9c','#ff9f5a','#ffd15a','#7be0a8','#4cc2ff'] };
+const alpha = (hex, a) => { const n=parseInt(hex.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; };
+
+const weekLinePlugin = {
+  id: 'weekLine',
+  afterDatasetsDraw(chart){
+    if(selWeek === null || !chart.scales.x) return;
+    const x = chart.scales.x.getPixelForValue(selWeek); const { top, bottom } = chart.chartArea;
+    const c = chart.ctx; c.save(); c.strokeStyle = 'rgba(255,255,255,0.35)'; c.setLineDash([4,4]); c.lineWidth = 1;
+    c.beginPath(); c.moveTo(x, top); c.lineTo(x, bottom); c.stroke(); c.restore();
+  }
+};
+
+function initCharts(){
+  if(typeof Chart === 'undefined'){
+    document.querySelectorAll('.chartbox').forEach(b => b.innerHTML = '<div class="nochart">Chart.js を読み込めませんでした（インターネット接続を確認してください）。計算結果はサマリーカードに表示されます。</div>');
+    return false;
+  }
+  Chart.defaults.color = '#9fb0c3';
+  Chart.defaults.borderColor = '#243040';
+  Chart.defaults.font.family = getComputedStyle(document.documentElement).fontFamily;
+  Chart.defaults.animation.duration = 250;   // オブジェクトごと置き換えるとeasing関数が消えて描画が壊れる
+  const base = { responsive:true, maintainAspectRatio:false, interaction:{ mode:'index', intersect:false } };
+
+  ch1 = new Chart($('chart1'), { type:'line', data:{ labels:[], datasets:[] }, plugins:[weekLinePlugin],
+    options:{ ...base,
+      onClick:(e, els, chart) => { const pts = chart.getElementsAtEventForMode(e, 'index', { intersect:false }, false); if(pts.length) setWeek(pts[0].index); },
+      plugins:{ legend:{ labels:{ boxWidth:12, filter:(it) => !it.text.startsWith('_') } }, tooltip:{ callbacks:{} } },
+      scales:{ x:{ title:{ display:true, text:'週' } }, y:{ title:{ display:true, text:'予測タイム（↓速い）' }, ticks:{} } } } });
+
+  ch2a = new Chart($('chart2a'), { type:'line', data:{ labels:[], datasets:[] }, plugins:[weekLinePlugin],
+    options:{ ...base, plugins:{ legend:{ labels:{ boxWidth:12 } },
+        tooltip:{ callbacks:{ label:(c) => `${c.dataset.label}: ${c.parsed.y.toFixed(1)}` } } },
+      scales:{ x:{}, y:{ title:{ display:true, text:'適応指数（Week0=100）' } },
+               yH:{ position:'right', title:{ display:true, text:'急性疲労H（習慣負荷=100）' }, grid:{ drawOnChartArea:false } } } } });
+
+  ch2b = new Chart($('chart2b'), { type:'bar', data:{ labels:[], datasets:[] }, plugins:[weekLinePlugin],
+    options:{ ...base, plugins:{ legend:{ labels:{ boxWidth:12, filter:(it) => !it.text.startsWith('_') } },
+        tooltip:{ callbacks:{ label:(c) => c.dataset.yAxisID === 'yR' ? `${c.dataset.label}: ${c.parsed.y.toFixed(1)}%` : `${c.dataset.label.replace(/^_/,'')}: ${c.parsed.y.toFixed(1)}kg` } } },
+      scales:{ x:{}, yW:{ position:'left', title:{ display:true, text:'体重 kg' } },
+               yR:{ position:'right', min:0, title:{ display:true, text:'週間発生確率 %' }, grid:{ drawOnChartArea:false } } } } });
+
+  ch3 = new Chart($('chart3'), { type:'bar', data:{ labels:SEG_LABELS.map(s => s+'km'), datasets:[] },
+    options:{ ...base,
+      plugins:{ legend:{ labels:{ boxWidth:12 } }, tooltip:{ callbacks:{ label:(c) => `${c.dataset.label}: ${fmtPace(c.parsed.y)} /km` } } },
+      scales:{ x:{ title:{ display:true, text:'区間' } },
+               y:{ title:{ display:true, text:'ラップ（分:秒/km）↓速い' }, ticks:{ callback:(v) => fmtPace(v) } } } } });
+  return true;
+}
+
+function weekLabels(){ return Array.from({length:lastRes.NW}, (_,i) => 'W'+i); }
+
+function buildTabs(){
+  const box = $('distTabs'); box.innerHTML = '';
+  const add = (label, mode) => { const b=document.createElement('button'); b.textContent=label; if(distMode===mode) b.className='on';
+    b.onclick = () => { distMode = mode; buildTabs(); renderChart1(); }; box.appendChild(b); };
+  DISTS.forEach((d,i) => add(d.label, i));
+  add('3000m vs フル 変化率', 'cmp');
+}
+
+function renderChart1(){
+  if(!ch1 || !lastAgg) return;
+  const A = lastAgg; const labels = weekLabels();
+  ch1.data.labels = labels;
+  if(distMode === 'cmp'){
+    const ds = [];
+    [[0,'3000m'],[4,'フル']].forEach(([i,name]) => {
+      const t = A.times[i], b0 = t.p50[0], col = COL.dist[i];
+      const pct = (arr) => arr.map(v => (v/b0 - 1)*100);
+      ds.push({ label:'_'+name+'p90', data:pct(t.p90), borderColor:'transparent', pointRadius:0, fill:false, tension:.25 });
+      ds.push({ label:`${name} 10–90%帯`, data:pct(t.p10), borderColor:'transparent', backgroundColor:alpha(col,0.16), pointRadius:0, fill:'-1', tension:.25 });
+      ds.push({ label:`${name} 中央値`, data:pct(t.p50), borderColor:col, backgroundColor:col, borderWidth:3, pointRadius:2, tension:.25 });
+    });
+    ch1.data.datasets = ds;
+    ch1.options.scales.y.title.text = 'Week0中央値からのタイム変化率 %（負＝速くなった）';
+    ch1.options.scales.y.ticks.callback = (v) => (v>0?'+':'') + Number(v).toFixed(1) + '%';
+    ch1.options.plugins.tooltip.callbacks.label = (c) => c.dataset.label.startsWith('_') ? null : `${c.dataset.label}: ${(c.parsed.y>0?'+':'')}${c.parsed.y.toFixed(2)}%`;
+  } else {
+    const i = distMode, t = A.times[i], col = COL.dist[i];
+    ch1.data.datasets = [
+      { label:'_p90', data:t.p90, borderColor:alpha(col,0.45), borderWidth:1, pointRadius:0, fill:false, tension:.25 },
+      { label:'好調時（上位10%）〜 不調・失速リスク込み（下位10%）', data:t.p10, borderColor:alpha(col,0.45), borderWidth:1, backgroundColor:alpha(col,0.18), pointRadius:0, fill:'-1', tension:.25 },
+      { label:`${DISTS[i].label} 中央値`, data:t.p50, borderColor:col, backgroundColor:col, borderWidth:3.5, pointRadius:2.5, tension:.25 }
+    ];
+    ch1.options.scales.y.title.text = `${DISTS[i].label} 予測タイム（↓速い）`;
+    ch1.options.scales.y.ticks.callback = (v) => fmtTime(v);
+    ch1.options.plugins.tooltip.callbacks.label = (c) => {
+      const nm = c.datasetIndex===0 ? '下位10%（不調）' : c.datasetIndex===1 ? '上位10%（好調）' : '中央値';
+      return `${nm}: ${fmtTime(c.parsed.y)}（${fmtPace(c.parsed.y/(DISTS[i].m/1000))}/km）`;
+    };
+  }
+  ch1.update();
+}
+
+function renderChart2(){
+  if(!ch2a || !lastAgg) return;
+  const A = lastAgg, labels = weekLabels(), V = lastRes.cal.V, H0 = lastRes.cal.HeqMean;
+  ch2a.data.labels = labels;
+  ch2a.data.datasets = [
+    { label:'F_spd スピード', data:A.Fs.map(v => v/V*100), borderColor:COL.spd, backgroundColor:COL.spd, borderWidth:2.5, pointRadius:0, tension:.25, yAxisID:'y' },
+    { label:'F_lt 閾値',      data:A.Fl.map(v => v/V*100), borderColor:COL.lt,  backgroundColor:COL.lt,  borderWidth:2.5, pointRadius:0, tension:.25, yAxisID:'y' },
+    { label:'F_end 持久ベース', data:A.Fe.map(v => v/V*100), borderColor:COL.end, backgroundColor:COL.end, borderWidth:2.5, pointRadius:0, tension:.25, yAxisID:'y' },
+    { label:'急性疲労 H',     data:A.H.map(v => v/H0*100), borderColor:COL.H, backgroundColor:COL.H, borderDash:[6,4], borderWidth:2, pointRadius:0, tension:.25, yAxisID:'yH' }
+  ];
+  ch2a.update();
+
+  ch2b.data.labels = labels;
+  ch2b.data.datasets = [
+    { type:'line', label:'_w90', data:A.W.p90, borderColor:'transparent', pointRadius:0, fill:false, yAxisID:'yW', order:1 },
+    { type:'line', label:'_体重 10–90%帯', data:A.W.p10, borderColor:'transparent', backgroundColor:alpha('#3fd08a',0.15), pointRadius:0, fill:'-1', yAxisID:'yW', order:1 },
+    { type:'line', label:'体重（中央値）', data:A.W.p50, borderColor:'#3fd08a', backgroundColor:'#3fd08a', borderWidth:2.5, pointRadius:0, tension:.25, yAxisID:'yW', order:0 },
+    { type:'bar', label:'故障発生確率', data:A.inj, backgroundColor:alpha('#ff6b6b',0.75), yAxisID:'yR', order:2 },
+    { type:'bar', label:'軽度不調確率', data:A.minor, backgroundColor:alpha('#ffb547',0.45), yAxisID:'yR', order:3 }
+  ];
+  const wMin = Math.min(...A.W.p10), wMax = Math.max(...A.W.p90);
+  ch2b.options.scales.yW.min = Math.floor(wMin - 1);
+  ch2b.options.scales.yW.max = Math.ceil(wMax + 1);
+  ch2b.update();
+}
+
+function renderChart3(){
+  if(!lastAgg) return;
+  const A = lastAgg, w = selWeek, Wc = SIM_CONFIG.wall;
+  $('weekLabel').textContent = 'Week ' + w;
+  $('weekSel').max = lastRes.N; $('weekSel').value = w;
+  const p50 = A.paces.map(s => s.p50[w]), p90 = A.paces.map(s => s.p90[w]), p10 = A.paces.map(s => s.p10[w]);
+  const cruise = p50.slice(0,6).reduce((a,b)=>a+b,0)/6;
+  const drop = p50[7] - cruise, dropLast = p50[8] - cruise;
+  // 失速要因の内訳（中央値状態で評価）
+  const h = lastRes.cal.h, bmi = A.W.p50[w]/(h*h);
+  const defPart = Wc.deficitSecPerKm*Math.max(0, Wc.ratioGood - A.rL[w]);
+  const bmiPart = Wc.bmiSecPerKmPerPoint*Math.max(0, bmi - SIM_CONFIG.bmi.optHigh);
+  const badge = $('wallBadge');
+  if(drop >= Wc.warnSecPerKm){
+    const reasons = [];
+    if(defPart >= 4) reasons.push('持久ベース不足');
+    if(bmiPart >= 4) reasons.push('体重負荷大');
+    if(!reasons.length) reasons.push('疲労・複合要因');
+    badge.className = 'badge warn';
+    badge.textContent = `⚠️ 30km以降失速警告（${reasons.join(' / ')}）：35-40km +${Math.round(drop)}秒/km、ラスト +${Math.round(dropLast)}秒/km`;
+  } else {
+    badge.className = 'badge ok';
+    badge.textContent = `✓ 後半の失速は小さい（35-40km +${Math.round(drop)}秒/km）`;
+  }
+  const t = A.times[4];
+  $('splitStats').innerHTML =
+    `予測フル：<b>${fmtTime(t.p50[w])}</b>（好調 ${fmtTime(t.p10[w])} ／ 不調 ${fmtTime(t.p90[w])}）　` +
+    `巡航ペース（0-30km）：<b>${fmtPace(cruise)}/km</b>　リーゲル指数 b(t)：<b>${A.b[w].toFixed(3)}</b>　` +
+    `F_end/F_lt：<b>${A.rL[w].toFixed(3)}</b>　BMI：<b>${bmi.toFixed(1)}</b>`;
+  if(!ch3) return;
+  const colors = p50.map((v,i) => { if(i<6) return alpha('#4cc2ff',0.75); const d=v-cruise; return d >= 25 ? alpha('#ff6b6b',0.85) : d >= Wc.warnSecPerKm ? alpha('#ffb547',0.85) : alpha('#7be0a8',0.8); });
+  ch3.data.datasets = [
+    { type:'bar', label:'予測ラップ（中央値）', data:p50, backgroundColor:colors, borderRadius:4, order:2 },
+    { type:'line', label:'不調時（下位10%）', data:p90, borderColor:'#ff6b6b', backgroundColor:'#ff6b6b', borderWidth:2, pointRadius:3, tension:.2, order:1 },
+    { type:'line', label:'好調時（上位10%）', data:p10, borderColor:'#7be0a8', backgroundColor:'#7be0a8', borderWidth:1.5, borderDash:[4,3], pointRadius:2, tension:.2, order:1 },
+    { type:'line', label:'巡航ペース基準', data:p50.map(()=>cruise), borderColor:'rgba(255,255,255,0.5)', borderDash:[6,5], borderWidth:1, pointRadius:0, order:0 }
+  ];
+  const lo = Math.min(...p10), hi = Math.max(...p90);
+  ch3.options.scales.y.min = Math.floor((lo - 15)/10)*10;
+  ch3.options.scales.y.max = Math.ceil((hi + 10)/10)*10;
+  ch3.update();
+}
+
+function renderSummary(){
+  const A = lastAgg, N = lastRes.N, h = lastRes.cal.h;
+  let html = '';
+  DISTS.forEach((d,i) => {
+    const t0 = A.times[i].p50[0], t1 = A.times[i].p50[N], dt = t1 - t0, pct = dt/t0*100;
+    const cls = Math.abs(pct) < 0.2 ? 'flat' : dt < 0 ? 'good' : 'bad';
+    html += `<div class="card"><div class="k">${d.label}・W${N}中央値</div><div class="v">${fmtTime(t1)}</div>
+      <div class="pace"><b style="color:var(--text)">${fmtPace(t1/(d.m/1000))}</b>/km　←${fmtPace(t0/(d.m/1000))}</div>
+      <div class="d ${cls}">${fmtDelta(dt)}（${pct>0?'+':''}${pct.toFixed(1)}%）</div></div>`;
+  });
+  const w0 = lastRes.p.weight, w1 = A.W.p50[N], bmi1 = w1/(h*h), dw = w1 - w0;
+  html += `<div class="card"><div class="k">最終予測体重 / BMI</div><div class="v">${w1.toFixed(1)}kg</div>
+    <div class="d ${Math.abs(dw)<0.3?'flat':dw<0?'good':'bad'}">${dw>=0?'+':''}${dw.toFixed(1)}kg ／ BMI ${bmi1.toFixed(1)}</div></div>`;
+  const ci = A.cumInjury, ccls = ci < 15 ? 'good' : ci < 35 ? 'flat' : 'bad';
+  html += `<div class="card"><div class="k">累積故障リスク</div><div class="v">${ci.toFixed(1)}%</div>
+    <div class="d ${ccls}">週平均 ${(A.inj.slice(1).reduce((a,b)=>a+b,0)/N).toFixed(1)}% ／ 最大 ${Math.max(...A.inj).toFixed(1)}%</div></div>`;
+  $('summary').innerHTML = html;
+}
+
+function renderParams(){
+  const c = lastRes.cal, ap = c.ap, A = lastAgg;
+  const items = [
+    ['τ_spd（スピード減衰）', ap.tauSpd.toFixed(1)+' 日'], ['τ_lt（閾値減衰）', ap.tauLt.toFixed(1)+' 日'],
+    ['τ_end（持久減衰）', ap.tauEnd.toFixed(1)+' 日'], ['τ_fatigue（疲労回復）', ap.tauH.toFixed(1)+' 日'],
+    ['持久→速度 波及係数', (ap.spill*100).toFixed(0)+' %'], ['ACWR 故障閾値', ap.acwrThr.toFixed(2)],
+    ['基準タイムの素VDOT', c.rawVdotRef.toFixed(1)], ['初期 F（3軸, BMI・疲労補正後）', c.V.toFixed(1)],
+    ['適応リザーブ spd/lt/end', `${(c.gEq.spd*c.scale).toFixed(1)} / ${(c.gEq.lt*c.scale).toFixed(1)} / ${(c.gEq.end*c.scale).toFixed(1)}`],
+    ['最終週 b(t) 中央値', A.b[lastRes.N].toFixed(3)], ['最大 ACWR（中央値）', Math.max(...A.acwr.slice(1)).toFixed(2)],
+    ['平均週間距離', (A.km.slice(1).reduce((a,b)=>a+b,0)/lastRes.N).toFixed(0)+' km'],
+    ['閾値ペース W0 → 最終週', (() => { const off = c.V - c.rawVdotRef, w0 = lastRes.p.weight;
+       const tp = (wk) => 60000/(thresholdSpeed(A.Fl[wk] - off)*bmiTimeFactor(w0,c.h)/bmiTimeFactor(A.W.p50[wk],c.h));
+       return `${fmtPace(tp(0))} → ${fmtPace(tp(lastRes.N))} /km`; })()]
+  ];
+  $('params').innerHTML = items.map(([k,v]) => `<div>${k}：<b>${v}</b></div>`).join('');
+  $('vdotHint').textContent = `推定VDOT（Daniels式）: ${c.rawVdotRef.toFixed(1)}　／　開始時の内部フィットネス F₀ = ${c.V.toFixed(1)}`;
+}
+
+function setWeek(w){
+  selWeek = clamp(w, 0, lastRes.N);
+  renderChart3();
+  [ch1, ch2a, ch2b].forEach(c => c && c.draw());
+}
+
+function renderAll(){
+  buildTabs(); renderSummary(); renderChart1(); renderChart2(); renderChart3(); renderParams();
+}
+
+/* =====================================================================
+ *  初期化
+ * ===================================================================== */
+function bindEvents(){
+  $('ageRange').addEventListener('input', () => { $('age').value = $('ageRange').value; readForm(); scheduleRun(); });
+  $('age').addEventListener('input', () => { $('ageRange').value = $('age').value; readForm(); scheduleRun(); });
+  ['height','weight'].forEach(id => $(id).addEventListener('input', () => { readForm(); updateBmi(); scheduleRun(); }));
+  ['refDist','refH','refM','refS'].forEach(id => $(id).addEventListener('input', () => { readForm(); updateSessionInfo(); updateMenuTotals(); scheduleRun(); }));
+  ['diet','seed'].forEach(id => $(id).addEventListener('input', () => { readForm(); scheduleRun(); }));
+  $('btnAutoPace').addEventListener('click', autoPace);
+  $('cycleLen').addEventListener('change', () => { state.cycleLen = +$('cycleLen').value; buildCycleOptions(); buildMenuTable(); scheduleRun(); });
+  $('cycles').addEventListener('change', () => { state.cycles = +$('cycles').value; scheduleRun(); });
+  document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => applyPreset(b.dataset.preset)));
+  $('btnRun').addEventListener('click', runNow);
+  $('weekSel').addEventListener('input', () => setWeek(+$('weekSel').value));
+  $('btnSave').addEventListener('click', doSave);
+  $('btnLoad').addEventListener('click', doLoad);
+  $('saveList').addEventListener('dblclick', doLoad);
+  $('saveList').addEventListener('change', () => { $('saveName').value = $('saveList').value; });
+  $('btnDelete').addEventListener('click', doDelete);
+  $('btnExport').addEventListener('click', doExport);
+  $('btnImport').addEventListener('click', () => $('fileImport').click());
+  $('fileImport').addEventListener('change', (e) => { const f = e.target.files[0]; if(f) doImport(f); e.target.value = ''; });
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  initCharts();
+  writeForm();
+  bindEvents();
+  refreshSaveList();
+  runNow();
+});
+</script>
+</body>
+</html>
