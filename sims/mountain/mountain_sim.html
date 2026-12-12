@@ -296,15 +296,32 @@ function pgd(ix,iy,s,dx,dy){const g=(hash(ix,iy,s)*255.99)|0;return PGX[g]*dx+PG
 function perlin(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi,u=fx*fx*fx*(fx*(fx*6-15)+10),v=fy*fy*fy*(fy*(fy*6-15)+10);
   const n00=pgd(xi,yi,s,fx,fy),n10=pgd(xi+1,yi,s,fx-1,fy),n01=pgd(xi,yi+1,s,fx,fy-1),n11=pgd(xi+1,yi+1,s,fx-1,fy-1),a=n00+(n10-n00)*u,b=n01+(n11-n01)*u;return (a+(b-a)*v)*1.4142}
 /* 山地：パーリンノイズのfBm＋稜線ノイズ。中心から端へ向けてフォールオフで0 mへ。最高点は1,000〜1,500 m */
-function mountTerrain(s){const raw=new Float32Array(NN);let mx=0;
-  /* ノイズとフォールオフは距離（×1 の384格子＝19.2 kmを基準）で決める。広いマップでは同じ険しさの山並みが続き、
+function mountRaw(s,n){const raw=new Float32Array(n*n);let mx=0;
+  /* ノイズとフォールオフは距離（×1 の384格子＝19.2 kmを基準）で決める。広いマップでは同じ大きさの山並みが続き、
      フォールオフは端から同じ距離だけかかる（中央は角を丸めた四角形で平らに残す） */
-  const R0=.98*191.5,cx=(N-1)/2,core=Math.max(0,cx-R0);
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const u=x/383,v=y/383;let f1=0,f2=0,a=.5,fq=3,wt=1;
+  const R0=.98*191.5,cx=(n-1)/2,core=Math.max(0,cx-R0);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const u=x/383,v=y/383;let f1=0,f2=0,a=.5,fq=3,wt=1;
     for(let o=0;o<6;o++){f1+=a*perlin(u*fq,v*fq,s+o*31);let r=1-Math.abs(perlin(u*fq*1.1+5.3,v*fq*1.1+1.7,s+o*31+7));r*=r;f2+=a*r*wt;wt=Math.min(1,r*1.6);a*=.5;fq*=2.03}
     const ex=Math.max(0,Math.abs(x-cx)-core),ey=Math.max(0,Math.abs(y-cx)-core),rr=Math.hypot(ex,ey)/R0,t=Math.max(0,Math.min(1,(rr-.2)/.8)),fo=1-t*t*(3-2*t);
-    const m=Math.max(0,.5*(f1*.75+.5)+.6*f2-.18)*fo;raw[y*N+x]=m;if(m>mx)mx=m}
-  const H=1000+500*hash(s,7,99);for(let c=0;c<NN;c++)raw[c]=raw[c]/(mx||1)*H;return raw}
+    const m=Math.max(0,.5*(f1*.75+.5)+.6*f2-.18)*fo;raw[y*n+x]=m;if(m>mx)mx=m}
+  return {raw,mx}}
+/* くぼ地を埋めた形（init のくぼ地埋めと同じ。倍率をかけても形は変わらない） */
+function mountFill(raw,n){const f=new Float32Array(raw),vis=new Uint8Array(n*n),K=new Float32Array(n*n),I=new Int32Array(n*n);let hn=0;
+  const push=(i,k)=>{let p=hn++;while(p>0){const pp=(p-1)>>1;if(K[pp]<=k)break;K[p]=K[pp];I[p]=I[pp];p=pp}K[p]=k;I[p]=i};
+  const pop=()=>{const r=I[0],k=K[--hn],i=I[hn];let p=0;for(;;){let c=2*p+1;if(c>=hn)break;if(c+1<hn&&K[c+1]<K[c])c++;if(K[c]>=k)break;K[p]=K[c];I[p]=I[c];p=c}K[p]=k;I[p]=i;return r};
+  for(let x=0;x<n;x++)for(const y of [0,n-1]){const c=y*n+x;if(!vis[c]){vis[c]=1;push(c,f[c])}const d=x*n+y;if(!vis[d]){vis[d]=1;push(d,f[d])}}
+  while(hn>0){const c=pop(),x=c%n,y=(c/n)|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=n||ny>=n)continue;const m=ny*n+nx;if(vis[m])continue;vis[m]=1;if(f[m]<f[c])f[m]=f[c];push(m,f[m])}}
+  return f}
+/* 標高300 m超の範囲の平均勾配（高さ倍率kをかけたとき） */
+function mountGrad(raw,n,k){let gs=0,gn=0;const th=300/k;
+  for(let y=1;y<n-1;y++)for(let x=1;x<n-1;x++){const c=y*n+x;if(raw[c]<=th)continue;gs+=Math.hypot(raw[c+1]-raw[c-1],raw[c+n]-raw[c-n]);gn++}
+  return gn?gs*k/(2*DX*gn):0}
+/* 山地：×1では最高点を1,000〜1,500 mにする。×2・×4では同じ種で作った×1相当の山地の平均勾配に揃うよう高さ倍率を決める
+   （広いほど最高点は高くなる） */
+function mountTerrain(s){const H=1000+500*hash(s,7,99),M=mountRaw(s,N);let k=H/(M.mx||1);
+  if(N!==384){const R1=mountRaw(s,384),g1=mountGrad(mountFill(R1.raw,384),384,H/(R1.mx||1)),FN=mountFill(M.raw,N);
+    for(let it=0;it<5;it++){const g=mountGrad(FN,N,k);if(!g)break;k*=g1/g}}
+  for(let c=0;c<NN;c++)M.raw[c]*=k;return M.raw}
 function init(kind){
   const s=(Math.random()*1e6)|0;setBorder();realInfo=null;UNDO.length=0;updUndo();
   h.fill(0);U.fill(0);lava.fill(0);sed.fill(0);ice.fill(0);acc.fill(AREA);
