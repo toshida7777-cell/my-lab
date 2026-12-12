@@ -32,12 +32,13 @@ header h1 small{display:block;font-size:11px;color:var(--muted);font-weight:400;
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .card h2{font-size:13px;margin:0 0 8px;font-weight:700;display:flex;align-items:center;gap:8px}
 .card h2 .sub{font-weight:400;color:var(--muted);font-size:11px}
-canvas{display:block;width:100%}
+canvas{display:block;width:100%;touch-action:pan-y;-webkit-user-select:none;user-select:none}
 .viewbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
 .viewbar .lbl{color:var(--muted);font-size:11px;margin-right:2px}
 .viewbar input[type=range]{width:120px}
 .dash{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
 @media(max-width:1400px){.dash{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.dash{grid-template-columns:1fr}.layout{padding:10px 8px}header,.scnbar{padding-left:8px;padding-right:8px}.clock .t{font-size:22px}}
 .seg h3{margin:0;font-size:13px}
 .seg .meta{color:var(--muted);font-size:11px;margin:2px 0 8px;min-height:15px}
 .lrow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:7px 8px;border-radius:8px;border:1px solid transparent;margin-bottom:5px;background:var(--panel2)}
@@ -830,8 +831,12 @@ function flash(msg){ const b=$('banner'); b.textContent=msg; b.style.display='bl
 
 /* ---------- Canvas ---------- */
 function fitCanvas(cv){
-  const dpr=window.devicePixelRatio||1, w=cv.clientWidth, h=+cv.getAttribute('height');
-  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){ cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); cv.style.height=h+'px'; }
+  // 表示上の高さ（CSS px）は最初の height 属性を保持して使う。
+  // height 属性は描画用の実ピクセル数で上書きされるので、毎回読み直すと高解像度画面で高さが膨らみ続ける。
+  if(!cv.dataset.cssH){ cv.dataset.cssH=cv.getAttribute('height'); cv.style.height=cv.dataset.cssH+'px'; }
+  const dpr=Math.min(window.devicePixelRatio||1,3), w=cv.clientWidth, h=+cv.dataset.cssH;
+  const pw=Math.round(w*dpr), ph=Math.round(h*dpr);
+  if(cv.width!==pw||cv.height!==ph){ cv.width=pw; cv.height=ph; }
   const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); return {ctx,w,h};
 }
 const ov=$('ov'), dv=$('dv');
@@ -841,14 +846,15 @@ function ovInv(px,w){ return (px-OV.ml)/(w-OV.ml-OV.mr)*R.GORE; }
 
 function drawOverview(){
   const {ctx,w,h}=fitCanvas(ov);
+  const narrow=w<640; OV.ml=narrow?40:78;
   ctx.clearRect(0,0,w,h);
   const top=OV.top, rh=OV.rowH;
   // サグ部の帯
   ctx.fillStyle='rgba(56,189,248,.07)'; ctx.fillRect(ovX(R.SAG_A,w),14,ovX(R.SAG_D,w)-ovX(R.SAG_A,w),top+rh*3+4-14);
   ctx.fillStyle='#5aa9d6'; ctx.font='10px sans-serif'; ctx.textAlign='center';
-  ctx.fillText('サグ部（上り勾配）目標速度 −13%',(ovX(R.SAG_A,w)+ovX(R.SAG_D,w))/2,24);
+  ctx.fillText(narrow?'サグ −13%':'サグ部（上り勾配）目標速度 −13%',(ovX(R.SAG_A,w)+ovX(R.SAG_D,w))/2,narrow?33:24);
   // 車線行
-  const names=['第1（走行）','第2（走行）','第3（追越）'];
+  const names=narrow?['第1','第2','第3']:['第1（走行）','第2（走行）','第3（追越）'];
   for(let l=0;l<3;l++){
     const y=top+l*rh;
     ctx.fillStyle='#9fb0c5'; ctx.font='11px sans-serif'; ctx.textAlign='right'; ctx.fillText(names[l],OV.ml-6,y+rh*0.7);
@@ -858,34 +864,37 @@ function drawOverview(){
     }
   }
   // 地点
-  const marks=[[0,'久留米IC'],[5650,'小郡鳥栖南SIC'],[9100,'鳥栖JCT'],[R.KIYAMA,'基山PA'],[R.CHIKU,'筑紫野IC'],[R.GORE,'太宰府IC']];
+  const marks=narrow?[[0,'久留米'],[5650,'小郡SIC'],[9100,'鳥栖JCT'],[R.KIYAMA,'基山PA'],[R.CHIKU,'筑紫野'],[R.GORE,'太宰府']]
+                   :[[0,'久留米IC'],[5650,'小郡鳥栖南SIC'],[9100,'鳥栖JCT'],[R.KIYAMA,'基山PA'],[R.CHIKU,'筑紫野IC'],[R.GORE,'太宰府IC']];
+  let mi=0;
   for(const [x,n] of marks){
     const px=ovX(x,w);
     ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(px,30); ctx.lineTo(px,top+rh*3+6); ctx.stroke();
-    ctx.fillStyle='#e6edf5'; ctx.font='bold 11px sans-serif'; ctx.textAlign=x===0?'left':x===R.GORE?'right':'center';
-    ctx.fillText(n,px,12);
+    ctx.fillStyle='#e6edf5'; ctx.font=narrow?'bold 10px sans-serif':'bold 11px sans-serif'; ctx.textAlign=x===0?'left':x===R.GORE?'right':'center';
+    ctx.fillText(n,px,narrow?(mi%2?22:11):12); mi++;   // スマホでは上下2段に互い違いに置いて重なりを防ぐ
   }
   // 合流・流出の矢印
-  ctx.fillStyle='#38bdf8'; ctx.font='10px sans-serif'; ctx.textAlign='right';
-  ctx.fillText('大分道・長崎道 合流 ↘',ovX(R.NAGA_NOSE,w)+2,top-4);
+  ctx.fillStyle='#38bdf8'; ctx.font=narrow?'9px sans-serif':'10px sans-serif'; ctx.textAlign='right';
+  if(!narrow) ctx.fillText('大分道・長崎道 合流 ↘',ovX(R.NAGA_NOSE,w)+2,top-4);
   ctx.fillStyle='#f9a8d4'; ctx.textAlign='center'; ctx.fillText('分岐↗',ovX(R.JCT_DIV,w),top+rh*3+2);
-  ctx.fillStyle='#c084fc'; ctx.textAlign='center'; ctx.fillText('↗出口 入口↘',ovX(5650,w),top-4);
-  ctx.fillStyle='#fde68a'; ctx.fillText('↗PA↘',ovX(14100,w),top-4); ctx.fillStyle='#bae6fd'; ctx.fillText('入口↘',ovX(R.CHIKU_NOSE,w)+14,top+rh*3+2);
-  ctx.textAlign='right'; ctx.fillStyle='#fb923c'; ctx.fillText('↗ 太宰府IC流出（第1・第2）',ovX(R.GORE,w)-3,top-4);
+  ctx.fillStyle='#c084fc'; ctx.textAlign='center'; if(!narrow) ctx.fillText('↗出口 入口↘',ovX(5650,w),top-4);
+  ctx.fillStyle='#fde68a'; if(!narrow) ctx.fillText('↗PA↘',ovX(14100,w),top-4); ctx.fillStyle='#bae6fd'; ctx.fillText('入口↘',ovX(R.CHIKU_NOSE,w)+14,top+rh*3+2);
+  ctx.textAlign='right'; ctx.fillStyle='#fb923c'; if(!narrow) ctx.fillText('↗ 太宰府IC流出（第1・第2）',ovX(R.GORE,w)-3,top-4);
   // 区間ラベル・km目盛り
   const yb=top+rh*3+4;
   ctx.fillStyle='#8c9bb0'; ctx.font='10px sans-serif'; ctx.textAlign='center';
-  for(let k=0;k<=24;k++){ const px=ovX(k*1000,w); ctx.fillRect(px,yb,1,k%5===0?6:3); if(k%2===0) ctx.fillText(k+'km',px,yb+16); }
-  SEGS.forEach(s=>{ ctx.fillStyle='#c8d3e0'; ctx.font='bold 11px sans-serif'; ctx.fillText(s.short,(ovX(s.a,w)+ovX(s.b,w))/2,yb+30); });
+  for(let k=0;k<=24;k++){ const px=ovX(k*1000,w); ctx.fillRect(px,yb,1,k%5===0?6:3); if(k%(narrow?4:2)===0) ctx.fillText(k+'km',px,yb+16); }
+  SEGS.forEach(s=>{ ctx.fillStyle='#c8d3e0'; ctx.font='bold 11px sans-serif'; ctx.fillText(narrow?s.short.slice(0,1):s.short,(ovX(s.a,w)+ovX(s.b,w))/2,yb+30); });
   // 表示範囲
   const a=state.viewX-state.viewLen*0.5, b=state.viewX+state.viewLen*0.5;
   ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.setLineDash([4,3]);
   ctx.strokeRect(ovX(clamp(a,-300,R.MAIN_END),w),top-2,Math.max(3,ovX(b,w)-ovX(a,w)),rh*3+4); ctx.setLineDash([]);
 }
 let ovDrag=false;
-ov.addEventListener('mousedown',e=>{ ovDrag=true; ovPick(e); });
-window.addEventListener('mouseup',()=>{ ovDrag=false; dvDrag=null; });
-ov.addEventListener('mousemove',e=>{ if(ovDrag) ovPick(e); });
+ov.addEventListener('pointerdown',e=>{ ovDrag=true; ov.setPointerCapture(e.pointerId); ovPick(e); });
+window.addEventListener('pointerup',()=>{ ovDrag=false; dvDrag=null; });
+window.addEventListener('pointercancel',()=>{ ovDrag=false; dvDrag=null; });
+ov.addEventListener('pointermove',e=>{ if(ovDrag) ovPick(e); });
 function ovPick(e){ const r=ov.getBoundingClientRect(); state.viewX=clamp(ovInv(e.clientX-r.left,r.width),-200,R.END); }
 
 /* --- 詳細ビュー --- */
@@ -1009,8 +1018,8 @@ function drawDetail(){
 }
 function roundRect(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.lineTo(x+w-r,y); c.quadraticCurveTo(x+w,y,x+w,y+r); c.lineTo(x+w,y+h-r); c.quadraticCurveTo(x+w,y+h,x+w-r,y+h); c.lineTo(x+r,y+h); c.quadraticCurveTo(x,y+h,x,y+h-r); c.lineTo(x,y+r); c.quadraticCurveTo(x,y,x+r,y); c.closePath(); }
 let dvDrag=null;
-dv.addEventListener('mousedown',e=>{ dvDrag={x:e.clientX, v:state.viewX}; });
-window.addEventListener('mousemove',e=>{ if(dvDrag){ const sc=dv.clientWidth/state.viewLen; state.viewX=clamp(dvDrag.v-(e.clientX-dvDrag.x)/sc,-200,R.END); } });
+dv.addEventListener('pointerdown',e=>{ dvDrag={x:e.clientX, v:state.viewX}; dv.setPointerCapture(e.pointerId); });
+window.addEventListener('pointermove',e=>{ if(dvDrag){ const sc=dv.clientWidth/state.viewLen; state.viewX=clamp(dvDrag.v-(e.clientX-dvDrag.x)/sc,-200,R.END); } });
 dv.addEventListener('wheel',e=>{ e.preventDefault(); state.viewLen=clamp(Math.round(state.viewLen*(e.deltaY>0?1.15:1/1.15)/50)*50,200,4000); $('zoom').value=state.viewLen; $('zoomOut').textContent=state.viewLen+'m'; },{passive:false});
 const PCOL={pro_truck:'#f2c94c', commuter:'#3b82f6', normal:'#e5e7eb', sunday:'#22c55e'};
 function legendDV(){

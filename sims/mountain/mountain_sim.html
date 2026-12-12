@@ -32,6 +32,17 @@ figcaption{font-size:13px;color:var(--sub);padding-top:6px;display:flex;flex-wra
 .b3:fullscreen{aspect-ratio:auto;width:100vw;height:100vh;border:0}
 .hud,.keyhelp{position:absolute;left:8px;background:rgb(0 0 0/.55);color:#fff;font-size:13px;padding:4px 8px;pointer-events:none;font-variant-numeric:tabular-nums;line-height:1.45}
 .hud{top:8px}.keyhelp{bottom:8px;right:8px}
+.mtools{position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.mtools button{width:40px;min-height:40px;padding:0;text-align:center;font-size:20px;line-height:1;background:rgb(255 255 255/.86);color:#1a1a1a;border:1px solid rgb(0 0 0/.25);touch-action:manipulation}
+.dpad{position:absolute;left:8px;right:8px;bottom:8px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;pointer-events:none;z-index:2}
+.dpad[hidden]{display:none}
+.dpad>div{pointer-events:auto;display:grid;gap:6px}
+.dp-move{grid-template-columns:repeat(3,50px)}.dp-alt{grid-template-columns:repeat(2,56px)}
+.dpad button{min-height:46px;padding:0;text-align:center;font-size:15px;background:rgb(0 0 0/.42);color:#fff;border:1px solid rgb(255 255 255/.4);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.dpad button small{color:#ddd;font-size:11px;margin:0}
+.dpad button.on{background:rgb(200 50 30/.8);box-shadow:none;color:#fff}
+.dpad .wide{grid-column:span 2}
+.box,.dpad,.mtools{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .b3btn{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .b3btn button.fire{background:var(--red);color:#fff;border-color:var(--red)}.b3btn button{min-height:36px;font-size:13px;padding:4px 10px}
 .infobar{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;margin-top:12px;padding:8px 12px;border:1px solid var(--line);background:var(--chip);font-variant-numeric:tabular-nums;border-radius:4px}
@@ -103,15 +114,19 @@ details{font-size:14px;color:var(--sub)}details summary{cursor:pointer;min-heigh
   <section>
     <div class="views">
       <figure class="view">
-        <div class="box"><canvas id="map"></canvas></div>
-        <figcaption><span>平面図　<span id="gpuinfo"></span>　ホイールで拡大・右ドラッグで移動 <b id="zoomlv"></b></span><span class="b3btn"><span id="armed">クリック位置に：傾動地塊</span><button type="button" id="firebtn" class="fire" hidden>発動</button><button type="button" id="cancelbtn" hidden>取消</button><button type="button" id="zoomreset">全体表示</button></span></figcaption>
+        <div class="box"><canvas id="map"></canvas><div class="mtools"><button type="button" id="mzin" title="拡大">＋</button><button type="button" id="mzout" title="縮小">−</button><button type="button" id="mundo" title="単発イベントを元に戻す" disabled>↶</button></div></div>
+        <figcaption><span>平面図　<span id="gpuinfo"></span>　<span id="maphelp">ホイールで拡大・右ドラッグで移動</span> <b id="zoomlv"></b></span><span class="b3btn"><span id="armed">クリック位置に：傾動地塊</span><button type="button" id="firebtn" class="fire" hidden>発動</button><button type="button" id="cancelbtn" hidden>取消</button><button type="button" id="zoomreset">全体表示</button></span></figcaption>
       </figure>
       <figure class="view">
         <div class="box b3"><canvas id="v3"></canvas><div class="msg" id="msg3">3D表示用のライブラリを読み込めませんでした。平面図と断面図は使えます。</div>
           <div class="plabels" id="plabels"></div>
           <div class="hud" id="hud" hidden></div>
-          <div class="keyhelp" id="keyhelp" hidden>↑↓ 前進・後退　←→ 旋回　A/D 横移動　Space 上昇　Shift 下降　ドラッグ 視線　ホイール 速度　Esc 終了</div></div>
-        <figcaption><span>3D　ドラッグで回転・ホイールで拡大</span><span class="b3btn"><button type="button" id="dronebtn">ドローン視点</button><button type="button" id="fsbtn">全画面</button></span></figcaption>
+          <div class="keyhelp" id="keyhelp" hidden>↑↓ 前進・後退　←→ 旋回　A/D 横移動　Space 上昇　Shift 下降　ドラッグ 視線　ホイール 速度　Esc 終了</div>
+          <div class="dpad" id="dpad" hidden>
+            <div class="dp-move"><button type="button" data-k="KeyA">◁<small>横</small></button><button type="button" data-k="ArrowUp">▲<small>前進</small></button><button type="button" data-k="KeyD">▷<small>横</small></button><button type="button" data-k="ArrowLeft">↺<small>旋回</small></button><button type="button" data-k="ArrowDown">▼<small>後退</small></button><button type="button" data-k="ArrowRight">↻<small>旋回</small></button></div>
+            <div class="dp-alt"><button type="button" data-k="Space">上昇</button><button type="button" data-sp="1.25">速＋</button><button type="button" data-k="ShiftLeft">下降</button><button type="button" data-sp="0.8">速−</button><button type="button" class="wide" id="dpexit">ドローン終了</button></div>
+          </div></div>
+        <figcaption><span id="v3help">3D　ドラッグで回転・ホイールで拡大</span><span class="b3btn"><button type="button" id="dronebtn">ドローン視点</button><button type="button" id="fsbtn">全画面</button></span></figcaption>
       </figure>
     </div>
     <div class="infobar" id="stats"></div>
@@ -451,7 +466,7 @@ function drawStrike(ctx,s,cx,cy,nx,ny,dir,alpha){const dp=devicePixelRatio,tx=-n
 function drawSegs(ctx,segs,s){for(const g of segs){const h2=g.len/2,sx=-g.ny,sy=g.nx;ctx.moveTo((g.x-sx*h2+.5)*s,(g.y-sy*h2+.5)*s);ctx.lineTo((g.x+sx*h2+.5)*s,(g.y+sy*h2+.5)*s)}}
 const UNDO=[],UNDO_MAX=10;
 function snapshot(){return{h:h.slice(),U:U.slice(),lava:lava.slice(),sed:sed.slice(),lr:lavaRock.slice(),t,ev:events.map(e=>[e,e.left]),mk:marks.map(m=>({...m})),sc:slideCount}}
-function updUndo(){const b=document.getElementById('undob');if(!b)return;b.disabled=!UNDO.length;b.textContent=UNDO.length?`単発イベントを元に戻す（${UNDO.length}）`:'単発イベントを元に戻す'}
+function updUndo(){const b=document.getElementById('undob'),mb=document.getElementById('mundo');if(mb)mb.disabled=!UNDO.length;if(!b)return;b.disabled=!UNDO.length;b.textContent=UNDO.length?`単発イベントを元に戻す（${UNDO.length}）`:'単発イベントを元に戻す'}
 function undoEvent(){const q=UNDO.pop();if(!q)return false;
   h.set(q.h);U.set(q.U);lava.set(q.lava);sed.set(q.sed);lavaRock.set(q.lr);t=q.t;events=q.ev.map(([e,l])=>{e.left=l;return e});marks=q.mk;slideCount=q.sc;
   ice.fill(0);climate();computeRock();route();if(RW.civ)civilization();dirty=true;updUndo();return true}
@@ -1020,11 +1035,17 @@ function render3D(){if(!R3)return;const now=performance.now(),dt=Math.min(.1,(no
     if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05){el.style.display='none';continue}
     el.style.display='';el.style.left=((v.x+1)/2*w)+'px';el.style.top=((1-v.y)/2*hh)+'px';const tx=`${Math.round(q.h).toLocaleString()} m`;if(el.textContent!==tx)el.textContent=tx}}
 let drag=null;
-c3.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};c3.setPointerCapture(e.pointerId)});
-c3.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+const TOUCH=(window.matchMedia&&matchMedia('(pointer: coarse)').matches)||navigator.maxTouchPoints>0;
+const p3=new Map();let pinch3=null;const pdist=m=>{const[a,b]=[...m.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
+c3.addEventListener('pointerdown',e=>{c3.setPointerCapture(e.pointerId);p3.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(p3.size===2){drag=null;pinch3={d:pdist(p3).d,r:orb.r,sp:drone.speed};return}if(p3.size>2)return;drag={x:e.clientX,y:e.clientY}});
+c3.addEventListener('pointermove',e=>{if(p3.has(e.pointerId))p3.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch3){if(p3.size<2)return;const q=pdist(p3).d/pinch3.d;if(drone.on)drone.speed=Math.round(Math.max(10,Math.min(3000,pinch3.sp*q)));else orb.r=Math.max(1.3,Math.min(7,pinch3.r/q));return}
+  if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(drone.on){drone.yaw+=dx*.004;drone.pitch=Math.max(-1.4,Math.min(1.2,drone.pitch-dy*.004))}
   else{orb.th-=dx*.008;orb.ph=Math.max(.12,Math.min(1.45,orb.ph+dy*.006))}drag={x:e.clientX,y:e.clientY}});
-c3.addEventListener('pointerup',()=>drag=null);c3.addEventListener('pointercancel',()=>drag=null);
+const up3=e=>{p3.delete(e.pointerId);if(p3.size<2)pinch3=null;if(p3.size===1){const q=[...p3.values()][0];drag={x:q.x,y:q.y}}else drag=null};
+c3.addEventListener('pointerup',up3);c3.addEventListener('pointercancel',up3);
 c3.addEventListener('wheel',e=>{e.preventDefault();if(drone.on){drone.speed=Math.round(Math.max(10,Math.min(3000,drone.speed*(e.deltaY<0?1.2:1/1.2))))}else orb.r=Math.max(1.3,Math.min(7,orb.r*(1+Math.sign(e.deltaY)*.08)))},{passive:false});
 const DKEYS=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','KeyW','KeyA','KeyS','KeyD']);
 const keyOk=e=>drone.on&&DKEYS.has(e.code)&&!/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'');
@@ -1032,7 +1053,7 @@ window.addEventListener('keydown',e=>{if(e.code==='Escape'&&drone.on&&!document.
 window.addEventListener('keyup',e=>{if(!keyOk(e))return;e.preventDefault();drone.keys[e.code]=false});
 window.addEventListener('blur',()=>{drone.keys={}});
 function setDrone(v){
-  drone.on=v;drone.keys={};$('dronebtn').classList.toggle('on',v);$('dronebtn').textContent=v?'ドローン視点を終了':'ドローン視点';$('hud').hidden=$('keyhelp').hidden=!v;
+  drone.on=v;drone.keys={};$('dronebtn').classList.toggle('on',v);$('dronebtn').textContent=v?'ドローン視点を終了':'ドローン視点';$('hud').hidden=!v;$('keyhelp').hidden=!v||TOUCH;$('dpad').hidden=!(v&&TOUCH);
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   if(!R3)return;const cam=R3.cam;cam.fov=v?62:38;cam.updateProjectionMatrix();
   if(v){let mx=0;for(let c=0;c<NN;c++)if(h[c]>mx)mx=h[c];const s=2/(N*DX)*P.exag;Object.assign(drone,{x:0,z:1.15,yaw:0,pitch:-.18,y:mx*s+.06})}
@@ -1046,16 +1067,21 @@ const toGrid=e=>{const r=mapC.getBoundingClientRect();return[VZ.x0+(e.clientX-r.
 let mpan=null,pdrag=null;
 const placing=()=>P.mode==='once'||!SRC_DEF[P.armed];
 mapC.addEventListener('contextmenu',e=>e.preventDefault());
-mapC.addEventListener('pointerdown',e=>{mapC.setPointerCapture(e.pointerId);
-  if(e.button===0&&!e.shiftKey&&placing()){const[gx,gy]=toGrid(e);setPending(P.armed,gx,gy);pdrag={x:PEND.x,y:PEND.y};drawMap();return}
+const pm=new Map();let mpinch=null;
+const mapZoomAt=(z,cx,cy)=>{const[gx,gy]=toGrid({clientX:cx,clientY:cy}),r=mapC.getBoundingClientRect(),u=(cx-r.left)/r.width,v=(cy-r.top)/r.height;VZ.z=z;clampView();VZ.x0=gx-u*N/VZ.z;VZ.y0=gy-v*N/VZ.z;clampView();drawMap()};
+mapC.addEventListener('pointerdown',e=>{mapC.setPointerCapture(e.pointerId);pm.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pm.size===2){if(pdrag){PEND=pdrag.prev;pdrag=null;updPendUI()}mpan=null;const q=pdist(pm);const[gx,gy]=toGrid({clientX:q.x,clientY:q.y});mpinch={d:q.d,z:VZ.z,gx,gy};drawMap();return}
+  if(pm.size>2||mpinch)return;
+  if(e.button===0&&!e.shiftKey&&placing()){const prev=PEND?{...PEND}:null;const[gx,gy]=toGrid(e);setPending(P.armed,gx,gy);pdrag={x:PEND.x,y:PEND.y,prev};drawMap();return}
   mpan={x:e.clientX,y:e.clientY,x0:VZ.x0,y0:VZ.y0,moved:false,btn:e.button}});
-mapC.addEventListener('pointermove',e=>{
+mapC.addEventListener('pointermove',e=>{if(pm.has(e.pointerId))pm.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(mpinch){if(pm.size<2)return;const q=pdist(pm),r=mapC.getBoundingClientRect();VZ.z=mpinch.z*q.d/mpinch.d;clampView();VZ.x0=mpinch.gx-(q.x-r.left)/r.width*N/VZ.z;VZ.y0=mpinch.gy-(q.y-r.top)/r.height*N/VZ.z;clampView();drawMap();return}
   if(pdrag&&PEND){const[gx,gy]=toGrid(e),dx=gx-pdrag.x,dy=gy-pdrag.y,l=Math.hypot(dx,dy);if(l>1.5&&DIRTYPES.includes(PEND.type)){PEND.t=[dx/l,dy/l];drawMap()}return}
   if(!mpan)return;const dx=e.clientX-mpan.x,dy=e.clientY-mpan.y;if(!mpan.moved&&Math.hypot(dx,dy)<5)return;mpan.moved=true;
   if(VZ.z<=1.001)return;const r=mapC.getBoundingClientRect();VZ.x0=mpan.x0-dx/r.width*N/VZ.z;VZ.y0=mpan.y0-dy/r.height*N/VZ.z;clampView();mapC.style.cursor='grabbing';drawMap()});
-mapC.addEventListener('pointerup',e=>{if(pdrag){pdrag=null;return}const p0=mpan;mpan=null;mapC.style.cursor='';if(!p0||p0.moved||p0.btn!==0)return;
+mapC.addEventListener('pointerup',e=>{pm.delete(e.pointerId);if(mpinch){if(!pm.size)mpinch=null;mpan=null;return}if(pdrag){pdrag=null;return}const p0=mpan;mpan=null;mapC.style.cursor='';if(!p0||p0.moved||p0.btn!==0)return;
   const[gx,gy]=toGrid(e),x=gx|0,y=gy|0;if(!placing())addSource(P.armed,x,y);dirty=true});
-mapC.addEventListener('pointercancel',()=>{mpan=null;pdrag=null});
+mapC.addEventListener('pointercancel',e=>{pm.delete(e.pointerId);if(!pm.size)mpinch=null;mpan=null;pdrag=null});
 document.getElementById('firebtn').addEventListener('click',firePending);
 document.getElementById('cancelbtn').addEventListener('click',cancelPending);
 window.addEventListener('keydown',e=>{if(!PEND||/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||''))return;
@@ -1064,6 +1090,16 @@ mapC.addEventListener('wheel',e=>{e.preventDefault();const[gx,gy]=toGrid(e),r=ma
   VZ.z*=e.deltaY<0?1.25:1/1.25;clampView();VZ.x0=gx-u*N/VZ.z;VZ.y0=gy-v*N/VZ.z;clampView();drawMap()},{passive:false});
 mapC.addEventListener('dblclick',e=>{e.preventDefault();VZ.z=1;VZ.x0=VZ.y0=0;clampView();drawMap()});
 document.getElementById('zoomreset').addEventListener('click',()=>{VZ.z=1;VZ.x0=VZ.y0=0;clampView();drawMap()});
+{const zc=f=>{const r=mapC.getBoundingClientRect();mapZoomAt(VZ.z*f,r.left+r.width/2,r.top+r.height/2)};
+ document.getElementById('mzin').addEventListener('click',()=>zc(1.5));document.getElementById('mzout').addEventListener('click',()=>zc(1/1.5));
+ document.getElementById('mundo').addEventListener('click',()=>{if(undoEvent())smsg('単発イベントを取り消しました')});
+ document.querySelectorAll('#dpad [data-k]').forEach(b=>{const k=b.dataset.k;
+   const on=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}drone.keys[k]=true;b.classList.add('on')};
+   const off=()=>{drone.keys[k]=false;b.classList.remove('on')};
+   b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);b.addEventListener('contextmenu',e=>e.preventDefault())});
+ document.querySelectorAll('#dpad [data-sp]').forEach(b=>b.addEventListener('click',()=>{drone.speed=Math.round(Math.max(10,Math.min(3000,drone.speed*+b.dataset.sp)))}));
+ document.getElementById('dpexit').addEventListener('click',()=>setDrone(false));
+ if(TOUCH){document.getElementById('maphelp').textContent='2本指で拡大・移動（＋−ボタンも可）';document.getElementById('v3help').textContent='3D　ドラッグで回転・2本指で拡大'}}
 
 /* ---------- UI ---------- */
 const $=id=>document.getElementById(id);
