@@ -210,15 +210,16 @@ const MAP_SIZES={1:384,2:544,4:768};
 const MAPX=(()=>{let m=(location.hash.match(/^#map([124])$/)||[])[1];if(!m){try{m=localStorage.getItem('mountainMapX')}catch(e){}}return MAP_SIZES[m]?+m:1})();
 const N=MAP_SIZES[MAPX],NN=N*N,AF=NN/147456,DX=50,AREA=DX*DX,DT=1000,SQ2=Math.SQRT2;
 const ROCKS=[
- {n:'花崗岩',kc:1.5,kf:.35,kg:.5,kw:.3,sc:1.5,c:'#e4bfb3'},
- {n:'玄武岩',kc:1.3,kf:.4,kg:.6,kw:.35,sc:1.7,c:'#3e3f48'},
- {n:'安山岩',kc:1.0,kf:.55,kg:.7,kw:.5,sc:1.3,c:'#7e7a8e'},
- {n:'石灰岩',kc:1.8,kf:.7,kg:.8,kw:.6,sc:1.3,c:'#d3d1c0'},
- {n:'砂岩',kc:0.6,kf:1,kg:1,kw:1.5,sc:.95,c:'#d8b263'},
- {n:'泥岩',kc:1.0,kf:1.8,kg:1.3,kw:1,sc:.62,c:'#8d785c'},
- {n:'凝灰岩',kc:1.2,kf:1.6,kg:1.2,kw:1.8,sc:.75,c:'#b9c88f'},
- {n:'堆積物・土壌',kc:0,kf:3,kg:2,kw:4,sc:.65,c:'#f2df9b'}];
+ {n:'花崗岩',pm:0.15,kc:1.5,kf:.35,kg:.5,kw:.3,sc:1.5,c:'#e4bfb3'},
+ {n:'玄武岩',pm:0.85,kc:1.3,kf:.4,kg:.6,kw:.35,sc:1.7,c:'#3e3f48'},
+ {n:'安山岩',pm:0.55,kc:1.0,kf:.55,kg:.7,kw:.5,sc:1.3,c:'#7e7a8e'},
+ {n:'石灰岩',pm:0.8,kc:1.8,kf:.7,kg:.8,kw:.6,sc:1.3,c:'#d3d1c0'},
+ {n:'砂岩',pm:0.4,kc:0.6,kf:1,kg:1,kw:1.5,sc:.95,c:'#d8b263'},
+ {n:'泥岩',pm:0.05,kc:1.0,kf:1.8,kg:1.3,kw:1,sc:.62,c:'#8d785c'},
+ {n:'凝灰岩',pm:0.35,kc:1.2,kf:1.6,kg:1.2,kw:1.8,sc:.75,c:'#b9c88f'},
+ {n:'堆積物・土壌',pm:0.5,kc:0,kf:3,kg:2,kw:4,sc:.65,c:'#f2df9b'}];
 const SEDR=7;
+const PMR=ROCKS.map(r=>r.pm),RELR=ROCKS.map(r=>.5*Math.pow(1-r.pm,3));
 const RGB=ROCKS.map(r=>[1,3,5].map(i=>parseInt(r.c.substr(i,2),16)));
 const UPS=[
  {id:'fault',n:'傾動地塊',s:'逆断層で片側が傾き隆起'},
@@ -231,11 +232,11 @@ const UPS=[
 const ERS=[{id:'water',n:'水',s:'河川・崩壊'},{id:'ice',n:'氷河',s:'雪線より上'},{id:'wind',n:'風',s:'削磨・砂丘'},{id:'frost',n:'凍結地盤',s:'雪線付近から上を固める'},{id:'aval',n:'雪崩',s:'急斜面の雪が溝を削る'}];
 const GEOS=[{id:'single',n:'単一岩体'},{id:'layer',n:'水平互層'},{id:'tilt',n:'傾斜互層'},{id:'fold',n:'褶曲'},{id:'pluton',n:'貫入岩体'},{id:'mosaic',n:'ランダム（複合）'}];
 const VIEWS=[{id:'rrim',n:'赤色立体'},{id:'geo',n:'地質図'},{id:'tint',n:'段彩＋赤'},{id:'real',n:'リアル'}];
-const INITS=[{id:'hills',n:'丘陵'},{id:'plain',n:'平原'},{id:'sand',n:'砂原'}];
+const INITS=[{id:'hills',n:'丘陵'},{id:'mount',n:'山地（ノイズ）'},{id:'plain',n:'平原'},{id:'sand',n:'砂原'}];
 
 const P={fst:.35,up:1,rain:1,ela:1100,wdir:270,speed:4,view:'real',rivers:false,auto:true,exag:1,contour:false,peaks:false,secY:N>>1,init:'hills',armed:'fault',mode:'once',escale:.001};
 const on={water:true,ice:false,wind:false,frost:true,aval:true};
-const RW={oro:false,cycle:false,iso:false,chem:false,slide:false,civ:false};const LU=new Uint8Array(NN);let civInfo='',civSites=[];let slideCount=0,slideLast=0;let elaNow=1100,slNow=0,coldNow=0;
+const RW={perm:true,oro:false,cycle:false,iso:false,chem:false,slide:false,civ:false};const LU=new Uint8Array(NN);let civInfo='',civSites=[];let slideCount=0,slideLast=0;let elaNow=1100,slNow=0,coldNow=0;
 const G={mode:'tilt',a:4,b:5};
 
 const h=new Float32Array(NN),U=new Float32Array(NN),lava=new Float32Array(NN),sed=new Float32Array(NN),ice=new Float32Array(NN);
@@ -290,11 +291,27 @@ function hash(x,y,s){let n=(Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Ma
 function vnoise(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
   const a=hash(xi,yi,s),b=hash(xi+1,yi,s),c=hash(xi,yi+1,s),d=hash(xi+1,yi+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
 function fbm(x,y,s){let v=0,a=.5,f=1;for(let o=0;o<5;o++){v+=a*vnoise(x*f,y*f,s+o*17);a*=.5;f*=2}return v/.97}
+const PGX=new Float32Array(256),PGY=new Float32Array(256);for(let i=0;i<256;i++){PGX[i]=Math.cos(i/256*6.283185307);PGY[i]=Math.sin(i/256*6.283185307)}
+function pgd(ix,iy,s,dx,dy){const g=(hash(ix,iy,s)*255.99)|0;return PGX[g]*dx+PGY[g]*dy}
+function perlin(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi,u=fx*fx*fx*(fx*(fx*6-15)+10),v=fy*fy*fy*(fy*(fy*6-15)+10);
+  const n00=pgd(xi,yi,s,fx,fy),n10=pgd(xi+1,yi,s,fx-1,fy),n01=pgd(xi,yi+1,s,fx,fy-1),n11=pgd(xi+1,yi+1,s,fx-1,fy-1),a=n00+(n10-n00)*u,b=n01+(n11-n01)*u;return (a+(b-a)*v)*1.4142}
+/* 山地：パーリンノイズのfBm＋稜線ノイズ。中心から端へ向けてフォールオフで0 mへ。最高点は1,000〜1,500 m */
+function mountTerrain(s){const raw=new Float32Array(NN);let mx=0;
+  /* ノイズとフォールオフは距離（×1 の384格子＝19.2 kmを基準）で決める。広いマップでは同じ険しさの山並みが続き、
+     フォールオフは端から同じ距離だけかかる（中央は角を丸めた四角形で平らに残す） */
+  const R0=.98*191.5,cx=(N-1)/2,core=Math.max(0,cx-R0);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const u=x/383,v=y/383;let f1=0,f2=0,a=.5,fq=3,wt=1;
+    for(let o=0;o<6;o++){f1+=a*perlin(u*fq,v*fq,s+o*31);let r=1-Math.abs(perlin(u*fq*1.1+5.3,v*fq*1.1+1.7,s+o*31+7));r*=r;f2+=a*r*wt;wt=Math.min(1,r*1.6);a*=.5;fq*=2.03}
+    const ex=Math.max(0,Math.abs(x-cx)-core),ey=Math.max(0,Math.abs(y-cx)-core),rr=Math.hypot(ex,ey)/R0,t=Math.max(0,Math.min(1,(rr-.2)/.8)),fo=1-t*t*(3-2*t);
+    const m=Math.max(0,.5*(f1*.75+.5)+.6*f2-.18)*fo;raw[y*N+x]=m;if(m>mx)mx=m}
+  const H=1000+500*hash(s,7,99);for(let c=0;c<NN;c++)raw[c]=raw[c]/(mx||1)*H;return raw}
 function init(kind){
   const s=(Math.random()*1e6)|0;setBorder();realInfo=null;UNDO.length=0;updUndo();
   h.fill(0);U.fill(0);lava.fill(0);sed.fill(0);ice.fill(0);acc.fill(AREA);
+  const MT=kind==='mount'?mountTerrain(s):null;
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=y*N+x,n=fbm(x/384*6,y/384*6,s),tp=taper[c];
     if(kind==='hills')h[c]=(30+200*n*n)*tp;
+    else if(kind==='mount')h[c]=(MT[c]+(3+10*n))*tp;
     else if(kind==='plain')h[c]=(4+14*n)*tp;
     else{h[c]=(8+12*n)*tp;sed[c]=7*tp;h[c]+=sed[c]}
     if(border[c]){h[c]=0;sed[c]=0}}
@@ -303,6 +320,7 @@ function init(kind){
 }
 
 /* ---------- routing (priority-flood + D8) ---------- */
+const gw=new Float32Array(NN);let springN=0;
 const hk=new Float64Array(NN),hi=new Int32Array(NN);let hn=0;
 function hpush(i,k){let p=hn++;while(p>0){const pp=(p-1)>>1;if(hk[pp]<=k)break;hk[p]=hk[pp];hi[p]=hi[pp];p=pp}hk[p]=k;hi[p]=i}
 function hpop(){const r=hi[0],k=hk[--hn],i=hi[hn];let p=0;for(;;){let c=2*p+1;if(c>=hn)break;if(c+1<hn&&hk[c+1]<hk[c])c++;if(hk[c]>=k)break;hk[p]=hk[c];hi[p]=hi[c];p=c}hk[p]=k;hi[p]=i;return r}
@@ -316,8 +334,18 @@ function route(){
   for(let c=0;c<NN;c++){rec[c]=-1;if(border[c])continue;let bs=0;
     for(let j=0;j<8;j++){const n=c+NB[j],s=(hf[c]-hf[n])/ND[j];if(s>bs){bs=s;rec[c]=n;rd[c]=ND[j]}}}
   for(let c=0;c<NN;c++)lk[c]=hf[c]-h[c];
-  for(let c=0;c<NN;c++)acc[c]=AREA*P.rain*RF[c];
-  for(let i=NN-1;i>=0;i--){const c=order[i],r=rec[c];if(r>=0)acc[r]+=acc[c]}
+  springN=0;
+  if(!RW.perm){for(let c=0;c<NN;c++)acc[c]=AREA*P.rain*RF[c];
+    for(let i=NN-1;i>=0;i--){const c=order[i],r=rec[c];if(r>=0)acc[r]+=acc[c]}return}
+  /* 浸透：岩石・土壌ごとに雨の一部が地下へ。凍結地盤は染みこまない。地下水は同じ流路で下流へ運ばれ、
+     透水性の低い岩・平坦地・湖で湧き出す */
+  for(let c=0;c<NN;c++){const w=AREA*P.rain*RF[c];if(border[c]){acc[c]=w;gw[c]=0;continue}
+    const inf=PMR[RK[c]]*(1-fz[c]);acc[c]=w*(1-inf);gw[c]=w*inf}
+  const big=AREA*P.rain*30;
+  for(let i=NN-1;i>=0;i--){const c=order[i],r=rec[c];
+    if(gw[c]>0){let rr;if(border[c]||lk[c]>.01)rr=1;else{rr=RELR[RK[c]];if(r>=0&&(hf[c]-hf[r])/rd[c]<.02)rr+=.04}
+      const d=gw[c]*Math.min(1,rr);if(d>big&&d>acc[c])springN++;acc[c]+=d;gw[c]-=d}
+    if(r>=0){acc[r]+=acc[c];gw[r]+=gw[c]}}
 }
 
 /* ---------- processes ---------- */
@@ -948,8 +976,8 @@ function stats(){
   const so=RW.chem?(()=>{let a=0,n=0;for(let c=0;c<NN;c++)if(h[c]>slNow&&!border[c]){a+=sed[c];n++}return `<br>平均の土・堆積物 ${(a/Math.max(1,n)).toFixed(1)} m`})():'',sl=RW.slide&&slideCount?`<br>地すべり 累計${slideCount}か所`:'';
   const cl=RW.cycle?`<br>${coldNow>.5?'氷期':coldNow>.15?'寒冷化':'間氷期'}：雪線 ${Math.round(elaNow).toLocaleString()} m・海面 ${Math.round(slNow)} m`:'',ro=RW.oro&&rfInfo?`<br>${rfInfo}`:'';
   const ar=running?actualRate():0,want=SPD[Math.max(0,Math.min(7,P.speed|0))],sp=running&&ar>0?`<br>実際の速度 ${fmtYr(ar*10*DT)}/10秒${ar<want*.85?'（計算が追いつかず上限）':''}`:'';
-  const fl=on.water&&P.view==='real'&&fallCount?`<br>滝 ${fallCount}か所`:'';
-  document.getElementById('stats').innerHTML=(`最高点 ${Math.round(mx).toLocaleString()} m（${ROCKS[surf(mxc)].n}）<br>平均 ${Math.round(sum/NN).toLocaleString()} m${ic?`<br>氷河 ${(ic*AREA/1e6).toFixed(1)} km²`:''}${fc?`<br>凍結地盤 ${(fc*AREA/1e6).toFixed(1)} km²`:''}${cl}${ro}${so}${sl}${RW.civ?`<br>${civInfo}`:''}${fl}${sp}`).split('<br>').map(x=>`<span>${x}</span>`).join('');
+  const spr=RW.perm&&on.water&&springN?`<br>湧水 ${springN}か所`:'';const fl=on.water&&P.view==='real'&&fallCount?`<br>滝 ${fallCount}か所`:'';
+  document.getElementById('stats').innerHTML=(`最高点 ${Math.round(mx).toLocaleString()} m（${ROCKS[surf(mxc)].n}）<br>平均 ${Math.round(sum/NN).toLocaleString()} m${ic?`<br>氷河 ${(ic*AREA/1e6).toFixed(1)} km²`:''}${fc?`<br>凍結地盤 ${(fc*AREA/1e6).toFixed(1)} km²`:''}${cl}${ro}${so}${sl}${RW.civ?`<br>${civInfo}`:''}${fl}${spr}${sp}`).split('<br>').map(x=>`<span>${x}</span>`).join('');
 }
 
 /* ---------- 3D ---------- */
@@ -1132,8 +1160,8 @@ syncs.push(chips('ers',ERS,u=>`${u.n}<small>${u.s}</small>`,u=>on[u.id],u=>{on[u
 syncs.push(chips('geo',GEOS,u=>u.n,u=>u.id===G.mode,u=>{G.mode=u.id;if(u.id==='pluton'&&G.a!==0){G.a=0;G.b=5}if(u.id==='mosaic'&&!MOS)genMosaic()}));
 $('storm').addEventListener('click',()=>{computeRock();route();const n=landslides(true);$('rwnote').textContent=n?`豪雨で地すべりが${n}か所発生しました（白丸の位置）。`:'崩れやすい急斜面が見つかりませんでした。もう少し隆起させてから試してください。';dirty=true});
 $('mosroll').addEventListener('click',()=>{genMosaic();refreshUI();dirty=true});
-const RWS=[{id:'oro',n:'地形性降水',s:'風上で多雨・風下で雨陰'},{id:'cycle',n:'氷期サイクル',s:'10万年周期で雪線・海面が変動'},{id:'iso',n:'アイソスタシー',s:'削られた分だけ地殻が浮き上がる'},{id:'chem',n:'化学風化',s:'暖かく湿った所で岩が土になる'},{id:'slide',n:'地すべり',s:'豪雨で斜面が大きく崩れる'},{id:'civ',n:'文明',s:'川沿いに都市・農地、高原に牧場'}];
-syncs.push(chips('rws',RWS,u=>`${u.n}<small>${u.s}</small>`,u=>RW[u.id],u=>{RW[u.id]=!RW[u.id];if(u.id==='oro'){oroDir=-1;orographic();route()}climate();if(u.id==='civ'){computeRock();route();civilization()}}));
+const RWS=[{id:'perm',n:'浸透・湧水',s:'溶岩や石灰岩は雨が染みこみ麓で湧く'},{id:'oro',n:'地形性降水',s:'風上で多雨・風下で雨陰'},{id:'cycle',n:'氷期サイクル',s:'10万年周期で雪線・海面が変動'},{id:'iso',n:'アイソスタシー',s:'削られた分だけ地殻が浮き上がる'},{id:'chem',n:'化学風化',s:'暖かく湿った所で岩が土になる'},{id:'slide',n:'地すべり',s:'豪雨で斜面が大きく崩れる'},{id:'civ',n:'文明',s:'川沿いに都市・農地、高原に牧場'}];
+syncs.push(chips('rws',RWS,u=>`${u.n}<small>${u.s}</small>`,u=>RW[u.id],u=>{RW[u.id]=!RW[u.id];if(u.id==='oro'){oroDir=-1;orographic();route()}if(u.id==='perm'){computeRock();route()}climate();if(u.id==='civ'){computeRock();route();civilization()}}));
 const rockHtml=(r,i)=>`<span class="sw" style="background:${r.c}"></span>${r.n}<div class="bar"><b style="width:${Math.round(r.kf/1.8*100)}%"></b></div>`;
 const R7=ROCKS.slice(0,7);
 const sA=chips('rockA',R7,rockHtml,(r,i)=>i===G.a,(r,i)=>{G.a=i});
@@ -1149,7 +1177,7 @@ function refreshUI(){
   $('labA').textContent=lab[0];$('labB').textContent=lab[1];$('labA').style.display=$('rockA').style.display=lab[0]?'':'none';$('labB').style.display=$('rockB').style.display=lab[1]?'':'none';
   $('mosbox').hidden=G.mode!=='mosaic';
   if(MOS)$('moslegend').innerHTML=[...MOS.belts.map((r,i)=>[r,`付加体${'ABC'[i]}`]),[MOS.pluton,'貫入岩体'],[MOS.cover,'火山岩の被覆']].map(([r,l])=>`<span><i style="background:${ROCKS[r].c}"></i>${l}：${ROCKS[r].n}</span>`).join('');
-  $('rwnote').textContent=[RW.oro?'地形性降水：「風向」スライダーの方向から湿った風が当たり、山の風上側に雨が集中、風下は雨陰になります。':'',RW.cycle?'氷期サイクル：「雪線高度」を間氷期の値として、9万年かけて最大900 m下がり（海面は最大120 m低下）、1万年で戻ります。氷河を出すには浸食の「氷河」もオンにしてください。':'',RW.iso?'アイソスタシー：浸食で軽くなった地域が約16 km四方の範囲でならされ、削られた厚さの82%だけ隆起します。':'',RW.chem?'化学風化：気温（標高100 mごとに0.65 °C低下、氷期はさらに6 °C低下）が高く雨が多い所ほど、岩が土に変わります。花崗岩は真砂土に、石灰岩は溶けて失われ、土が厚いほど風化は遅くなります。土は崩れやすく、斜面が丸くなります。':'',RW.civ?'文明：大河や海岸に近い平坦で暖かい所に最大6つの都市ができ、周りの平地が農地、涼しい高原や乾いた土地が牧場になります。寒冷化（氷期）で縮小し、海面上昇や氷河で沈んだ・覆われた土地からは撤退します。5千年ごとに更新。':'',RW.slide?'地すべり：平均2.5万年に1回の豪雨で、水の集まる急斜面が深さ10〜50 m・幅最大800 mほど崩れ、土砂が谷を流れ下って堆積します。谷をせき止めると湖ができます。':''].filter(Boolean).join(' ')||'実際の地球で効いている仕組みを追加できます。';
+  $('rwnote').textContent=[RW.perm?'浸透・湧水：玄武岩（溶岩）・石灰岩・土は雨が地下へ染みこみ、川ができにくくなります。地下水は透水性の低い岩や平坦地、湖で湧き出します。凍結地盤では染みこみません。':'',RW.oro?'地形性降水：「風向」スライダーの方向から湿った風が当たり、山の風上側に雨が集中、風下は雨陰になります。':'',RW.cycle?'氷期サイクル：「雪線高度」を間氷期の値として、9万年かけて最大900 m下がり（海面は最大120 m低下）、1万年で戻ります。氷河を出すには浸食の「氷河」もオンにしてください。':'',RW.iso?'アイソスタシー：浸食で軽くなった地域が約16 km四方の範囲でならされ、削られた厚さの82%だけ隆起します。':'',RW.chem?'化学風化：気温（標高100 mごとに0.65 °C低下、氷期はさらに6 °C低下）が高く雨が多い所ほど、岩が土に変わります。花崗岩は真砂土に、石灰岩は溶けて失われ、土が厚いほど風化は遅くなります。土は崩れやすく、斜面が丸くなります。':'',RW.civ?'文明：大河や海岸に近い平坦で暖かい所に最大6つの都市ができ、周りの平地が農地、涼しい高原や乾いた土地が牧場になります。寒冷化（氷期）で縮小し、海面上昇や氷河で沈んだ・覆われた土地からは撤退します。5千年ごとに更新。':'',RW.slide?'地すべり：平均2.5万年に1回の豪雨で、水の集まる急斜面が深さ10〜50 m・幅最大800 mほど崩れ、土砂が谷を流れ下って堆積します。谷をせき止めると湖ができます。':''].filter(Boolean).join(' ')||'実際の地球で効いている仕組みを追加できます。';
   const fixOk=P.mode==='fix'&&SRC_DEF[P.armed];
   $('armed').textContent=fixOk?`クリックで固定：${UPS.find(u=>u.id===P.armed).n}`:`${UPS.find(u=>u.id===P.armed).n}：クリックで位置${DIRTYPES.includes(P.armed)?'・ドラッグで向き':''}→発動`;
   $('randfire').hidden=!!fixOk;
