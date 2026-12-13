@@ -154,7 +154,7 @@ table.menu tr.restrow td.auto{font-weight:700;color:var(--text)}
 
   <section class="sec">
     <h2>⑤ 各メニューの内容（全週共通）</h2>
-    <div class="hint" style="margin-top:0">ペースは「分:秒/km」。強度は現在の閾値（LT）ペースに対する速度比で、適応刺激・疲労・故障リスクはこの強度と時間から計算します。走力が伸びると、同じペースでも強度は下がります。</div>
+    <div class="hint" style="margin-top:0">ペースは「分:秒/km」。4:07 のほか 4.07 や 407 でも入力でき、確定時に 4:07 表記に直します。強度は現在の閾値（LT）ペースに対する速度比で、適応刺激・疲労・故障リスクはこの強度と時間から計算します。走力が伸びると、同じペースでも強度は下がります。</div>
     <div class="sessGrid" id="sessEditor"></div>
     <div class="btnrow"><button id="btnAutoPace">現在の走力から推奨ペースを自動設定</button><span class="hint" id="paceRef" style="align-self:center;margin:0"></span></div>
   </section>
@@ -898,10 +898,19 @@ function updateMenuTotals(){
 }
 
 /* ---- メニュー内容エディタ ---- */
+// ペース入力の解釈（タブレットのテンキーでも入力できるよう区切りなし・小数点も受け付ける）
+//   4:07 / 4.07 / 4,07 / 4'07 / 4 07 → 4:07
+//   407 → 4:07、1005 → 10:05（下2桁を秒とみなす）
+//   4 / 10 → 4:00 / 10:00（1〜2桁は分のみ）
+//   4.7 → 4:07（区切りの後が1桁なら秒の1桁とみなす）
 function parsePace(str){
-  const m = String(str).trim().match(/^(\d{1,2})[:：'](\d{1,2})$/);
-  if(!m) return NaN; const sec = (+m[1])*60 + (+m[2]);
-  return (+m[2] < 60) ? sec : NaN;
+  const t = String(str).trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  let m, min, sec;
+  if((m = t.match(/^(\d{1,2})\s*[:：.．,，'’"″\s]\s*(\d{1,2})$/))){ min = +m[1]; sec = +m[2]; }
+  else if((m = t.match(/^(\d{1,2})(\d{2})$/))){ min = +m[1]; sec = +m[2]; }
+  else if((m = t.match(/^(\d{1,2})$/))){ min = +m[1]; sec = 0; }
+  else return NaN;
+  return sec < 60 ? min*60 + sec : NaN;
 }
 function buildSessionEditor(){
   const box = $('sessEditor'); let html = '';
@@ -913,7 +922,7 @@ function buildSessionEditor(){
     const line = (arr) => '<div class="f">' + arr.map(fd => {
       const v = state.sessions[k][fd.f];
       const inp = fd.pace
-        ? `<input type="text" class="pace" data-sk="${k}" data-f="${fd.f}" value="${fmtPace(v)}" inputmode="numeric">`
+        ? `<input type="text" class="pace" data-sk="${k}" data-f="${fd.f}" value="${fmtPace(v)}" inputmode="decimal" placeholder="4:07" title="4:07 / 4.07 / 407 のいずれでも入力できます">`
         : `<input type="number" data-sk="${k}" data-f="${fd.f}" min="${fd.min}" max="${fd.max}" step="${fd.step}" value="${v}">`;
       return `${fd.label} ${inp} ${fd.unit}`;
     }).join('　') + '</div>';
