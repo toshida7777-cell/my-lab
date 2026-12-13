@@ -153,8 +153,9 @@ html,body{
    ========================================================= */
 const W = 600, H = 1000;
 const BR = 11;
-const GRAV = 1300;
+const GRAV = 1010;                // 実機の盤面傾斜 約6.5° 相当 (重厚な転がり)
 const DT = 1 / 120;
+const SKILL_BRAKE = { drag: 9 };  // A-B-C上空アーチ天井のゴムライニングによる減速 (1/s)
 const SUB = 8;                    // 実効 960Hz サブステップ
 const VMAX = 2800;
 const PL_REST = 950, PL_TRAVEL = 45;
@@ -195,16 +196,23 @@ function seg(ax, ay, bx, by, o) {
     seg(px, py, x, y, { e: 0.5 }); px = x; py = y;
   }
 }
+// アーチは滑らかな金属レール: 低反発で球が沿って転がる (オービットが天井に沿って回る)
+for (const s of segs) {
+  const mx = (s.ax + s.bx) / 2, my = (s.ay + s.by) / 2;
+  if (my < 240) s.e = 0.12;
+}
 seg(20, 300, 20, 1000);                     // 左外壁
 seg(580, 300, 580, 1000);                   // 右外壁
 seg(540, 300, 540, 1000);                   // シューターレーン内壁
-seg(64, 690, 64, 1000);                     // 左アウト/インレーン仕切り
-seg(64, 770, 190, 866);                     // 左インレーンガイド
-seg(496, 690, 496, 1000);                   // 右アウト/インレーン仕切り
-seg(496, 770, 370, 866);                    // 右インレーンガイド
+seg(64, 700, 64, 1000);                     // 左アウト/インレーン仕切り (先端はラバーポスト)
+seg(64, 770, 150.0, 835.5);                     // 左インレーンガイド
+seg(150.0, 835.5, 194.9, 854.0);            // 左インレーン終端: ピボット円の上側接線に接続 (段差でボールが止まらない)
+seg(496, 700, 496, 1000);                   // 右アウト/インレーン仕切り (先端はラバーポスト)
+seg(496, 770, 410.0, 835.5);                    // 右インレーンガイド
+seg(410.0, 835.5, 365.1, 854.0);            // 右インレーン終端 (同上)
 seg(120, 330, 120, 470);                    // 左オービットガイド
 seg(430, 330, 430, 470);                    // 右オービット(スピナー)ガイド
-seg(384, 330, 384, 400);                    // ランプ入口 左壁
+seg(376, 330, 376, 400);                    // ランプ入口 左壁 (開口を拡幅)
 for (const x of [215, 255, 295, 335]) seg(x, 70, x, 115, { thick: 3 });     // A-B-C レーン仕切り
 seg(148, 515, 148, 590); seg(172, 515, 172, 590); seg(148, 515, 172, 515);   // キャプティブボールのハウジング
 {
@@ -218,13 +226,26 @@ const slings = [
 ];
 for (const s of slings) { seg(s.A[0], s.A[1], s.B[0], s.B[1]); seg(s.B[0], s.B[1], s.C[0], s.C[1]); }
 
+// ゴム巻き円柱ポスト (Star Post)
+const posts = [
+  { x: 62, y: 694, r: 10, col: '#ff2bd6', flash: 0 },  { x: 498, y: 694, r: 10, col: '#ff2bd6', flash: 0 },   // アウト/イン分岐
+  { x: 120, y: 330, r: 4.5, col: '#2f7bff', flash: 0 },  { x: 376, y: 330, r: 4.5, col: '#ffc83a', flash: 0 },
+  { x: 430, y: 330, r: 4.5, col: '#2f7bff', flash: 0 },                                                       // オービット/ランプ入口
+];
+for (const x of [215, 255, 295, 335]) { posts.push({ x, y: 70, r: 5, col: '#29f3ff', flash: 0 }); posts.push({ x, y: 115, r: 5, col: '#29f3ff', flash: 0 }); }
 const bumpers = [
   { x: 220, y: 185, r: 26, col: '#29f3ff', flash: 0 },
   { x: 340, y: 185, r: 26, col: '#ff2bd6', flash: 0 },
   { x: 280, y: 262, r: 26, col: '#ffc83a', flash: 0 },
 ];
 const targets = [];
-for (let i = 0; i < 3; i++) targets.push({ x1: 210 + i * 50, x2: 250 + i * 50, y: 470, up: true, flash: 0 });
+// 3連ドロップターゲット: 約27°のバンク角で斜め配置 (正面反射がドレイン中央へ向かわない)
+const TB = { x1: 205, y1: 501, x2: 295, y2: 455 };
+for (let i = 0; i < 3; i++) {
+  const a = i / 3 + 0.012, c = (i + 1) / 3 - 0.012;
+  targets.push({ x1: TB.x1 + (TB.x2 - TB.x1) * a, y1: TB.y1 + (TB.y2 - TB.y1) * a,
+                 x2: TB.x1 + (TB.x2 - TB.x1) * c, y2: TB.y1 + (TB.y2 - TB.y1) * c, up: true, flash: 0 });
+}
 const spinner = { x1: 432, x2: 538, y: 400, ang: 0, om: 0, acc: 0 };
 const worm = { x: 78, y: 215, cool: 0, ex: 452, ey: 142, rot: 0, glow: 0, queue: [] };
 const lockHole = { x: 280, y: 425 };
@@ -238,7 +259,7 @@ const FR = mkFlipper(370, 866, Math.PI - 0.52, Math.PI + 0.42);
 const plunger = { y: PL_REST, pull: 0, held: false, snap: 0 };
 
 /* ---------- 立体スロープ (透明アクリルランプ) : Catmull-Rom で平滑化 ---------- */
-const RAMP_CTRL = [[407, 332], [407, 230], [388, 145], [335, 85], [255, 62], [175, 78], [115, 135], [84, 225], [70, 330], [66, 480], [72, 620], [80, 705]];
+const RAMP_CTRL = [[403, 332], [403, 230], [386, 145], [335, 85], [255, 62], [175, 78], [115, 135], [84, 225], [70, 330], [66, 480], [74, 620], [84, 708]];
 const RAMP = (() => {
   const P = RAMP_CTRL, SEGN = 12, pts = [];
   for (let i = 0; i < P.length - 1; i++) {
@@ -281,7 +302,14 @@ const game = {
   rank: 0, missionIdx: 0, missionProg: 0, wormCount: 0,
   tilt: 0, tilted: false, shake: 0, flash: 0, flashCol: '#fff',
   banner: '', bannerT: 0, bannerCol: '#29f3ff',
+  skill: { state: 'off', lane: 1, t: 0 }, skillStreak: 0,     // スキルショット
+  bonus: null, bonusSeq: null,                                 // エンド・オブ・ボール・ボーナス
 };
+const BONUS_DEF = [
+  ['RAMP', 'ramps', 2000], ['BUMPER', 'bumpers', 200], ['TARGET', 'targets', 500], ['WORMHOLE', 'worms', 3000], ['SPINNER', 'spins', 100],
+];
+function resetBonus() { game.bonus = { ramps: 0, bumpers: 0, targets: 0, worms: 0, spins: 0 }; }
+resetBonus();
 try { game.hi = parseInt(localStorage.getItem('nebulaPinballHi') || '0', 10) || 0; } catch (e) {}
 const after = (t, fn, ball) => timers.push({ t, fn, ball: !!ball });
 const blink = r => ((game.time * r) % 1) < 0.5 ? 1 : 0;
@@ -360,6 +388,7 @@ const SFX = {
   wormIn() { tone(180, 2200, 0.6, 'sine', 0.2); noise(0.6, 0.12, 'bandpass', 200, 4000); },
   wormOut() { tone(2200, 160, 0.45, 'sine', 0.16); noise(0.25, 0.1, 'bandpass', 3000, 300); },
   wall(v) { if (!thr('w', 55)) return; tone(200, 90, 0.05, 'triangle', Math.min(0.12, v / 9000)); },
+  post(v) { if (!thr('p', 40)) return; tone(320, 140, 0.06, 'triangle', Math.min(0.16, v / 6000)); noise(0.03, Math.min(0.1, v / 9000), 'lowpass', 900); },
   clack() { if (!thr('c', 40)) return; tone(1400, 900, 0.03, 'square', 0.08); noise(0.03, 0.1, 'highpass', 4000); },
   bank() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0, 0.14, 'square', 0.12, i * 0.08)); },
   lane() { tone(1320, 0, 0.06, 'square', 0.09); tone(1760, 0, 0.08, 'square', 0.08, 0.05); },
@@ -386,6 +415,19 @@ const SFX = {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.05);
     g.gain.setValueAtTime(0.16, t + 2.0); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
     o.connect(g).connect(sfxBus); o.start(t); lfo.start(t); o.stop(t + 2.5); lfo.stop(t + 2.5);
+  },
+  skillShot() {
+    [523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0, 0.16, 'square', 0.11, i * 0.07));
+    [1047, 1319, 1568].forEach(f => tone(f, f * 1.005, 0.9, 'sawtooth', 0.06, 0.5));
+    noise(0.5, 0.12, 'highpass', 5000, 0, 0.45); tone(98, 49, 0.5, 'sine', 0.4, 0.5);
+  },
+  bonusTick(i) { const f = 523 * Math.pow(2, i * 3 / 12); tone(f, 0, 0.12, 'square', 0.12); tone(f * 2, 0, 0.06, 'triangle', 0.08, 0.04); },
+  bonusCount() { if (!thr('bc', 45)) return; tone(1600, 0, 0.025, 'square', 0.04); },
+  bonusMult() { tone(392, 392, 0.25, 'sawtooth', 0.12); tone(587, 587, 0.25, 'sawtooth', 0.1); },
+  bonusTotal() {
+    [262, 330, 392, 523].forEach(f => tone(f, f, 0.9, 'sawtooth', 0.08));
+    tone(65, 40, 0.6, 'square', 0.3); noise(0.4, 0.2, 'lowpass', 2000, 100);
+    [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0, 0.1, 'square', 0.07, 0.1 + i * 0.06));
   },
   drain() { tone(420, 55, 0.9, 'sawtooth', 0.16); noise(0.6, 0.08, 'lowpass', 1200, 100); },
   over() { [392, 330, 262, 196].forEach((f, i) => tone(f, f * 0.98, 0.3, 'triangle', 0.22, i * 0.26)); tone(98, 49, 1.4, 'sawtooth', 0.12, 1.05); },
@@ -496,15 +538,31 @@ function hitFlipper(b, fl) {
   const rvx = b.vx - svx, rvy = b.vy - svy;
   const vn = rvx * nx + rvy * ny;
   if (vn >= 0) return 0;
-  const ee = vn > -40 ? 0 : 0.42;
-  const tx = -ny, ty = nx, vt = (rvx * tx + rvy * ty) * 0.995;
-  const vnn = -vn * ee;
+  const imp = -vn, tx = -ny, ty = nx;
+  let vt = rvx * tx + rvy * ty, ee;
+  const cradle = fl.active && fl.om === 0;          // 上げたまま静止したフリッパー
+  if (cradle && imp < 280 && t < 0.85) {
+    // クレードル・キャッチ: 反発カット + ラバーで接線速度を強く吸収
+    ee = 0; vt *= 0.90;
+  } else if (imp < 60) {
+    // 転がり接触 (ゴム面の微小な転がり抵抗のみ)
+    ee = 0; vt *= 0.9993;
+  } else {
+    // 打撃: 厚手ラバーのグリップ。先端ほど反発が強い
+    // 初回インパクトのみ強いグリップ。押し出し中の連続接触では外側へ滑らせる (実機のスイング中の転がり出し)
+    const sustained = b.flipC === subN - 1;
+    ee = (fl.om !== 0 ? 0.36 : 0.26) + 0.22 * t;
+    vt *= sustained ? 0.985 : 0.42;
+  }
+  b.flipC = subN;
+  const vnn = imp * ee;
   b.vx = svx + nx * vnn + tx * vt; b.vy = svy + ny * vnn + ty * vt;
-  return -vn;
+  if (cradle && Math.abs(b.vx) + Math.abs(b.vy) < 30) { b.vx *= 0.6; b.vy *= 0.6; }   // 吸い付いて静止
+  return imp;
 }
 function updateFlipper(fl, h) {
   const tgt = fl.active ? fl.up : fl.rest;
-  const sp = fl.active ? 32 : 20;
+  const sp = fl.active ? 30 : 19;
   const prev = fl.ang, d = tgt - fl.ang, st = sp * h;
   fl.ang = Math.abs(d) <= st ? tgt : fl.ang + Math.sign(d) * st;
   fl.om = (fl.ang - prev) / h;
@@ -519,6 +577,7 @@ function hitCaptive(b) {
   if (vrel >= 0) return;
   const J = -(1 + 0.85) * vrel / (1 + ny * ny);
   b.vx += J * nx; b.vy += J * ny; captive.vy -= J * ny;
+  skillTouch();
   if (-vrel > 150) { SFX.clack(); spark(b.x - nx * BR, b.y - ny * BR, 6, '#ffffff', 300); }
 }
 function captiveStep(h) {
@@ -532,7 +591,9 @@ function captiveStep(h) {
   }
 }
 
+let subN = 0;
 function substep(h) {
+  subN++;
   updateFlipper(FL, h); updateFlipper(FR, h);
   captiveStep(h);
   if (game.state !== 'play') return;
@@ -541,7 +602,7 @@ function substep(h) {
     if (b.layer === 1) { rampStep(b, h); continue; }   // 上空レイヤー: 地上とは衝突しない
     b.px = b.x; b.py = b.y;
     b.vy += GRAV * h;
-    const damp = 1 - 0.04 * h; b.vx *= damp; b.vy *= damp;
+    const damp = 1 - 0.11 * h; b.vx *= damp; b.vy *= damp;   // 転がり抵抗
 
     if (worm.cool <= 0) {
       const dx = worm.x - b.x, dy = worm.y - b.y, d = Math.hypot(dx, dy);
@@ -553,14 +614,18 @@ function substep(h) {
     }
     if (game.lockLit && !game.multiball) {
       const dx = lockHole.x - b.x, dy = lockHole.y - b.y, d = Math.hypot(dx, dy);
-      if (d < 34) {
-        const a = 2600 * (1 - d / 34);
+      if (d < 48) {
+        const a = 3600 * (1 - d / 48);
         b.vx += dx / d * a * h; b.vy += dy / d * a * h;
-        if (d < 9) { lockBall(b); continue; }
+        if (d < 19) { lockBall(b); continue; }   // 開いたロック穴は口を横切った球を飲み込む
       }
     }
 
     b.x += b.vx * h; b.y += b.vy * h;
+    // スキルショット・ブレーキ: アーチ天井 (A-B-Cレーン上空) を擦って走る球を減速 → 強さに応じてレーン上で落下
+    if (b.y < 80 && b.x > 190 && b.x < 430 && (b.x - 300) * (b.x - 300) + (b.y - 300) * (b.y - 300) > 262 * 262) {
+      const k = 1 - SKILL_BRAKE.drag * h; b.vx *= k; b.vy *= k;
+    }
 
     for (let i = 0; i < segs.length; i++) {
       const s = segs[i];
@@ -571,23 +636,27 @@ function substep(h) {
       const imp = hitSeg(b, s.A[0], s.A[1], s.C[0], s.C[1], 4, 0.6, 0, null);
       if (imp > 90) {
         b.vx += CNx * 620; b.vy += CNy * 620;
-        s.flash = 1; addScore(100, b.x, b.y - 20, '#ff2bd6'); SFX.sling();
+        s.flash = 1; addScore(100, b.x, b.y - 20, '#ff2bd6'); SFX.sling(); skillTouch();
         spark(b.x - CNx * BR, b.y - CNy * BR, 10, '#ff2bd6', 380); shake(2);
       }
+    }
+    for (const po of posts) {
+      const imp = hitCircle(b, po.x, po.y, po.r + 2, 0.72, 0.04);
+      if (imp > 120) { po.flash = Math.min(1, imp / 900); SFX.post(imp); if (imp > 500) spark(po.x + CNx * po.r, po.y + CNy * po.r, 4, po.col, 220); }
     }
     for (const bp of bumpers) {
       const imp = hitCircle(b, bp.x, bp.y, bp.r, 0.9, 0);
       if (imp > 0) {
         const vn = b.vx * CNx + b.vy * CNy;
-        if (vn < 820) { b.vx += CNx * (820 - vn); b.vy += CNy * (820 - vn); }
-        bp.flash = 1; addScore(500, bp.x, bp.y - 40, bp.col); SFX.bumper();
+        if (vn < 780) { b.vx += CNx * (780 - vn); b.vy += CNy * (780 - vn); }
+        bp.flash = 1; addScore(500, bp.x, bp.y - 40, bp.col); SFX.bumper(); skillTouch(); game.bonus.bumpers++;
         spark(bp.x + CNx * bp.r, bp.y + CNy * bp.r, 16, bp.col, 480); shake(5);
         progress('bumper');
       }
     }
     for (const t of targets) {
       if (!t.up) continue;
-      const imp = hitSeg(b, t.x1, t.y, t.x2, t.y, 6, 0.5, 0, null);
+      const imp = hitSeg(b, t.x1, t.y1, t.x2, t.y2, 6, 0.5, 0, null);
       if (imp > 30) hitTarget(t);
     }
     hitCaptive(b);
@@ -595,12 +664,13 @@ function substep(h) {
     if (b.x > 540 && b.x < 580 && b.y > plunger.y) { b.y = plunger.y - BR; if (b.vy > 0) b.vy = 0; }
     const f1 = hitFlipper(b, FL), f2 = hitFlipper(b, FR);
     if (Math.max(f1, f2) > 700) spark(b.x, b.y + BR * 0.6, 5, '#29f3ff', 260);
+    if (f1 >= 0 || f2 >= 0) skillTouch();
 
     // センサー
-    if ((b.py - spinner.y) * (b.y - spinner.y) < 0 && b.x > spinner.x1 && b.x < spinner.x2) spinner.om += -b.vy * 0.045;
+    if ((b.py - spinner.y) * (b.y - spinner.y) < 0 && b.x > spinner.x1 && b.x < spinner.x2) { spinner.om += -b.vy * 0.045; skillTouch(); }
     if ((b.py - 95) * (b.y - 95) < 0) for (let i = 0; i < 3; i++) if (b.x > ABC_X[i][0] && b.x < ABC_X[i][1]) lanePass(i);
-    if (b.py > 330 && b.y <= 330 && b.x > 386 && b.x < 428 && b.vy < -450) {
-      b.layer = 1; b.s = 0; b.v = -b.vy * 0.92; SFX.rampIn(); continue;
+    if (b.py > 330 && b.y <= 330 && b.x > 378 && b.x < 428 && b.vy < -450) {
+      b.layer = 1; b.s = 0; b.v = -b.vy * 0.92; SFX.rampIn(); skillTouch(); continue;
     }
     if (game.kickback && !game.tilted && b.x < 64 && b.y > 880 && b.vy > 0) fireKickback(b);
 
@@ -626,7 +696,7 @@ function substep(h) {
   }
 }
 function rampStep(b, h) {
-  const a = b.s < RAMP.peakS ? -1100 : 650;
+  const a = b.s < RAMP.peakS ? -860 : 520;
   b.v += a * h; b.v *= (1 - 0.12 * h);
   if (b.v > 1300) b.v = 1300;
   b.s += b.v * h;
@@ -688,9 +758,10 @@ function progress(id, n) {
   }
 }
 function hitTarget(t) {
-  t.up = false; t.flash = 1;
-  addScore(750, (t.x1 + t.x2) / 2, t.y - 24, '#ffc83a'); SFX.target();
-  spark((t.x1 + t.x2) / 2, t.y, 8, '#ffc83a', 300);
+  t.up = false; t.flash = 1; skillTouch(); game.bonus.targets++;
+  const mx = (t.x1 + t.x2) / 2, my = (t.y1 + t.y2) / 2;
+  addScore(750, mx, my - 24, '#ffc83a'); SFX.target();
+  spark(mx, my, 8, '#ffc83a', 300);
   if (targets.every(q => !q.up)) {
     addScore(5000, 280, 500, '#ffc83a'); SFX.bank();
     progress('targets');
@@ -702,6 +773,7 @@ function hitTarget(t) {
 }
 function resetTargets() { targets.forEach(t => { t.up = true; t.flash = 0.6; }); SFX.target(); }
 function lanePass(i) {
+  if (game.skill.state === 'armed') { if (i === game.skill.lane) skillSuccess(i); else skillFail(); }
   if (game.lanes[i] || game.laneFlash > 0) { addScore(100); return; }
   game.lanes[i] = true; addScore(1000, 275, 150, '#29f3ff'); SFX.lane();
   if (game.lanes.every(x => x)) {
@@ -715,8 +787,21 @@ function lanePass(i) {
     hudDirty = true;
   }
 }
+function armSkill() { game.skill.state = 'waiting'; game.skill.lane = (Math.random() * 3) | 0; game.skill.t = 0; }
+function skillFail() { if (game.skill.state === 'off') return; game.skill.state = 'off'; game.skillStreak = 0; }
+function skillTouch() { if (game.skill.state === 'armed') skillFail(); }   // 他の役物に触れたら受付終了
+function skillSuccess(i) {
+  const v = 25000 * (1 + game.skillStreak);
+  game.skillStreak++; game.skill.state = 'off';
+  game.score += v; hudDirty = true;
+  popups.push({ x: 235 + i * 40, y: 160, text: '+' + v.toLocaleString('en-US'), t: 1.6, col: '#ffc83a' });
+  dmd('skillshot', 'SKILL SHOT!', v.toLocaleString('en-US'), 2.6, 7);
+  banner('SKILL SHOT!', '#ffc83a', 2.2); flash('#ffc83a', 0.7); shake(8); SFX.skillShot();
+  spark(235 + i * 40, 95, 40, '#ffc83a', 520);
+}
 function rotateLanes(dir) {
   if (game.laneFlash > 0 || game.tilted) return;
+  if (game.skill.state !== 'off') game.skill.lane = (game.skill.lane + (dir < 0 ? 2 : 1)) % 3;   // 上級テク: 狙いレーンも移動
   const l = game.lanes;
   game.lanes = dir < 0 ? [l[1], l[2], l[0]] : [l[2], l[0], l[1]];
 }
@@ -730,13 +815,13 @@ function captiveHit() {
 }
 function fireKickback(b) {
   game.kickback = false; kicker.anim = 1;
-  b.vy = -2050; b.vx = 40;
+  b.x = Math.min(b.x, 36); b.vy = -1800; b.vx = 0;   // 外壁沿いに打ち上げ (分岐ポストを避ける)
   SFX.kick(); shake(6); flash('#ff3060', 0.35);
   spark(b.x, b.y + 8, 24, '#ff3060', 500);
   dmd('text', 'KICKBACK!', '', 1.2, 3);
 }
 function rampComplete() {
-  progress('ramp');
+  progress('ramp'); game.bonus.ramps++;
   if (game.multiball) {
     addScore(50000, 140, 650, '#ffc83a'); dmd('jackpot', 'JACKPOT', (50000 * game.mult).toLocaleString('en-US'), 2.2, 5);
     SFX.jackpot(); flash('#ffc83a', 0.5); shake(9); spark(80, 700, 40, '#ffc83a', 520);
@@ -747,7 +832,7 @@ function rampComplete() {
   }
 }
 function captureWorm(b) {
-  b.dead = true;
+  b.dead = true; skillTouch(); game.bonus.worms++;
   worm.queue.push({ t: 0.95 });
   worm.glow = 1; game.wormCount++;
   addScore(2500, worm.x + 40, worm.y - 10, '#ff2bd6'); SFX.wormIn(); shake(8);
@@ -763,7 +848,7 @@ function releaseWorm() {
   worm.cool = 1.6; SFX.wormOut(); spark(worm.ex, worm.ey, 18, '#29f3ff', 350);
 }
 function lockBall(b) {
-  b.dead = true; game.lockLit = false; game.locks++;
+  b.dead = true; skillTouch(); game.lockLit = false; game.locks++;
   addScore(10000, lockHole.x, lockHole.y - 30, '#ff2bd6'); SFX.lock(); shake(5);
   spark(lockHole.x, lockHole.y, 20, '#ff2bd6', 360);
   after(0.9, resetTargets);
@@ -771,10 +856,11 @@ function lockBall(b) {
   else {
     dmd('text', 'BALL ' + game.locks + ' LOCKED', (3 - game.locks) + ' MORE FOR MULTIBALL', 2.2, 4);
     banner('BALL ' + game.locks + ' LOCKED', '#ff2bd6', 1.6);
-    after(1.4, () => serveBall(false), true);
+    after(1.4, () => serveBall(false, true), true);
   }
 }
 function startMultiball() {
+  skillFail();
   game.locks = 0; game.multiball = true; game.saveT = 15; game.lockLit = false;
   BGM.mode = 'multi';
   dmd('multiball', 'MULTIBALL', '', 3.2, 9); SFX.siren(); flash('#ffffff', 0.9); shake(16);
@@ -790,11 +876,12 @@ function newBall(x, y, vx, vy) {
   balls.push(b); return b;
 }
 const laneBusy = () => balls.some(b => !b.dead && b.layer === 0 && b.x > 540 && b.y > 700);
-function serveBall(auto) {
+function serveBall(auto, skill) {
   if (game.state !== 'play') return;
-  if (laneBusy()) { after(0.5, () => serveBall(auto), true); return; }
+  if (laneBusy()) { after(0.5, () => serveBall(auto, skill), true); return; }
   plunger.y = PL_REST; plunger.pull = 0;
   newBall(560, PL_REST - BR - 1);
+  if (skill && !game.multiball) armSkill();          // 新規ボールのみ (マルチボール追加球・セーブ復帰は除外)
   if (auto) after(0.6, () => { plunger.pull = 0.82; fire(); }, true);
 }
 function fire() {
@@ -804,8 +891,9 @@ function fire() {
   plunger.snap = p;
   for (const b of balls) {
     if (!b.dead && b.layer === 0 && b.x > 540 && b.y > PL_REST - 60) {
-      b.y = Math.min(b.y, PL_REST - BR - 0.5); b.vx = 0; b.vy = -(700 + p * 2050);
+      b.y = Math.min(b.y, PL_REST - BR - 0.5); b.vx = 0; b.vy = -(1380 + p * 1220);   // スキルショット用レンジ: 中=C 〜 強=B 〜 フル=A
       if (game.saveArmed) { game.saveArmed = false; game.saveT = 12; }
+      if (game.skill.state === 'waiting') { game.skill.state = 'armed'; game.skill.t = 4; }
     }
   }
   SFX.launch(p);
@@ -837,15 +925,58 @@ function checkBallEnd() {
     game.saveUsed = true; game.saveT = 0; serveBall(false);
     dmd('text', 'BALL SAVED', 'SHOOT AGAIN', 1.8, 5); SFX.saved(); banner('BALL SAVED', '#29f3ff', 1.5); return;
   }
-  game.ballsLeft--; game.mult = 1; game.saveT = 0; game.multiball = false; BGM.mode = 'normal';
-  const wasTilted = game.tilted;
-  game.tilted = false; game.tilt = 0; hudDirty = true;
+  startBonus();
+}
+/* ---------- エンド・オブ・ボール・ボーナス集計 ---------- */
+function startBonus() {
+  game.saveT = 0; game.multiball = false; BGM.mode = 'normal'; skillFail();
+  plunger.held = false; plunger.pull = 0; plunger.y = PL_REST;
   if (dmdState.cur && dmdState.cur.type === 'tilt') dmdState.cur = null;
+  const tilted = game.tilted, B = game.bonus, items = [];
+  let base = 0;
+  if (!tilted) for (const [label, key, pts] of BONUS_DEF) {
+    const n = Math.floor(B[key]);
+    if (n > 0) { items.push({ label, n, pts, sub: n * pts }); base += n * pts; }
+  }
+  const itemDur = items.length ? Math.min(0.55, 1.9 / items.length) : 0;
+  const tBase = items.length * itemDur, tMult = tBase + (items.length ? 0.8 : 1.4), tTotal = tMult + 0.9;   // 合計 約3.1〜4.4秒
+  game.bonusSeq = { t: 0, items, base, mult: game.mult, total: base * game.mult, tilted,
+    itemDur, tBase, tMult, tTotal, tEnd: tilted ? 1.5 : tTotal + 0.8, idx: -1, multShown: false, applied: false };
+  game.state = 'bonus';
+  if (tilted) SFX.tilt();
+}
+function bonusTick(dt) {
+  const q = game.bonusSeq; if (!q) return;
+  q.t += dt;
+  if (!q.tilted) {
+    if (q.t < q.tBase) {
+      const i = Math.floor(q.t / q.itemDur);
+      if (i !== q.idx) { q.idx = i; SFX.bonusTick(i); }
+      else SFX.bonusCount();
+    }
+    if (!q.multShown && q.t >= q.tMult) { q.multShown = true; SFX.bonusMult(); }
+    if (!q.applied && q.t >= q.tTotal) {
+      q.applied = true; game.score += q.total; hudDirty = true;
+      SFX.bonusTotal(); flash('#ffc83a', 0.45); shake(4);
+    }
+  }
+  if (q.t >= q.tEnd) finishBall();
+}
+function skipBonus() {      // 早送り: 一括加算して即座に次へ
+  const q = game.bonusSeq; if (!q) return;
+  if (!q.applied && !q.tilted) { q.applied = true; game.score += q.total; hudDirty = true; SFX.bonusTotal(); }
+  finishBall();
+}
+function finishBall() {
+  const wasTilted = game.bonusSeq && game.bonusSeq.tilted;
+  game.bonusSeq = null; game.state = 'play';
+  game.ballsLeft--; game.mult = 1; game.tilted = false; game.tilt = 0; hudDirty = true;
+  resetBonus();
   if (game.ballsLeft <= 0) { gameOver(); return; }
   game.ballNo++;
   dmd('text', 'BALL ' + game.ballNo, wasTilted ? 'TILTED' : 'GET READY', 1.6, 4);
   game.saveArmed = true; game.saveUsed = false;
-  after(1.4, () => serveBall(false), true);
+  after(1.4, () => serveBall(false, true), true);
 }
 function gameOver() {
   game.state = 'over';
@@ -865,13 +996,15 @@ function restart() {
     state: 'play', score: 0, ballsLeft: 3, ballNo: 1, mult: 1, saveT: 0, saveArmed: true, saveUsed: false,
     lanes: [false, false, false], laneFlash: 0, lockLit: false, locks: 0, multiball: false, kickback: true,
     rank: 0, missionIdx: 0, missionProg: 0, wormCount: 0, tilt: 0, tilted: false, bannerT: 0,
+    skill: { state: 'off', lane: 1, t: 0 }, skillStreak: 0, bonusSeq: null,
   });
+  resetBonus();
   balls = []; timers.length = 0; worm.queue.length = 0; popups.length = 0; sparks.length = 0;
   targets.forEach(t => { t.up = true; t.flash = 0; });
   spinner.om = 0; worm.cool = 0; captive.y = captive.rest; captive.vy = 0;
   plunger.pull = 0; plunger.y = PL_REST; plunger.held = false;
   BGM.mode = 'normal';
-  serveBall(false);
+  serveBall(false, true);
   $('over').hidden = true; hudDirty = true;
   dmdState.cur = null; dmd('text', 'MISSION 1', mission().name, 2.4, 3); SFX.start();
 }
@@ -886,11 +1019,17 @@ function tick(dt) {
 
   const h = dt / SUB;
   for (let i = 0; i < SUB; i++) substep(h);
+  if (game.state === 'bonus') bonusTick(dt);
+  if (game.skill.state === 'armed') {
+    game.skill.t -= dt;
+    if (balls.some(b => !b.dead && b.x > 540 && b.y > 880 && Math.abs(b.vy) < 5)) game.skill.state = 'waiting';  // 打ち損じで戻った
+    else if (game.skill.t <= 0) skillFail();
+  }
 
   if (Math.abs(spinner.om) > 0.01) {
     const da = spinner.om * dt;
     spinner.ang += da; spinner.acc += Math.abs(da);
-    while (spinner.acc >= Math.PI) { spinner.acc -= Math.PI; addScore(100, 485, 380, '#29f3ff'); SFX.tick(); progress('spin'); }
+    while (spinner.acc >= Math.PI) { spinner.acc -= Math.PI; addScore(100, 485, 380, '#29f3ff'); SFX.tick(); progress('spin'); game.bonus.spins += 0.5; }
     spinner.om *= Math.exp(-1.4 * dt);
   } else spinner.om = 0;
 
@@ -914,6 +1053,7 @@ function tick(dt) {
   captive.flash = Math.max(0, captive.flash - dt * 3);
   for (const s of slings) s.flash = Math.max(0, s.flash - dt * 5);
   for (const b of bumpers) b.flash = Math.max(0, b.flash - dt * 4);
+  for (const p of posts) p.flash = Math.max(0, p.flash - dt * 5);
   for (const t of targets) t.flash = Math.max(0, t.flash - dt * 3);
   for (let i = popups.length - 1; i >= 0; i--) { popups[i].t -= dt; popups[i].y -= 40 * dt; if (popups[i].t <= 0) popups.splice(i, 1); }
   for (let i = sparks.length - 1; i >= 0; i--) {
@@ -927,9 +1067,14 @@ function tick(dt) {
       if (b.layer === 0 && (b.y > H + 40 || b.x < -50 || b.x > W + 50)) { handleDrain(b); continue; }
       if (b.layer === 0) {
         const sp = Math.hypot(b.vx, b.vy);
-        if (sp < 20 && !(b.x > 540 && b.y > 820) && b.y < 780) {
+        const cradled = b.y > 780 && ((FL.active && b.x < 280) || (FR.active && b.x >= 280));
+        if (sp < 20 && !(b.x > 540 && b.y > 820) && !cradled) {
           b.still += dt;
-          if (b.still > 2.5) { b.vy = -500; b.vx = (Math.random() - 0.5) * 500; b.still = 0; }
+          if (b.still > 2.5) {   // 自動ナッジ (下部では盤面中央寄りへ軽く転がす)
+            if (b.y > 780) { b.vx = b.x < 280 ? 160 : -160; b.vy = -120; }
+            else { b.vy = -500; b.vx = (Math.random() - 0.5) * 500; }
+            b.still = 0;
+          }
         } else b.still = 0;
       }
       b.trail.push(b.x, b.y, b.layer);
@@ -1000,7 +1145,13 @@ function dmdUpdate(dt) {
   dbuf.fill(0);
   const c = dmdState.cur;
   if (c) { c.t += dt; if (c.t >= c.dur) dmdState.cur = null; }
+  if (game.state === 'bonus' && game.bonusSeq) { dmdBonus(game.bonusSeq); return; }
   const cur = dmdState.cur;
+  if (!cur && game.skill.state === 'waiting' && game.state === 'play' && balls.some(b => b.x > 540 && b.y > 820)) {
+    dCenter('SKILL SHOT', 1, 2, blink(3) ? 1 : 0.55);
+    dCenter('SHOOT LANE ' + 'ABC'[game.skill.lane] + '  ' + (25000 * (1 + game.skillStreak)).toLocaleString('en-US'), 24, 1, 0.85);
+    return;
+  }
   if (!cur) {
     const m = mission();
     const mtxt = game.state === 'play' ? ('MISSION: ' + m.name + ' ' + game.missionProg + '/' + m.goal) : 'NEBULA PINBALL DX';
@@ -1057,8 +1208,45 @@ function dmdUpdate(dt) {
       break;
     }
     case 'tilt': dCenter('TILT', 9, 2, ((t * 3) | 0) % 2 ? 1 : 0.15); break;
+    case 'skillshot': {
+      // 閃光: 放射状のレイ + 序盤は全面反転フラッシュ
+      const n = 18;
+      for (let k = 0; k < n; k++) {
+        const a = k / n * Math.PI * 2 + t * 1.5;
+        for (let r = 6 + (t * 60) % 12; r < 80; r += 12) dPix(64 + Math.cos(a) * r * 1.4, 16 + Math.sin(a) * r * 0.5, 0.4);
+      }
+      if (t < 0.45 && ((t * 12) | 0) % 2 === 0) {
+        dbuf.fill(0); dCenter('SKILL SHOT!', 2, 2, 1);
+        for (let i = 0; i < dbuf.length; i++) dbuf[i] = dbuf[i] > 0 ? 0 : 0.9;
+      } else dCenter('SKILL SHOT!', 2, 2, 1);
+      dCenter(cur.sub, 23, 1, ((t * 6) | 0) % 2 ? 1 : 0.6);
+      break;
+    }
     case 'gameover': dCenter('GAME OVER', 2, 2, 1); dCenter(cur.sub, 23, 1, ((t * 2) | 0) % 2 ? 1 : 0.6); break;
   }
+}
+function dmdBonus(q) {
+  const fmtN = n => Math.round(n).toLocaleString('en-US');
+  if (q.tilted) { dCenter('NO BONUS', 2, 2, ((q.t * 3) | 0) % 2 ? 1 : 0.4); dCenter('TILTED', 23, 1, 0.9); return; }
+  const t = q.t;
+  if (!q.items.length && t < q.tMult) { dCenter('BONUS', 2, 2, 1); dCenter('NOTHING COLLECTED', 23, 1, 0.7); return; }
+  if (t < q.tBase) {
+    const i = Math.min(q.items.length - 1, Math.floor(t / q.itemDur)), it = q.items[i];
+    const prog = Math.min(1, (t - i * q.itemDur) / (q.itemDur * 0.75));
+    let shown = 0; for (let k = 0; k < i; k++) shown += q.items[k].sub; shown += it.sub * prog;
+    dCenter(it.label + ' ' + it.n + ' X ' + it.pts, 1, 1, 1);
+    dFit(fmtN(shown), 12, 1);
+    return;
+  }
+  if (t < q.tMult) { dCenter('BASE BONUS', 1, 1, 0.9); dFit(fmtN(q.base), 12, 1); return; }
+  if (t < q.tTotal) {
+    const k = (t - q.tMult) / (q.tTotal - q.tMult);
+    dCenter('BONUS MULTIPLIER', 1, 1, 0.9);
+    dFit(fmtN(q.base) + ' X ' + q.mult + 'X', 12, k < 0.5 || ((t * 10) | 0) % 2 ? 1 : 0.4);
+    return;
+  }
+  dCenter('TOTAL BONUS', 1, 1, ((t * 4) | 0) % 2 ? 1 : 0.6);
+  dFit(fmtN(q.total), 12, 1);
 }
 let dmdOff = null, dmdCell = 1;
 function dmdResize() {
@@ -1145,8 +1333,8 @@ function rail(c, path, neonCol, w) {
   c.restore();
 }
 const playfieldPath = c => { c.beginPath(); c.moveTo(20, 1000); c.lineTo(20, 300); c.arc(300, 300, 280, Math.PI, Math.PI * 2); c.lineTo(580, 1000); c.closePath(); };
-const APRON_L = [[64, 772], [190, 868], [205, 1000], [64, 1000]];
-const APRON_R = [[496, 772], [370, 868], [355, 1000], [496, 1000]];
+const APRON_L = [[64, 772], [150.0, 835.5], [194.9, 854.0], [205, 1000], [64, 1000]];
+const APRON_R = [[496, 772], [410.0, 835.5], [365.1, 854.0], [355, 1000], [496, 1000]];
 const poly = (c, P) => { c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) c.lineTo(P[i][0], P[i][1]); c.closePath(); };
 
 /* ---------- 埋め込みLEDランプ群 ---------- */
@@ -1154,7 +1342,11 @@ const lamps = [];
 function L(x, y, r, col, on, shape, ang, label) { lamps.push({ x, y, r, col, on, shape: shape || 'c', ang: ang || 0, label: label || '' }); }
 const UP = -Math.PI / 2;
 const chase = (n, i, sp) => ((game.time * sp) | 0) % n === i ? 0.7 : 0;
-['A', 'B', 'C'].forEach((ch, i) => L(235 + i * 40, 140, 8, '#29f3ff', () => game.lanes[i] ? (game.laneFlash > 0 ? blink(8) : 1) : 0, 'c', 0, ch));
+const skillOn = i => game.skill.state !== 'off' && game.skill.lane === i && game.state === 'play';
+['A', 'B', 'C'].forEach((ch, i) => {
+  L(235 + i * 40, 140, 8, '#29f3ff', () => skillOn(i) ? blink(10) : game.lanes[i] ? (game.laneFlash > 0 ? blink(8) : 1) : 0, 'c', 0, ch);
+  lamps[lamps.length - 1].colf = () => skillOn(i) ? '#ffc83a' : null;
+});
 for (let i = 0; i < 26; i++) {
   const a = Math.PI + 0.32 + (Math.PI - 0.64) * i / 25;
   L(300 + Math.cos(a) * 262, 300 + Math.sin(a) * 262, 2.6, i % 2 ? '#ff2bd6' : '#29f3ff', () => {
@@ -1290,15 +1482,14 @@ function renderStatic() {
   // レール
   rail(c, p => { p.beginPath(); p.moveTo(20, 1000); p.lineTo(20, 300); p.arc(300, 300, 280, Math.PI, Math.PI * 2); p.lineTo(580, 1000); }, '#29f3ff', 8);
   rail(c, p => { p.beginPath(); p.moveTo(540, 1000); p.lineTo(540, 300); }, '#29f3ff', 7);
-  rail(c, p => { p.beginPath(); p.moveTo(64, 1000); p.lineTo(64, 690); p.moveTo(64, 770); p.lineTo(190, 866); }, '#2f7bff', 7);
-  rail(c, p => { p.beginPath(); p.moveTo(496, 1000); p.lineTo(496, 690); p.moveTo(496, 770); p.lineTo(370, 866); }, '#2f7bff', 7);
-  rail(c, p => { p.beginPath(); p.moveTo(120, 330); p.lineTo(120, 470); p.moveTo(430, 330); p.lineTo(430, 470); p.moveTo(384, 330); p.lineTo(384, 400); }, '#2f7bff', 7);
+  rail(c, p => { p.beginPath(); p.moveTo(64, 1000); p.lineTo(64, 700); p.moveTo(64, 770); p.lineTo(150.0, 835.5); p.lineTo(194.9, 854.0); }, '#2f7bff', 7);
+  rail(c, p => { p.beginPath(); p.moveTo(496, 1000); p.lineTo(496, 700); p.moveTo(496, 770); p.lineTo(410.0, 835.5); p.lineTo(365.1, 854.0); }, '#2f7bff', 7);
+  rail(c, p => { p.beginPath(); p.moveTo(120, 330); p.lineTo(120, 470); p.moveTo(430, 330); p.lineTo(430, 470); p.moveTo(376, 330); p.lineTo(376, 400); }, '#2f7bff', 7);
   rail(c, p => { p.beginPath(); for (const x of [215, 255, 295, 335]) { p.moveTo(x, 70); p.lineTo(x, 115); } }, '#29f3ff', 7);
   rail(c, p => { p.beginPath(); p.moveTo(148, 590); p.lineTo(148, 515); p.lineTo(172, 515); p.lineTo(172, 590); }, '#ffc83a', 6);
   rail(c, p => { p.beginPath(); p.moveTo(540, 300); p.lineTo(580, 255); }, '#ffc83a', 5);
   for (const s of slings) for (const v of [s.A, s.B, s.C]) rivet(c, v[0], v[1], 5);
-  for (const x of [215, 255, 295, 335]) { rivet(c, x, 70, 4); rivet(c, x, 115, 4); }
-  for (const [x, y] of [[120, 330], [120, 470], [430, 330], [430, 470], [384, 330], [384, 400], [64, 690], [496, 690]]) rivet(c, x, y, 4);
+  for (const [x, y] of [[120, 470], [430, 470], [376, 400]]) rivet(c, x, y, 4);
   // シューターレーン矢印
   c.save(); c.strokeStyle = 'rgba(255,43,214,.45)'; c.lineWidth = 3; c.shadowColor = '#ff2bd6'; c.shadowBlur = 8 * scale;
   for (let i = 0; i < 6; i++) { const y = 860 - i * 90; c.beginPath(); c.moveTo(550, y + 10); c.lineTo(560, y); c.lineTo(570, y + 10); c.stroke(); }
@@ -1356,15 +1547,16 @@ function rivetDyn(x, y) {
 function drawLamp(l) {
   const v = game.tilted ? 0 : l.on();
   if (v <= 0.02) return;
+  const col = (l.colf && l.colf()) || l.col;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  glow(ctx, l.x, l.y, l.r * 3.2, l.col, 0.55 * v);
+  glow(ctx, l.x, l.y, l.r * 3.2, col, 0.55 * v);
   ctx.globalAlpha = v;
   if (l.shape === 'a') {
-    ctx.translate(l.x, l.y); ctx.rotate(l.ang); ctx.fillStyle = l.col;
+    ctx.translate(l.x, l.y); ctx.rotate(l.ang); ctx.fillStyle = col;
     ctx.beginPath(); ctx.moveTo(l.r, 0); ctx.lineTo(-l.r + 1, -l.r + 1); ctx.lineTo(-l.r * 0.4, 0); ctx.lineTo(-l.r + 1, l.r - 1); ctx.closePath(); ctx.fill();
   } else {
-    ctx.fillStyle = l.col; ctx.beginPath(); ctx.arc(l.x, l.y, l.r, 0, 7); ctx.fill();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(l.x, l.y, l.r, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(l.x - l.r * 0.25, l.y - l.r * 0.25, l.r * 0.4, 0, 7); ctx.fill();
   }
   ctx.restore();
@@ -1376,6 +1568,16 @@ function draw() {
   const T = game.time;
 
   for (const l of lamps) drawLamp(l);
+
+  // スキルショット狙い目インジケーター (レーン入口)
+  if (game.skill.state !== 'off' && game.state === 'play' && !game.tilted) {
+    const x = 235 + game.skill.lane * 40, pulse = 0.5 + 0.5 * Math.sin(T * 14), y = 50 + Math.sin(T * 7) * 2;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    glow(ctx, x, y + 6, 26, '#ffc83a', 0.5 + pulse * 0.5);
+    ctx.fillStyle = '#ffc83a'; ctx.globalAlpha = 0.6 + pulse * 0.4;
+    ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 10); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
 
   // ロックホール (アイリス)
   {
@@ -1409,18 +1611,24 @@ function draw() {
 
   // ドロップターゲット (立体ブロック)
   for (const t of targets) {
-    const w = t.x2 - t.x1;
+    // 任意の線分 (x1,y1)-(x2,y2) に沿って回転させた立体ブロック
+    const w = Math.hypot(t.x2 - t.x1, t.y2 - t.y1), ang = Math.atan2(t.y2 - t.y1, t.x2 - t.x1);
+    const mx = (t.x1 + t.x2) / 2, my = (t.y1 + t.y2) / 2;
     ctx.save();
     if (t.up) {
-      ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(t.x1 + 5, t.y - 3, w, 14);
-      ctx.fillStyle = '#7a5a10'; ctx.fillRect(t.x1, t.y - 1, w, 9);
-      const tg = ctx.createLinearGradient(0, t.y - 9, 0, t.y);
+      ctx.save(); ctx.translate(mx + 5, my + 7); ctx.rotate(ang); ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(-w / 2, -6, w, 13); ctx.restore();
+      ctx.translate(mx, my); ctx.rotate(ang);
+      ctx.fillStyle = '#7a5a10'; ctx.fillRect(-w / 2, -2, w, 9);                     // 側面 (厚み)
+      const tg = ctx.createLinearGradient(0, -8, 0, 2);
       tg.addColorStop(0, t.flash > 0.1 ? '#fff' : '#ffe39a'); tg.addColorStop(1, '#ffb400');
-      ctx.fillStyle = tg; ctx.fillRect(t.x1, t.y - 9, w, 9);
-      ctx.globalCompositeOperation = 'lighter'; glow(ctx, (t.x1 + t.x2) / 2, t.y - 4, 30, '#ffc83a', 0.35 + t.flash * 0.6);
+      ctx.fillStyle = tg; ctx.fillRect(-w / 2, -8, w, 9);                            // 天面
+      ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(-w / 2 + 2, -7, w - 4, 2);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      ctx.globalCompositeOperation = 'lighter'; glow(ctx, mx, my - 3, 30, '#ffc83a', 0.35 + t.flash * 0.6);
     } else {
-      ctx.fillStyle = '#1b2232'; ctx.fillRect(t.x1, t.y - 2, w, 5);
-      ctx.strokeStyle = `rgba(255,200,58,${0.3 + t.flash * 0.6})`; ctx.lineWidth = 1; ctx.strokeRect(t.x1, t.y - 2, w, 5);
+      ctx.translate(mx, my); ctx.rotate(ang);
+      ctx.fillStyle = '#1b2232'; ctx.fillRect(-w / 2, -2.5, w, 5);
+      ctx.strokeStyle = `rgba(255,200,58,${0.3 + t.flash * 0.6})`; ctx.lineWidth = 1; ctx.strokeRect(-w / 2, -2.5, w, 5);
     }
     ctx.restore();
   }
@@ -1474,6 +1682,22 @@ function draw() {
     }
     ctx.save(); ctx.strokeStyle = 'rgba(41,243,255,.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.arc(wm.ex, wm.ey, 16, T * 2, T * 2 + Math.PI * 2); ctx.stroke(); ctx.restore();
+  }
+
+  // ゴム巻き円柱ポスト (金属芯 + 肉厚ラバーリング)
+  for (const po of posts) {
+    const r = po.r, fl = po.flash;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.ellipse(po.x + 4, po.y + 6, r + 3, r + 2, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1a0d22'; ctx.beginPath(); ctx.arc(po.x, po.y + 2.5, r + 2, 0, 7); ctx.fill();          // ゴム側面
+    const rg = ctx.createRadialGradient(po.x - r * 0.4, po.y - r * 0.5, 0.5, po.x, po.y, r + 2.5);
+    rg.addColorStop(0, fl > 0.2 ? '#ffffff' : po.col); rg.addColorStop(0.7, po.col); rg.addColorStop(1, '#111');
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(po.x, po.y, r + 2 + fl * 1.2, 0, 7); ctx.fill();          // ゴムリング
+    const mg = ctx.createRadialGradient(po.x - 1.2, po.y - 1.5, 0.3, po.x, po.y, r * 0.55);
+    mg.addColorStop(0, '#fff'); mg.addColorStop(0.5, '#c8d0de'); mg.addColorStop(1, '#3d4658');
+    ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(po.x, po.y, r * 0.5, 0, 7); ctx.fill();                  // 金属芯
+    if (fl > 0.02) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, po.x, po.y, r * 3 + fl * 16, po.col, fl); }
+    ctx.restore();
   }
 
   // バンパー (側面 + 沈み込むキャップ)
@@ -1593,6 +1817,17 @@ function draw() {
     ctx.font = '900 16px Orbitron, sans-serif'; ctx.fillStyle = '#ff2bd6'; ctx.fillText('HOLD LAUNCH', 280, 905);
     ctx.restore();
   }
+  if (game.state === 'bonus' && game.bonusSeq) {
+    const q = game.bonusSeq;
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(2,3,10,.7)'; ctx.fillRect(40, 560, 480, 96);
+    ctx.font = '900 20px Orbitron, sans-serif'; ctx.fillStyle = '#29f3ff'; ctx.fillText(q.tilted ? 'NO BONUS' : 'END OF BALL BONUS', 280, 585);
+    ctx.font = '900 30px Orbitron, sans-serif'; ctx.fillStyle = '#ffc83a'; ctx.shadowColor = '#ffc83a'; ctx.shadowBlur = 14 * scale;
+    ctx.fillText(q.tilted ? 'TILTED' : (q.applied ? q.total.toLocaleString('en-US') : q.mult + 'X MULTIPLIER'), 280, 622);
+    ctx.shadowBlur = 0; ctx.font = '600 10px Orbitron, sans-serif'; ctx.fillStyle = 'rgba(207,233,255,.7)';
+    ctx.fillText('TAP / FLIPPER TO SKIP', 280, 646);
+    ctx.restore();
+  }
   if (game.flash > 0) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = game.flash * 0.6;
     ctx.fillStyle = game.flashCol; ctx.fillRect(0, 0, W, H); ctx.restore();
@@ -1621,10 +1856,13 @@ function updateHUD() {
    ========================================================= */
 const inp = { kL: false, kR: false, kS: false, pL: new Set(), pR: new Set(), pS: new Set(), cL: new Set(), cR: new Set() };
 const btnL = $('btnL'), btnR = $('btnR'), btnS = $('btnLaunch'), btnN = $('btnNudge'), pw = btnS.querySelector('.pw');
+let prevL = false, prevR = false;
 function syncInputs() {
   const l = inp.kL || inp.pL.size > 0 || inp.cL.size > 0;
   const r = inp.kR || inp.pR.size > 0 || inp.cR.size > 0;
   const s = inp.kS || inp.pS.size > 0;
+  if (game.state === 'bonus' && ((l && !prevL) || (r && !prevR))) skipBonus();   // ボーナス集計の早送り
+  prevL = l; prevR = r;
   const lOn = l && !game.tilted, rOn = r && !game.tilted;
   if (lOn && !FL.active) { SFX.flipUp(); rotateLanes(-1); } else if (!lOn && FL.active) SFX.flipDown();
   if (rOn && !FR.active) { SFX.flipUp(); rotateLanes(1); } else if (!rOn && FR.active) SFX.flipDown();
@@ -1732,11 +1970,12 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fit(
 /* =========================================================
    メインループ
    ========================================================= */
-let last = performance.now(), acc = 0, dmdAcc = 0;
+let last = performance.now(), acc = 0, dmdAcc = 0, dbgPause = false;
 function frame(now) {
   let dt = (now - last) / 1000; last = now;
   if (dt > 0.1) dt = 0.1;
   acc += dt;
+  if (dbgPause) acc = 0;
   while (acc >= DT) { tick(DT); acc -= DT; }
   updateHUD();
   pw.style.width = (plunger.pull * 100) + '%';
@@ -1755,7 +1994,7 @@ window.addEventListener('pagehide', () => {
 });
 
 fit();
-serveBall(false);
+serveBall(false, true);
 dmd('text', 'MISSION 1', mission().name, 2.6, 3);
 requestAnimationFrame(frame);
 })();
