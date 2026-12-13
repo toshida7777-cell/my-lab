@@ -30,6 +30,12 @@ h2{font-size:15px;margin:0 0 8px;font-weight:700}
 figcaption{font-size:13px;color:var(--sub);padding-top:6px;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between}
 .b3.real{background:linear-gradient(#3a72d0,#bcd8f2)}
 .b3:fullscreen{aspect-ratio:auto;width:100vw;height:100vh;border:0}
+.b3:-webkit-full-screen{aspect-ratio:auto;width:100vw;height:100vh;border:0}
+.b3.pfs{position:fixed;left:0;top:0;right:0;bottom:0;z-index:1000;width:100vw;height:100vh;height:100dvh;aspect-ratio:auto;border:0;border-radius:0;margin:0}
+body.pfs-on{overflow:hidden}
+.fsexit{position:absolute;top:8px;right:8px;z-index:3;min-height:40px;padding:0 12px;font-size:14px;background:rgb(0 0 0/.55);color:#fff;border:1px solid rgb(255 255 255/.45);touch-action:manipulation}
+.fsexit[hidden]{display:none}
+.b3.fs-on .hud{max-width:calc(100% - 190px)}
 .hud,.keyhelp{position:absolute;left:8px;background:rgb(0 0 0/.55);color:#fff;font-size:13px;padding:4px 8px;pointer-events:none;font-variant-numeric:tabular-nums;line-height:1.45}
 .hud{top:8px}.keyhelp{bottom:8px;right:8px}
 .mtools{position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:6px;z-index:2}
@@ -120,7 +126,7 @@ details{font-size:14px;color:var(--sub)}details summary{cursor:pointer;min-heigh
       <figure class="view">
         <div class="box b3"><canvas id="v3"></canvas><div class="msg" id="msg3">3D表示用のライブラリを読み込めませんでした。平面図と断面図は使えます。</div>
           <div class="plabels" id="plabels"></div>
-          <div class="hud" id="hud" hidden></div>
+          <div class="hud" id="hud" hidden></div><button type="button" class="fsexit" id="fsexit" hidden>✕ 全画面を終了</button>
           <div class="keyhelp" id="keyhelp" hidden>↑↓ 前進・後退　←→ 旋回　A/D 横移動　Space 上昇　Shift 下降　ドラッグ 視線　ホイール 速度　Esc 終了</div>
           <div class="dpad" id="dpad" hidden>
             <div class="dp-move"><button type="button" data-k="KeyA">◁<small>横</small></button><button type="button" data-k="ArrowUp">▲<small>前進</small></button><button type="button" data-k="KeyD">▷<small>横</small></button><button type="button" data-k="ArrowLeft">↺<small>旋回</small></button><button type="button" data-k="ArrowDown">▼<small>後退</small></button><button type="button" data-k="ArrowRight">↻<small>旋回</small></button></div>
@@ -935,8 +941,17 @@ function drawMap(){
     ctx.font=`bold ${12*dp}px sans-serif`;const rt=px-ox0>W*.85;ctx.textAlign=rt?'right':'left';const ox=rt?-8*dp:8*dp;
     ctx.lineWidth=3*dp;ctx.strokeStyle='rgba(0,0,0,.75)';ctx.strokeText(tx,px+ox,py+4*dp);ctx.fillStyle='#fff';ctx.fillText(tx,px+ox,py+4*dp);ctx.textAlign='left'}
   if(PEND)drawPending(ctx,s);
+  if(drone.on)drawDrone(ctx,s);
   ctx.setTransform(1,0,0,1,0,0);
 }
+/* 平面図上のドローン：位置（地図の外なら端に）と、見ている方向の視野（水平画角） */
+function drawDrone(ctx,s){const dp=devicePixelRatio,gx=Math.max(0,Math.min(N-1,(drone.x+1)/2*(N-1))),gy=Math.max(0,Math.min(N-1,(drone.z+1)/2*(N-1))),
+    px=(gx+.5)*s,py=(gy+.5)*s,a=Math.atan2(-Math.cos(drone.yaw),Math.sin(drone.yaw)),
+    asp=R3?R3.cam.aspect:1,hf=Math.atan(Math.tan((R3?R3.cam.fov:62)*Math.PI/360)*asp),L=70*dp;
+  ctx.save();ctx.beginPath();ctx.moveTo(px,py);ctx.arc(px,py,L,a-hf,a+hf);ctx.closePath();
+  const gr=ctx.createRadialGradient(px,py,0,px,py,L);gr.addColorStop(0,'rgba(255,240,120,.55)');gr.addColorStop(1,'rgba(255,240,120,0)');ctx.fillStyle=gr;ctx.fill();
+  ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+Math.cos(a)*L*.75,py+Math.sin(a)*L*.75);ctx.lineWidth=4*dp;ctx.strokeStyle='rgba(0,0,0,.55)';ctx.stroke();ctx.lineWidth=2*dp;ctx.strokeStyle='#ffe066';ctx.stroke();
+  ctx.beginPath();ctx.arc(px,py,6*dp,0,7);ctx.fillStyle='#ffe066';ctx.fill();ctx.lineWidth=2*dp;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.stroke();ctx.restore()}
 /* ---------- one-shot placement (position by click, direction by drag, then fire) ---------- */
 let PEND=null;
 const DIRTYPES=['fault','graben','strike','fold'];
@@ -999,7 +1014,7 @@ function stats(){
 
 /* ---------- 3D ---------- */
 const mapC=document.getElementById('map'),c3=document.getElementById('v3'),box3=c3.parentElement;
-let R3=null;const orb={th:.5,ph:.62,r:3.1};
+let R3=null;const orb={th:.5,ph:.62,r:3.1},ORB_MIN=.45;
 const drone={on:false,x:0,y:.3,z:1,yaw:0,pitch:-.2,speed:250,keys:{}};
 const HALF=N*DX/2,SUN=[-.58,.57,.58];
 function init3D(){
@@ -1085,26 +1100,40 @@ const p3=new Map();let pinch3=null;const pdist=m=>{const[a,b]=[...m.values()];re
 c3.addEventListener('pointerdown',e=>{c3.setPointerCapture(e.pointerId);p3.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(p3.size===2){drag=null;pinch3={d:pdist(p3).d,r:orb.r,sp:drone.speed};return}if(p3.size>2)return;drag={x:e.clientX,y:e.clientY}});
 c3.addEventListener('pointermove',e=>{if(p3.has(e.pointerId))p3.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pinch3){if(p3.size<2)return;const q=pdist(p3).d/pinch3.d;if(drone.on)drone.speed=Math.round(Math.max(10,Math.min(3000,pinch3.sp*q)));else orb.r=Math.max(1.3,Math.min(7,pinch3.r/q));return}
+  if(pinch3){if(p3.size<2)return;const q=pdist(p3).d/pinch3.d;if(drone.on)drone.speed=Math.round(Math.max(10,Math.min(3000,pinch3.sp*q)));else orb.r=Math.max(ORB_MIN,Math.min(7,pinch3.r/q));return}
   if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(drone.on){drone.yaw+=dx*.004;drone.pitch=Math.max(-1.4,Math.min(1.2,drone.pitch-dy*.004))}
   else{orb.th-=dx*.008;orb.ph=Math.max(.12,Math.min(1.45,orb.ph+dy*.006))}drag={x:e.clientX,y:e.clientY}});
 const up3=e=>{p3.delete(e.pointerId);if(p3.size<2)pinch3=null;if(p3.size===1){const q=[...p3.values()][0];drag={x:q.x,y:q.y}}else drag=null};
 c3.addEventListener('pointerup',up3);c3.addEventListener('pointercancel',up3);
-c3.addEventListener('wheel',e=>{e.preventDefault();if(drone.on){drone.speed=Math.round(Math.max(10,Math.min(3000,drone.speed*(e.deltaY<0?1.2:1/1.2))))}else orb.r=Math.max(1.3,Math.min(7,orb.r*(1+Math.sign(e.deltaY)*.08)))},{passive:false});
+c3.addEventListener('wheel',e=>{e.preventDefault();if(drone.on){drone.speed=Math.round(Math.max(10,Math.min(3000,drone.speed*(e.deltaY<0?1.2:1/1.2))))}else orb.r=Math.max(ORB_MIN,Math.min(7,orb.r*(1+Math.sign(e.deltaY)*.08)))},{passive:false});
 const DKEYS=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','KeyW','KeyA','KeyS','KeyD']);
 const keyOk=e=>drone.on&&DKEYS.has(e.code)&&!/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'');
-window.addEventListener('keydown',e=>{if(e.code==='Escape'&&drone.on&&!document.fullscreenElement){setDrone(false);return}if(!keyOk(e))return;e.preventDefault();drone.keys[e.code]=true});
+window.addEventListener('keydown',e=>{if(e.code==='Escape'&&box3.classList.contains('pfs')){pseudoFS(false);return}if(e.code==='Escape'&&drone.on&&!fsEl()){setDrone(false);return}if(!keyOk(e))return;e.preventDefault();drone.keys[e.code]=true});
 window.addEventListener('keyup',e=>{if(!keyOk(e))return;e.preventDefault();drone.keys[e.code]=false});
 window.addEventListener('blur',()=>{drone.keys={}});
 function setDrone(v){
   drone.on=v;drone.keys={};$('dronebtn').classList.toggle('on',v);$('dronebtn').textContent=v?'ドローン視点を終了':'ドローン視点';$('hud').hidden=!v;$('keyhelp').hidden=!v||TOUCH;$('dpad').hidden=!(v&&TOUCH);
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   if(!R3)return;const cam=R3.cam;cam.fov=v?62:38;cam.updateProjectionMatrix();
-  if(v){let mx=0;for(let c=0;c<NN;c++)if(h[c]>mx)mx=h[c];const s=2/(N*DX)*P.exag;Object.assign(drone,{x:0,z:1.15,yaw:0,pitch:-.18,y:mx*s+.06})}
+  if(v){/* いまの3Dビューのカメラ位置・向きからドローンを始める */
+    const ch=Math.cos(orb.ph),x=orb.r*ch*Math.sin(orb.th),y=orb.r*Math.sin(orb.ph),z=orb.r*ch*Math.cos(orb.th),dx=-x,dy=.08-y,dz=-z;
+    Object.assign(drone,{x:Math.max(-6,Math.min(6,x)),z:Math.max(-6,Math.min(6,z)),y:Math.min(8,y),yaw:Math.atan2(dx,-dz),pitch:Math.max(-1.45,Math.atan2(dy,Math.hypot(dx,dz)))})}
+  dirty=true;drawMap()
 }
 document.getElementById('dronebtn').addEventListener('click',()=>setDrone(!drone.on));
-document.getElementById('fsbtn').addEventListener('click',e=>{const b=e.currentTarget;try{if(document.fullscreenElement)document.exitFullscreen();else{const r=box3.requestFullscreen&&box3.requestFullscreen();if(r&&r.catch)r.catch(()=>{b.disabled=true})}}catch(err){b.disabled=true}});
+/* 全画面：Fullscreen API（Safari は webkit 版）。使えない端末（iPhone など）は画面いっぱいに広げる疑似全画面。
+   どちらも右上の「全画面を終了」ボタンと Esc で戻る */
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const isFS=()=>!!fsEl()||box3.classList.contains('pfs');
+function fsUI(){const on=isFS();box3.classList.toggle('fs-on',on);$('fsexit').hidden=!on;$('fsbtn').textContent=on?'全画面を終了':'全画面'}
+function pseudoFS(v){box3.classList.toggle('pfs',v);document.body.classList.toggle('pfs-on',v);fsUI()}
+function enterFS(){const f=box3.requestFullscreen||box3.webkitRequestFullscreen;
+  if(!f){pseudoFS(true);return}try{const r=f.call(box3);if(r&&r.catch)r.catch(()=>pseudoFS(true))}catch(err){pseudoFS(true)}}
+function exitFS(){if(box3.classList.contains('pfs')){pseudoFS(false);return}const f=document.exitFullscreen||document.webkitExitFullscreen;if(fsEl()&&f)f.call(document)}
+document.getElementById('fsbtn').addEventListener('click',()=>{if(isFS())exitFS();else enterFS()});
+document.getElementById('fsexit').addEventListener('click',exitFS);
+document.addEventListener('fullscreenchange',fsUI);document.addEventListener('webkitfullscreenchange',fsUI);
 const ro=new ResizeObserver(()=>{const w=mapC.clientWidth*devicePixelRatio|0;if(w&&mapC.width!==w){mapC.width=mapC.height=w;dirty=true}
   if(R3){const a=c3.clientWidth,b=c3.clientHeight;if(a&&b){R3.renderer.setSize(a,b,false);R3.cam.aspect=a/b;R3.cam.updateProjectionMatrix()}}});
 ro.observe(mapC);ro.observe(c3);
@@ -1442,13 +1471,14 @@ $('loadf').addEventListener('change',async e=>{const f=e.target.files&&e.target.
 /* ---------- loop ---------- */
 let lastPaint=0,lastFrame=performance.now(),stepDebt=0;const rateAcc=[];
 function actualRate(){if(rateAcc.length<2)return 0;const dt=(rateAcc[rateAcc.length-1][0]-rateAcc[0][0])/1000;let n=0;for(const r of rateAcc)n+=r[1];return dt>0?n/dt:0}
+let lastDroneMap=0;
 function frame(){
   const tn=performance.now(),fdt=Math.min(.25,(tn-lastFrame)/1000);lastFrame=tn;
   if(running){const want=SPD[Math.max(0,Math.min(7,P.speed|0))];stepDebt=Math.min(stepDebt+want*fdt,Math.max(2,want*.25));let n=0;
     while(stepDebt>=1){step();stepDebt-=1;n++;if(performance.now()-tn>45){stepDebt=Math.min(stepDebt,1);break}}
     rateAcc.push([tn,n]);while(rateAcc.length&&tn-rateAcc[0][0]>3000)rateAcc.shift()}else{stepDebt=0;rateAcc.length=0}
   const now=performance.now();if(dirty&&(!running||now-lastPaint>150)){paint();paintSection();update3D();stats();dirty=false;lastPaint=now}
-  render3D();requestAnimationFrame(frame);
+  render3D();if(drone.on&&!dirty&&now-lastDroneMap>120){lastDroneMap=now;drawMap()}requestAnimationFrame(frame);
 }
 initGPU();init3D();init('hills');refreshUI();
 $('gpuinfo').textContent=GPU?'描画：GPU（WebGL2）':'描画：CPU';if(GPU)$('gpuinfo').title=GPU.name;
