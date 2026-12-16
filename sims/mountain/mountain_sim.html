@@ -188,6 +188,9 @@ details{font-size:14px;color:var(--sub)}details summary{cursor:pointer;min-heigh
       <div class="chips" id="views"></div>
       <div class="chips" id="opts" style="margin-top:6px"></div>
       <div class="rng"><span>鉛直誇張</span><input type="range" id="exag" min="1" max="5" step="0.5" value="1"><output id="exago"></output></div>
+      <div class="sub">雲（リアル表示のとき）</div>
+      <div class="chips" id="clouds"></div>
+      <div class="rng"><span>水蒸気量</span><input type="range" id="cq" min="0" max="1" step="0.05" value="0.5"><output id="cqo"></output></div>
       <div class="rng"><span>速度</span><input type="range" id="speed" min="0" max="7" step="1" value="4"><output id="speedo"></output></div>
       <div class="sub">リセット時の初期地形</div>
       <div class="chips" id="inits"></div>
@@ -234,13 +237,15 @@ const UPS=[
  {id:'volcano',n:'成層火山',s:'安山岩の円錐と溶岩流'},
  {id:'plateau',n:'溶岩台地',s:'玄武岩が低地を埋める'},
  {id:'dome',n:'ドーム隆起',s:'広く緩やかに隆起'},
- {id:'fold',n:'褶曲',s:'背斜・向斜が幾重にも並ぶ'}];
+ {id:'fold',n:'褶曲',s:'背斜・向斜が幾重にも並ぶ'},
+ {id:'impact',n:'隕石衝突',s:'規模と角度はランダム'}];
 const ERS=[{id:'water',n:'水',s:'河川・崩壊'},{id:'ice',n:'氷河',s:'雪線より上'},{id:'wind',n:'風',s:'削磨・砂丘'},{id:'frost',n:'凍結地盤',s:'雪線付近から上を固める'},{id:'aval',n:'雪崩',s:'急斜面の雪が溝を削る'}];
 const GEOS=[{id:'single',n:'単一岩体'},{id:'layer',n:'水平互層'},{id:'tilt',n:'傾斜互層'},{id:'fold',n:'褶曲'},{id:'pluton',n:'貫入岩体'},{id:'mosaic',n:'ランダム（複合）'}];
+const CLOUDS=[{id:'none',n:'なし',s:'雲を出さない'},{id:'sea',n:'雲海',s:'谷を雲が埋め、峰が突き出す'},{id:'cu',n:'上昇気流',s:'尾根や日なたの斜面で積雲が湧き上がる'}];
 const VIEWS=[{id:'rrim',n:'赤色立体'},{id:'geo',n:'地質図'},{id:'tint',n:'段彩＋赤'},{id:'real',n:'リアル'}];
 const INITS=[{id:'hills',n:'丘陵'},{id:'mount',n:'山地（ノイズ）'},{id:'plain',n:'平原'},{id:'sand',n:'砂原'}];
 
-const P={fst:.35,up:1,rain:1,ela:1100,wdir:270,speed:4,view:'real',rivers:false,auto:true,exag:1,contour:false,peaks:false,secY:N>>1,init:'hills',armed:'fault',mode:'once',escale:.001};
+const P={fst:.35,up:1,rain:1,ela:1100,wdir:270,speed:4,view:'real',rivers:false,auto:true,exag:1,cloud:'none',cq:.5,contour:false,peaks:false,secY:N>>1,init:'hills',armed:'fault',mode:'once',escale:.001};
 const on={water:true,ice:false,wind:false,frost:true,aval:true};
 const RW={perm:true,oro:false,cycle:false,iso:false,chem:false,slide:false,civ:false};const LU=new Uint8Array(NN);let civInfo='',civSites=[];let slideCount=0,slideLast=0;let elaNow=1100,slNow=0,coldNow=0;
 const G={mode:'tilt',a:4,b:5};
@@ -521,6 +526,28 @@ function updUndo(){const b=document.getElementById('undob'),mb=document.getEleme
 function undoEvent(){const q=UNDO.pop();if(!q)return false;
   h.set(q.h);U.set(q.U);lava.set(q.lava);sed.set(q.sed);lavaRock.set(q.lr);t=q.t;events=q.ev.map(([e,l])=>{e.left=l;return e});marks=q.mk;slideCount=q.sc;
   ice.fill(0);climate();computeRock();route();if(RW.civ)civilization();dirty=true;updUndo();return true}
+/* 隕石衝突のパラメーター（乱数の種から決める。プレビューと発動で同じ値）
+   直径30〜400 m（対数一様）、入射角は sin2θ 分布（45°が最も多い、10°以上）、進行方向はランダム。
+   クレーター直径 ≈ 20 × 隕石直径 × sin(θ)^(1/3)、エネルギーは密度3,000 kg/m³・速度20 km/s として TNT換算 */
+function impactParams(seed){const u1=hash(seed,1,31),u2=hash(seed,2,31),u3=hash(seed,3,31);
+  const d=30*Math.pow(400/30,u1),th=Math.max(10,Math.asin(Math.sqrt(u2))*180/Math.PI),az=u3*360;
+  const D=Math.max(400,Math.min(.35*N*DX,20*d*Math.cbrt(Math.sin(th*Math.PI/180)))),m=3000*Math.PI/6*d*d*d,E=.5*m*4e8/4.184e15;
+  return{d,th,az,D,E}}
+function impactDesc(ip){const e=ip.E>=1000?`${(ip.E/1000).toFixed(1)}ギガトン`:`${Math.round(ip.E).toLocaleString()}メガトン`;
+  return `隕石 直径${Math.round(ip.d)} m・入射角${Math.round(ip.th)}°・${DIRS[Math.round(ip.az/22.5)%16]}向き／クレーター約${(ip.D/1000).toFixed(1)} km（TNT ${e}）`}
+/* クレーターの形：単純クレーター（直径3 km未満）はお椀形、複雑クレーターは平らな底と中央丘。
+   外側はイジェクタ（放出物）が距離の−3乗で薄くなり、斜め衝突では風下側（進行方向）に厚く、浅い角度では上流側が空白になる。
+   入射角15°未満では進行方向に細長くなる */
+function impactApply(cx,cy,ip){const R=ip.D/2,cplx=ip.D>3000,dep=cplx?.18*3000*Math.pow(ip.D/3000,.3):.18*ip.D,rimH=cplx?.035*3000*Math.sqrt(ip.D/3000):.035*ip.D,cp=cplx?.45*dep:0;
+  const a=ip.az*Math.PI/180,ux=Math.sin(a),uy=-Math.cos(a),el=ip.th<15?1+(15-ip.th)/15*.7:1,k=Math.min(1,(90-ip.th)/90*1.2),sh=.1*R*(90-ip.th)/90;
+  const ccx=cx+ux*sh/DX,ccy=cy+uy*sh/DX,L=Math.ceil(5.2*R*el/DX);
+  for(let y=Math.max(0,(ccy-L)|0);y<=Math.min(N-1,(ccy+L)|0);y++)for(let x=Math.max(0,(ccx-L)|0);x<=Math.min(N-1,(ccx+L)|0);x++){const c=y*N+x;if(border[c])continue;
+    const dx=(x-ccx)*DX,dy=(y-ccy)*DX,al=dx*ux+dy*uy,ac=-dx*uy+dy*ux,rr=Math.hypot(al/el,ac),rho=rr/R;if(rho>5)continue;let d;
+    if(rho<1){if(!cplx)d=-dep+(dep+rimH)*rho*rho;else{const r0=.45;d=rho<r0?-dep+cp*Math.exp(-((rho/.13)**2)):-dep+(dep+rimH)*Math.pow(sstep(0,1,(rho-r0)/(1-r0)),1.3)}
+      ice[c]=0;if(d<0){let q=-d;const a1=Math.min(sed[c],q);sed[c]-=a1;q-=a1;const a2=Math.min(lava[c],q);lava[c]-=a2;h[c]+=d}else{h[c]+=d;U[c]+=d}
+      if(rho<(cplx?.6:.4))addLava(c,Math.min(30,.04*dep),6)}
+    else{const cs=rr>0?al/el/rr:0;let w=1+k*cs;if(ip.th<30)w*=sstep(-1,-.45,cs);d=rimH*Math.pow(rho,-3)*w*sstep(5,4,rho);if(d>.01){h[c]+=d;sed[c]+=d;ice[c]=0}}}
+  if(RW.civ)for(let c=0;c<NN;c++){const x=c%N,y=(c/N)|0;if(Math.hypot((x-ccx)*DX,(y-ccy)*DX)<R*2.5)LU[c]=0}}
 function trigger(type,cx,cy,noUndo,opt={}){
   if(!noUndo){UNDO.push(snapshot());if(UNDO.length>UNDO_MAX)UNDO.shift();updUndo()}
   cx=Math.max(8,Math.min(N-9,cx));cy=Math.max(8,Math.min(N-9,cy));
@@ -536,8 +563,9 @@ function trigger(type,cx,cy,noUndo,opt={}){
   else if(type==='plateau'){const R=3600,cells=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++){const r=rad(x,y);if(r<R&&!border[y*N+x])cells.push([y*N+x,Math.min(1,(R-r)/700)])}
     const hs=cells.map(a=>h[a[0]]).sort((a,b)=>a-b),lvl=hs[(hs.length*.7)|0]+40;
     ev={left:25,fn:()=>{for(const[c,w]of cells){const d=lvl*w+h[c]*(1-w)-h[c];if(d>0)addLava(c,Math.min(8,d),1)}}}}
+  else if(type==='impact'){const ip=impactParams(seed);ev={left:1,fn:()=>impactApply(cx,cy,ip)};opt.r=ip.D/2;opt.label=`隕石${Math.round(ip.d)} m・${Math.round(ip.th)}° → 約${(ip.D/1000).toFixed(1)} km`;smsg('隕石衝突：'+impactDesc(ip))}
   else if(type==='strike'){segs=faultZone(cx,cy,nx,ny,seed,true);ev={left:36,fn:e=>{if(e.left%3===0)shiftSegs(segs,sdir)}}}
-  marks.push({x:cx,y:cy,type,nx,ny,segs,fold,dir:sdir,ttl:running?ev.left:40});
+  marks.push({x:cx,y:cy,type,nx,ny,segs,fold,dir:sdir,r:opt.r,label:opt.label,ttl:running?Math.max(ev.left,25):40});
   if(running)events.push(ev);
   else{while(ev.left>0){ev.fn(ev);ev.left--}computeRock();route();if(RW.civ)civilization();dirty=true}
 }
@@ -920,11 +948,13 @@ function drawMap(){
   ctx.beginPath();ctx.moveTo(0,sy);ctx.lineTo(W,sy);ctx.stroke();ctx.setLineDash([]);
   ctx.font=`${12*devicePixelRatio}px sans-serif`;ctx.fillStyle='#111';ctx.fillText('A',4*devicePixelRatio,sy-4*devicePixelRatio);ctx.fillText('A′',W-16*devicePixelRatio,sy-4*devicePixelRatio);}
   ctx.translate(-VZ.x0*s,-VZ.y0*s);
+  if(P.view==='real'&&P.cloud!=='none')drawClouds2D(ctx,s);
   for(const m of marks){ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=2*devicePixelRatio;ctx.beginPath();
     if(m.fold){drawFold(ctx,s,m.fold,Math.min(1,m.ttl/15));continue}
     if(m.segs)drawSegs(ctx,m.segs,s);
-    else ctx.arc((m.x+.5)*s,(m.y+.5)*s,10*devicePixelRatio,0,7);
+    else ctx.arc((m.x+.5)*s,(m.y+.5)*s,m.r?m.r/DX*s:10*devicePixelRatio,0,7);
     ctx.globalAlpha=Math.min(1,m.ttl/15);ctx.stroke();ctx.globalAlpha=1;
+    if(m.label)plabel(ctx,m.label,(m.x+.5)*s,(m.y+.5)*s+(m.r?m.r/DX*s:10)+14*devicePixelRatio,devicePixelRatio,'#ffd9a0');
     if(m.type==='strike')drawStrike(ctx,s,m.x,m.y,m.nx,m.ny,m.dir||1,Math.min(1,m.ttl/15))}
   sources.forEach((z,i)=>{const a=z.ang*Math.PI/180,nx=Math.sin(a),ny=-Math.cos(a),L=N*1.5,px=(z.x+.5)*s,py=(z.y+.5)*s,dp=devicePixelRatio;
     if(z.type==='strike'){const b=z.ang*Math.PI/180;drawStrike(ctx,s,z.x,z.y,Math.cos(b),Math.sin(b),z.rate>=0?1:-1,1)}
@@ -978,6 +1008,10 @@ function drawPending(ctx,s){
     else if(g.type==='graben'){for(const sg of [1,-1])arrowLine(ctx,cx+sg*nx*44*dp,cy+sg*ny*44*dp,cx+sg*nx*14*dp,cy+sg*ny*14*dp,'#7cc4ff',dp);plabel(ctx,'沈降帯',cx+tx*30*dp,cy+ty*30*dp,dp,'#bfe3ff')}
     else drawStrike(ctx,s,g.x,g.y,nx,ny,-1,.95)}
   else if(g.type==='fold'){drawFold(ctx,s,foldGeom(g.x,g.y,o.foldAng,g.seed),.9)}
+  else if(g.type==='impact'){const ip=impactParams(g.seed),R=ip.D/2/DX*s,a=ip.az*Math.PI/180,ux=Math.sin(a),uy=-Math.cos(a),el=ip.th<15?1+(15-ip.th)/15*.7:1;
+    ctx.setLineDash([7*dp,5*dp]);ctx.beginPath();ctx.ellipse(cx,cy,R*el,R,Math.atan2(uy,ux),0,7);ctx.lineWidth=5*dp;ctx.strokeStyle='rgba(0,0,0,.6)';ctx.stroke();ctx.lineWidth=2.5*dp;ctx.strokeStyle='#fff';ctx.stroke();ctx.setLineDash([]);
+    const L=Math.max(40*dp,R*1.6)*(.4+.6*Math.cos(ip.th*Math.PI/180));arrowLine(ctx,cx-ux*(L+R*.2),cy-uy*(L+R*.2),cx-ux*R*.25,cy-uy*R*.25,'#ffb347',dp);
+    plabel(ctx,`隕石 ${Math.round(ip.d)} m・${Math.round(ip.th)}°`,cx,cy+R+14*dp,dp,'#ffd9a0');plabel(ctx,`クレーター約${(ip.D/1000).toFixed(1)} km`,cx,cy+R+30*dp,dp)}
   else{const r=(g.type==='volcano'?1600:g.type==='dome'?2600:3600)/DX*s;ctx.setLineDash([7*dp,5*dp]);ctx.beginPath();ctx.arc(cx,cy,r,0,7);
     ctx.lineWidth=5*dp;ctx.strokeStyle='rgba(0,0,0,.6)';ctx.stroke();ctx.lineWidth=2.5*dp;ctx.strokeStyle='#fff';ctx.stroke();ctx.setLineDash([]);
     ctx.beginPath();ctx.moveTo(cx-8*dp,cy);ctx.lineTo(cx+8*dp,cy);ctx.moveTo(cx,cy-8*dp);ctx.lineTo(cx,cy+8*dp);ctx.lineWidth=2*dp;ctx.stroke()}
@@ -1045,6 +1079,86 @@ function init3D(){
     R3={T,renderer,scene,cam,geo,tt,tr,mesh,matB,matR,amb,dl,hemi,sun,sky,water,ground,skirt,sp,fogC,bld,bm:new T.Matrix4(),real:null};
   }catch(err){console.warn(err);document.getElementById('msg3').style.display='grid'}
 }
+/* ---------- 雲（リアル表示） ----------
+   雲海：陸の標高の10〜90パーセンタイルの間に、水蒸気量に応じた高さの雲頂を置き、それより低い所を雲で埋める（峰は突き出す）。
+   上昇気流：周囲より高い尾根・峰や日なたの斜面を熱上昇の起点に選び、積雲が湧き上がって消える周期を繰り返す。
+   水蒸気量が多いほど雲海は厚く（雲頂が高く）、積雲は数が増え、雲底が下がり、高く育つ。見た目のための表現で、地形の計算には影響しない。 */
+const CLD={zc:0,cov:null,nc:128,list:[],key:'',puffs:null,canv:null,cctx:null,cimg:null};
+function cloudPrep(){const q=P.cq,mode=P.cloud;CLD.list=[];if(mode==='none')return cloud3DSync();
+  const hs=[];let hmax=0;for(let c=0;c<NN;c+=7){const v=h[c];if(v>slNow){hs.push(v);if(v>hmax)hmax=v}}
+  if(hs.length<20)return cloud3DSync();hs.sort((a,b)=>a-b);const p10=hs[(hs.length*.1)|0],p90=hs[(hs.length*.9)|0];
+  if(mode==='sea'){const zc=p10+(Math.max(40,p90-p10))*(.08+.8*q);CLD.zc=zc;const nc=CLD.nc,cov=CLD.cov||(CLD.cov=new Float32Array(nc*nc));
+    for(let j=0;j<nc;j++)for(let i=0;i<nc;i++){const gx=i/(nc-1)*(N-1),gy=j/(nc-1)*(N-1),d=zc-Math.max(hAt(gx,gy),slNow);const t=Math.max(0,Math.min(1,(d+15)/90));cov[j*nc+i]=t*t*(3-2*t)}}
+  else{/* 積雲の起点：粗い格子で局所起伏（半径約1.5 km）・標高・日なたの向きを点数化し、間隔をあけて上位を選ぶ */
+    const st=Math.max(3,Math.round(N/96)),gn=Math.ceil(N/st),R=Math.max(2,Math.round(1500/DX/st)),cg=new Float32Array(gn*gn);
+    for(let j=0;j<gn;j++)for(let i=0;i<gn;i++)cg[j*gn+i]=Math.max(h[Math.min(N-1,j*st)*N+Math.min(N-1,i*st)],slNow);
+    const cand=[];for(let j=1;j<gn-1;j++)for(let i=1;i<gn-1;i++){const v=cg[j*gn+i];if(v<=slNow+5)continue;let sm=0,n=0;
+      for(let dj=-R;dj<=R;dj+=2)for(let di=-R;di<=R;di+=2){const a=i+di,b=j+dj;if(a<0||b<0||a>=gn||b>=gn)continue;sm+=cg[b*gn+a];n++}
+      const rel=v-sm/n,wto=(P.wdir+180)*Math.PI/180,gxd=(cg[j*gn+i+1]-cg[j*gn+i-1])/(2*st*DX),gyd=(cg[(j+1)*gn+i]-cg[(j-1)*gn+i])/(2*st*DX),sunny=-(gxd*SUN[0]+gyd*SUN[2]),windw=gxd*Math.sin(wto)-gyd*Math.cos(wto);
+      cand.push({gx:i*st,gy:j*st,h:v,sc:rel/150+v/Math.max(200,hmax)*.8+sunny*1.5+Math.max(0,windw)*3+hash(i,j,77)*.25})}
+    cand.sort((a,b)=>b.sc-a.sc);const K=Math.round(3+27*q),minD=Math.max(1400,2600-1200*q)/DX;
+    for(const c of cand){if(CLD.list.length>=K)break;if(CLD.list.some(o=>Math.hypot(o.gx-c.gx,o.gy-c.gy)<minD))continue;
+      const r1=hash(c.gx,c.gy,5),r2=hash(c.gx,c.gy,6),r3=hash(c.gx,c.gy,7);
+      CLD.list.push({gx:c.gx,gy:c.gy,h:c.h,zb:c.h+150+(1-q)*900,H:(300+1900*q)*(.6+.7*r1),W:(600+1000*q)*(.7+.6*r2),per:35+35*r3,ph:hash(c.gx,c.gy,8),drift:700+900*hash(c.gx,c.gy,9),anv:.25+.9*q})}}
+  cloud3DSync()}
+const sstep=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+/* 積雲1個の時刻tでの状態：成長g（0→1）と消え方fade */
+function cuState(c,t){const u=((t/c.per+c.ph)%1+1)%1;return{g:sstep(0,.5,u),fade:1-sstep(.78,1,u),u}}
+/* 積雲を作る塊（パフ）の相対配置：f＝高さの割合（0＝雲底、1＝雲頂）、ox・oz＝横のずれ（幅に対する割合）、r＝大きさ */
+const PUFFS=(()=>{const a=[];
+  for(let i=0;i<8;i++){const ang=i/8*6.283+hash(i,2,3)*.6,rad=.45+.3*hash(i,3,3);a.push({f:.02*hash(i,5,3),ox:Math.cos(ang)*rad,oz:Math.sin(ang)*rad,r:.42+.2*hash(i,4,3)})}
+  for(let i=0;i<12;i++){const f=.12+.7*i/11,ang=hash(i,6,3)*6.283,rad=(.38-.18*f)*(.5+.5*hash(i,7,3));a.push({f,ox:Math.cos(ang)*rad,oz:Math.sin(ang)*rad,r:(.5-.12*f)*(.85+.3*hash(i,8,3))})}
+  for(let i=0;i<4;i++){const ang=i/4*6.283+hash(i,9,3),rad=.18;a.push({f:.86+.14*hash(i,10,3),ox:Math.cos(ang)*rad,oz:Math.sin(ang)*rad,r:.36+.1*hash(i,11,3)})}
+  return a})();
+/* 積雲のパフ1個の位置：風下（風向の反対）へ、高さに応じて傾き（風のシア）、上部は風下へ流れて広がり、
+   一生のあいだに風下へ流される。底は風の向きに長く伸びる。返り値は格子座標 gx・gy、高さ z（m）、半径 r（m） */
+function cuPuff(c,st,p,i,t){const to=(P.wdir+180)*Math.PI/180,wx=Math.sin(to),wy=-Math.cos(to),W=c.W*(.45+.55*st.g),
+    rise=st.g*(1+.15*Math.sin(t*.3+i)),zz=p.f*c.H*rise,
+    al=(p.ox*1.5+Math.pow(p.f,3)*c.anv)*W+zz*.55+st.u*c.drift,ac=p.oz*.8*W*(1+p.f*c.anv*.6);
+  return{gx:c.gx+(al*wx-ac*wy)/DX,gy:c.gy+(al*wy+ac*wx)/DX,z:c.zb+zz,r:p.r*W*(1+.35*p.f)*(.6+.4*st.g)}}
+function drawClouds2D(ctx,s){const dp=devicePixelRatio,t=performance.now()/1000;ctx.save();
+  if(P.cloud==='sea'&&CLD.cov){const nc=CLD.nc;if(!CLD.canv){CLD.canv=document.createElement('canvas');CLD.canv.width=CLD.canv.height=nc;CLD.cctx=CLD.canv.getContext('2d');CLD.cimg=CLD.cctx.createImageData(nc,nc)}
+    const D=CLD.cimg.data,sc=N*DX/1600/nc;for(let j=0;j<nc;j++)for(let i=0;i<nc;i++){const k=j*nc+i,m=CLD.cov[k];if(m<=0){D[k*4+3]=0;continue}
+      const n=.5+.5*(.6*perlin(i*sc*1.3+t*.03,j*sc*1.3+t*.012,901)+.4*perlin(i*sc*3+t*.05,j*sc*3,902)),a=m*sstep(.15,.6,n*.8+m*.45),v=215+40*n;
+      D[k*4]=D[k*4+1]=v;D[k*4+2]=Math.min(255,v+8);D[k*4+3]=a*235}
+    CLD.cctx.putImageData(CLD.cimg,0,0);ctx.imageSmoothingEnabled=true;ctx.drawImage(CLD.canv,0,0,nc,nc,0,0,N*s,N*s)}
+  else if(P.cloud==='cu'){const sx=-SUN[0]/SUN[1],sz=-SUN[2]/SUN[1];
+    for(const pass of [0,1])for(const c of CLD.list){const st=cuState(c,t);if(st.g<=0||st.fade<=0)continue;
+      for(let i=0;i<PUFFS.length;i++){const p=PUFFS[i];if(p.f>st.g)continue;const q=cuPuff(c,st,p,i,t),dz=pass?0:(q.z-c.h)/DX;
+        const x=(q.gx+.5+sx*dz)*s,y=(q.gy+.5+sz*dz)*s,r=q.r/DX*s;
+        const gr=ctx.createRadialGradient(x,y,0,x,y,r);const a=(pass?.8:.13)*st.fade;
+        if(pass){gr.addColorStop(0,`rgba(255,255,255,${a})`);gr.addColorStop(.6,`rgba(245,247,250,${a*.75})`);gr.addColorStop(1,'rgba(240,243,247,0)')}
+        else{gr.addColorStop(0,`rgba(20,30,40,${a})`);gr.addColorStop(1,'rgba(20,30,40,0)')}
+        ctx.fillStyle=gr;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}}}
+  ctx.restore()}
+function cloudTex(T){const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');
+  for(let i=0;i<9;i++){const x=64+(hash(i,1,9)-.5)*46,y=64+(hash(i,2,9)-.5)*46,r=26+hash(i,3,9)*26,gr=g.createRadialGradient(x,y,0,x,y,r);
+    gr.addColorStop(0,'rgba(255,255,255,.55)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+  const t=new T.CanvasTexture(cv);t.encoding=T.sRGBEncoding;return t}
+function cloud3DSync(){if(!R3)return;const X=R3,T=X.T;
+  if(!X.cloudSea){const m=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
+      uniforms:{mask:{value:null},t:{value:0},sc:{value:12},amp:{value:.005}},
+      vertexShader:'#include <common>\n#include <logdepthbuf_pars_vertex>\nuniform float t,sc,amp;varying vec2 vUv;float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}void main(){vUv=uv;vec3 p=position;float d=vn(uv*sc*.7+vec2(t*.012,t*.005))*.65+vn(uv*sc*1.9-vec2(t*.02,0.))*.35;p.z+=(d-.5)*amp;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);\n#include <logdepthbuf_vertex>\n}',
+      fragmentShader:'#include <logdepthbuf_pars_fragment>\nuniform sampler2D mask;uniform float t,sc;varying vec2 vUv;float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p*=2.03;a*=.5;}return s;}void main(){\n#include <logdepthbuf_fragment>\nfloat m=texture2D(mask,vUv).a;if(m<.003)discard;float n=fbm(vUv*sc+vec2(t*.02,t*.008));float a=m*smoothstep(.18,.62,n*.85+m*.45);vec3 c=mix(vec3(.78,.81,.86),vec3(1.),smoothstep(.3,.75,n));gl_FragColor=vec4(c,a*.96);}'});
+    X.cloudSea=new T.Mesh(new T.PlaneGeometry(2,2,96,96),m);X.cloudSea.rotation.x=-Math.PI/2;X.cloudSea.renderOrder=2;X.scene.add(X.cloudSea);
+    X.cloudMask=new T.DataTexture(new Uint8Array(CLD.nc*CLD.nc*4),CLD.nc,CLD.nc,T.RGBAFormat);X.cloudMask.magFilter=X.cloudMask.minFilter=T.LinearFilter;m.uniforms.mask.value=X.cloudMask;
+    X.cuTex=cloudTex(T);X.cuGroup=new T.Group();X.scene.add(X.cuGroup);X.cuSprites=[]}
+  const s=2/(N*DX)*P.exag;
+  if(P.cloud==='sea'&&CLD.cov){const d=X.cloudMask.image.data,nc=CLD.nc;
+    for(let j=0;j<nc;j++)for(let i=0;i<nc;i++){const k=((nc-1-j)*nc+i)*4;d[k]=d[k+1]=d[k+2]=255;d[k+3]=Math.round(CLD.cov[j*nc+i]*255)}
+    X.cloudMask.needsUpdate=true;X.cloudSea.position.y=CLD.zc*s;const u=X.cloudSea.material.uniforms;u.sc.value=N*DX/1600;u.amp.value=45*s}
+  const need=P.cloud==='cu'?CLD.list.length*PUFFS.length:0;
+  while(X.cuSprites.length<need){const sp=new T.Sprite(new T.SpriteMaterial({map:X.cuTex,transparent:true,depthWrite:false,color:0xffffff}));X.cuGroup.add(sp);X.cuSprites.push(sp)}
+  X.cuSprites.forEach((sp,i)=>sp.visible=i<need)}
+function cloudAnim3D(t){const X=R3;if(!X.cloudSea)cloud3DSync();if(!X.cloudSea)return;const on=X.real&&P.cloud!=='none';
+  X.cloudSea.visible=on&&P.cloud==='sea'&&!!CLD.cov;X.cuGroup.visible=on&&P.cloud==='cu';if(!on)return;
+  if(X.cloudSea.visible)X.cloudSea.material.uniforms.t.value=t;
+  if(X.cuGroup.visible){const s=2/(N*DX)*P.exag,hz=2/(N*DX);let k=0;
+    for(const c of CLD.list){const st=cuState(c,t);
+      for(let i=0;i<PUFFS.length;i++){const p=PUFFS[i],sp=X.cuSprites[k++];if(!sp)continue;const vis=st.g>0&&p.f<=st.g&&st.fade>0;sp.visible=vis;if(!vis)continue;
+        const q=cuPuff(c,st,p,i,t),r=q.r;
+        sp.position.set(-1+2*q.gx/(N-1),q.z*s,-1+2*q.gy/(N-1));sp.scale.set(r*2*hz,r*2*hz*Math.max(.7,Math.min(1.3,P.exag*.8)),1);
+        const sh=p.f<.05?.84:.9+.1*p.f;sp.material.color.setRGB(sh,sh,Math.min(1,sh+.03));sp.material.opacity=st.fade*Math.min(1,(st.g-p.f)*5+.2)}}}}
 function apply3DMode(){
   const r=P.view==='real',X=R3;if(X.real===r)return;X.real=r;const T=X.T;
   X.mesh.material=r?X.matR:X.matB;X.amb.visible=X.dl.visible=!r;X.hemi.visible=X.sun.visible=X.sky.visible=X.ground.visible=r;
@@ -1055,7 +1169,7 @@ function apply3DMode(){
 }
 function hAt(gx,gy){gx=Math.max(0,Math.min(N-1.001,gx));gy=Math.max(0,Math.min(N-1.001,gy));const x=gx|0,y=gy|0,fx=gx-x,fy=gy-y,c=y*N+x,m=v=>Math.max(v,0);
   return m(h[c])*(1-fx)*(1-fy)+m(h[c+1])*fx*(1-fy)+m(h[c+N])*(1-fx)*fy+m(h[c+N+1])*fx*fy}
-function update3D(){if(!R3)return;apply3DMode();const X=R3,p=X.geo.attributes.position.array,s=2/(N*DX)*P.exag;
+function update3D(){cloudPrep();if(!R3)return;apply3DMode();const X=R3,p=X.geo.attributes.position.array,s=2/(N*DX)*P.exag;
   for(let c=0;c<NN;c++)p[c*3+2]=Math.max(h[c],0)*s;
   X.geo.attributes.position.needsUpdate=true;X.geo.computeVertexNormals();X.geo.computeBoundingSphere();
   let sea=false,emin=Infinity;for(const c of borderList){if(h[c]<=slNow+.01)sea=true;if(c%N===0||c%N===N-1||c<N||c>=NN-N)emin=Math.min(emin,Math.max(h[c],0))}
@@ -1088,7 +1202,7 @@ function render3D(){if(!R3)return;const now=performance.now(),dt=Math.min(.1,(no
     cam.position.set(orb.r*Math.cos(orb.ph)*Math.sin(orb.th),orb.r*Math.sin(orb.ph),orb.r*Math.cos(orb.ph)*Math.cos(orb.th));cam.lookAt(0,.08,0);
     if(X.scene.fog){X.scene.fog.near=orb.r*.9;X.scene.fog.far=orb.r*4}}
   X.scene.fog=X.real?(X.scene.fog||new X.T.Fog(X.fogC,1,10)):null;
-  X.ground.visible=X.real&&!X.sea&&drone.on;X.sky.position.copy(cam.position);X.renderer.render(X.scene,cam);
+  X.ground.visible=X.real&&!X.sea&&drone.on;cloudAnim3D(now/1000);X.sky.position.copy(cam.position);X.renderer.render(X.scene,cam);
   const pl=$('plabels');while(pl.children.length<PKMAX)pl.appendChild(document.createElement('span'));const w=c3.clientWidth,hh=c3.clientHeight,v=X.pv||(X.pv=new X.T.Vector3());
   for(let i=0;i<PKMAX;i++){const el=pl.children[i],q=P.peaks?peaks[i]:null;if(!q){el.style.display='none';continue}
     v.set(-1+2*q.x/(N-1),Math.max(q.h,0)*s,-1+2*q.y/(N-1)).project(cam);
@@ -1213,6 +1327,7 @@ const R7=ROCKS.slice(0,7);
 const sA=chips('rockA',R7,rockHtml,(r,i)=>i===G.a,(r,i)=>{G.a=i});
 const sB=chips('rockB',R7,rockHtml,(r,i)=>i===G.b,(r,i)=>{G.b=i});
 syncs.push(sA,sB);
+syncs.push(chips('clouds',CLOUDS,u=>`${u.n}<small>${u.s}</small>`,u=>u.id===P.cloud,u=>{P.cloud=u.id;dirty=true}));
 syncs.push(chips('views',VIEWS,u=>u.n,u=>u.id===P.view,u=>{P.view=u.id}));
 const OPTS=[{id:'rivers',n:'河川を表示'},{id:'auto',n:'3D自動回転'},{id:'contour',n:'等高線（200 m）'},{id:'peaks',n:'主なピークの標高'}];
 syncs.push(chips('opts',OPTS,u=>u.n,u=>P[u.id],u=>{P[u.id]=!P[u.id]}));
@@ -1234,7 +1349,7 @@ function refreshUI(){
 const DIRS=['北','北北東','北東','東北東','東','東南東','南東','南南東','南','南南西','南西','西南西','西','西北西','北西','北北西'];
 const SPD=[.5,1,2,5,10,20,50,100];
 const fmtYr=y=>y>=1e4?`${+(y/1e4).toFixed(1)}万年`:`${Math.round(y).toLocaleString()}年`;
-const sliders={up:v=>`${v} mm/年`,rain:v=>`×${v}`,ela:v=>`${(+v).toLocaleString()} m`,fst:v=>`${Math.round(v*100)}%`,wdir:v=>`${DIRS[Math.round(v/22.5)%16]}風`,exag:v=>`×${v}`,speed:v=>`${fmtYr(SPD[Math.max(0,Math.min(7,+v))]*10*DT)}/10秒`};
+const sliders={cq:v=>`${Math.round(v*100)}%`,up:v=>`${v} mm/年`,rain:v=>`×${v}`,ela:v=>`${(+v).toLocaleString()} m`,fst:v=>`${Math.round(v*100)}%`,wdir:v=>`${DIRS[Math.round(v/22.5)%16]}風`,exag:v=>`×${v}`,speed:v=>`${fmtYr(SPD[Math.max(0,Math.min(7,+v))]*10*DT)}/10秒`};
 for(const k in sliders){const el=$(k),o=$(k+'o');const up=()=>{P[k]=+el.value;o.textContent=sliders[k](el.value);dirty=true};el.addEventListener('input',up);up()}
 $('secY').max=N-3;$('secY').value=P.secY;$('secY').addEventListener('input',e=>{P.secY=+e.target.value;dirty=true});
 $('play').addEventListener('click',()=>{running=!running;$('play').textContent=running?'一時停止':'再生';$('exp').disabled=running});
@@ -1478,7 +1593,7 @@ function frame(){
     while(stepDebt>=1){step();stepDebt-=1;n++;if(performance.now()-tn>45){stepDebt=Math.min(stepDebt,1);break}}
     rateAcc.push([tn,n]);while(rateAcc.length&&tn-rateAcc[0][0]>3000)rateAcc.shift()}else{stepDebt=0;rateAcc.length=0}
   const now=performance.now();if(dirty&&(!running||now-lastPaint>150)){paint();paintSection();update3D();stats();dirty=false;lastPaint=now}
-  render3D();if(drone.on&&!dirty&&now-lastDroneMap>120){lastDroneMap=now;drawMap()}requestAnimationFrame(frame);
+  render3D();if((drone.on||(P.view==='real'&&P.cloud!=='none'))&&!dirty&&now-lastDroneMap>(drone.on?120:180)){lastDroneMap=now;drawMap()}requestAnimationFrame(frame);
 }
 initGPU();init3D();init('hills');refreshUI();
 $('gpuinfo').textContent=GPU?'描画：GPU（WebGL2）':'描画：CPU';if(GPU)$('gpuinfo').title=GPU.name;
