@@ -139,7 +139,7 @@ details{font-size:14px;color:var(--sub)}details summary{cursor:pointer;min-heigh
       <figure class="view">
         <div class="box b3"><canvas id="v3"></canvas><div class="msg" id="msg3">3D表示用のライブラリを読み込めませんでした。平面図と断面図は使えます。</div>
           <div class="plabels" id="plabels"></div>
-          <div class="hud" id="hud" hidden></div><button type="button" class="fsexit" id="fsexit" hidden>✕ 全画面を終了</button><div class="climbhud" id="climbhud" hidden></div><div class="climbmsg" id="climbmsg" hidden></div><div class="clshade" id="clshade"></div><div class="clpad" id="clpad" hidden><button type="button" id="cleq">アイゼン 外す</button><button type="button" id="clrope">ロープ なし</button><button type="button" id="cllamp">ライト 自動</button><button type="button" id="clspd">速度 ×1</button><button type="button" id="clexit">登山終了</button></div>
+          <div class="hud" id="hud" hidden></div><button type="button" class="fsexit" id="fsexit" hidden>✕ 全画面を終了</button><div class="climbhud" id="climbhud" hidden></div><div class="climbmsg" id="climbmsg" hidden></div><div class="clshade" id="clshade"></div><div class="clpad" id="clpad" hidden><button type="button" id="cleq">アイゼン 外す</button><button type="button" id="clrope">ロープ なし</button><button type="button" id="cllamp">ライト 自動</button><button type="button" id="clspd">速度 ×1</button><button type="button" id="clbiv">ビバーク</button><button type="button" id="clexit">登山終了</button></div>
           <div class="keyhelp" id="keyhelp" hidden>↑↓ 前進・後退　←→ 旋回　A/D 横移動　Space 上昇　Shift 下降　ドラッグ 視線　ホイール 速度　Esc 終了</div>
           <div class="dpad" id="dpad" hidden>
             <div class="dp-move"><button type="button" data-k="KeyA">◁<small>横</small></button><button type="button" data-k="ArrowUp">▲<small>前進</small></button><button type="button" data-k="KeyD">▷<small>横</small></button><button type="button" data-k="ArrowLeft">↺<small>旋回</small></button><button type="button" data-k="ArrowDown">▼<small>後退</small></button><button type="button" data-k="ArrowRight">↻<small>旋回</small></button></div>
@@ -1473,7 +1473,7 @@ c3.addEventListener('pointerup',up3);c3.addEventListener('pointercancel',up3);
 c3.addEventListener('wheel',e=>{e.preventDefault();if(CL.on){CL.camDist=Math.max(2.5,Math.min(60,CL.camDist*(e.deltaY<0?1/1.15:1.15)));return}if(drone.on){drone.speed=Math.round(Math.max(10,Math.min(3000,drone.speed*(e.deltaY<0?1.2:1/1.2))))}else orb.r=Math.max(ORB_MIN,Math.min(7,orb.r*(1+Math.sign(e.deltaY)*.08)))},{passive:false});
 const DKEYS=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE']);
 const keyOk=e=>(drone.on||CL.on)&&DKEYS.has(e.code)&&!/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'');
-window.addEventListener('keydown',e=>{if(e.code==='Escape'&&box3.classList.contains('pfs')){pseudoFS(false);return}if(e.code==='Escape'&&CL.on&&!fsEl()){endClimb();return}if(e.code==='Escape'&&drone.on&&!fsEl()){setDrone(false);return}if(!keyOk(e))return;e.preventDefault();drone.keys[e.code]=true});
+window.addEventListener('keydown',e=>{if(e.code==='Escape'&&box3.classList.contains('pfs')){pseudoFS(false);return}if(e.code==='Escape'&&CL.on&&!fsEl()){if($('climbmsg').dataset.ask){$('clno')&&$('clno').click()}else askEndClimb();return}if(e.code==='Escape'&&drone.on&&!fsEl()){setDrone(false);return}if(!keyOk(e))return;e.preventDefault();drone.keys[e.code]=true});
 window.addEventListener('keyup',e=>{if(!keyOk(e))return;e.preventDefault();drone.keys[e.code]=false});
 window.addEventListener('blur',()=>{drone.keys={}});
 function setDrone(v){
@@ -1486,11 +1486,18 @@ function setDrone(v){
   dirty=true;drawMap()
 }
 document.getElementById('dronebtn').addEventListener('click',()=>setDrone(!drone.on));
-document.getElementById('climbbtn').addEventListener('click',()=>{if(CL.on)endClimb();else startClimb()});
-document.getElementById('clexit').addEventListener('click',()=>endClimb());
+document.getElementById('climbbtn').addEventListener('click',()=>{if(CL.on)askEndClimb();else startClimb()});
+document.getElementById('clexit').addEventListener('click',()=>askEndClimb());document.getElementById('clbiv').addEventListener('click',()=>clBivManual());
+/* 手動ビバーク：朝（06:00）まで時間を進める。滑落中・川の中は不可 */
+const clBivManual=()=>{if(!CL.on||CL.biv||$('climbmsg').dataset.ask)return;const rq=rivNear(CL.x,CL.z);if(CL.slide||(rq&&rq.d<rq.w/2)){smsg('滑落中・川の中ではビバークできません');return}climbBivouac(true)};
+/* 登山終了の確認 */
+function askEndClimb(){if(!CL.on)return;const m=$('climbmsg');if(m.dataset.ask){return}m.dataset.ask='1';m.dataset.prev=m.hidden?'':m.innerHTML;const wasHidden=m.hidden;m.hidden=false;
+  m.innerHTML='<b>登山を終了しますか？</b><br>記録はここで終わります。<br><button type="button" id="clyes">終了する</button> <button type="button" id="clno">続ける</button>';
+  const close=()=>{delete m.dataset.ask;if(wasHidden){m.hidden=true;m.innerHTML=''}else{m.innerHTML=m.dataset.prev;const a=$('clend2'),b=$('clfree');if(a)a.onclick=askEndClimb;if(b)b.onclick=()=>{m.hidden=true}}delete m.dataset.prev};
+  $('clyes').onclick=()=>{delete m.dataset.ask;delete m.dataset.prev;endClimb()};$('clno').onclick=close}
 const clToggle=k=>{if(!CL.on||CL.biv)return;if(k==='c')CL.eq.c=!CL.eq.c;else if(k==='r')CL.eq.r=!CL.eq.r;else CL.lampMode=CL.lampMode===null?!CL.lampAuto:null;climbEqUI()};
 document.getElementById('cleq').addEventListener('click',()=>clToggle('c'));document.getElementById('clrope').addEventListener('click',()=>clToggle('r'));document.getElementById('cllamp').addEventListener('click',()=>clToggle('h'));
-window.addEventListener('keydown',e=>{if(!CL.on||e.repeat||/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||''))return;const m={KeyC:'c',KeyR:'r',KeyH:'h'}[e.code];if(m){e.preventDefault();clToggle(m)}});
+window.addEventListener('keydown',e=>{if(!CL.on||e.repeat||/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||''))return;if(e.code==='KeyB'){e.preventDefault();clBivManual();return}const m={KeyC:'c',KeyR:'r',KeyH:'h'}[e.code];if(m){e.preventDefault();clToggle(m)}});
 document.getElementById('clspd').addEventListener('click',e=>{CL.spd=CL.spd===1?2:CL.spd===2?4:CL.spd===4?6:1;e.currentTarget.textContent=`速度 ×${CL.spd}`});
 /* 全画面：Fullscreen API（Safari は webkit 版）。使えない端末（iPhone など）は画面いっぱいに広げる疑似全画面。
    どちらも右上の「全画面を終了」ボタンと Esc で戻る */
@@ -1895,11 +1902,35 @@ function triH(gx,gy){gx=Math.max(0,Math.min(N-1.0001,gx));gy=Math.max(0,Math.min
   return fx+fy<=1?h00+fx*(h10-h00)+fy*(h01-h00):h11+(1-fx)*(h01-h11)+(1-fy)*(h10-h11)}
 function clFade(wx,wz){const d=Math.max(Math.abs(wx-CL.cx),Math.abs(wz-CL.cz));return d<=PK_FULL?1:d>=PK_ZERO?0:1-(d-PK_FULL)/(PK_ZERO-PK_FULL)}
 /* 標高（m）：パッチ中心から離れるほど、周囲の50 m格子の3Dメッシュと同じ面へなめらかに戻す */
-function microHeight(wx,wz){const gx=clGX(wx),gy=clGX(wz),f=clFade(wx,wz),bl=triH(gx,gy);if(f<=0)return bl;return bl+(bicubicH(gx,gy)+microDetail(wx,wz)-bl)*f}
+function microHeight(wx,wz,raw){const gx=clGX(wx),gy=clGX(wz),bl=triH(gx,gy);let f=clFade(wx,wz);if(f<=0)return bl;const v=bl+(bicubicH(gx,gy)+microDetail(wx,wz)-bl)*f;
+  if(raw)return v;const dm=damMask(wx,wz);if(dm>0&&CLI.near)for(const o of CLI.near.dams){const q=segT(o,wx,wz);if(q.d<5.6&&q.t>-.02&&q.t<1.02&&v>o.y+.2)return o.y+.2}/* 堤頂の通路の下に地面が出ないようにする */
+  if(dm>=1)return v;f*=1-dm;let o=v;const L=lakeAt(wx,wz);if(L){const tg=L.lvl-.8-1.5*L.m;if(o>tg)o+=(tg-o)*sstep(.3,.6,L.m)*f}
+  if(!CLRS)return o;const q=rivNear(wx,wz);if(!q||q.d>q.w/2+4)return o;return o-q.dep*(1-sstep(q.w/2,q.w/2+4,q.d))*f}
+/* 湖（登山中）：周囲4セルの「湖かどうか」を双一次補間した値 m（0〜1）と湖面の高さ。詳細地形では m>0.3〜0.6 で湖底を湖面より下へ掘り、湖岸を滑らかな曲線にする */
+/* ダムの堤体の周り（周囲4セルにダムがあれば）は川床・湖底を掘らない（堤体に穴が開いて堆砂面が見えていた） */
+function damMask(wx,wz){const gx=wx/DX,gy=wz/DX,x0=Math.max(0,Math.min(N-2,Math.floor(gx))),y0=Math.max(0,Math.min(N-2,Math.floor(gy))),fx=gx-x0,fy=gy-y0;let m=0;
+  if(DAMC[y0*N+x0])m+=(1-fx)*(1-fy);if(DAMC[y0*N+x0+1])m+=fx*(1-fy);if(DAMC[(y0+1)*N+x0])m+=(1-fx)*fy;if(DAMC[(y0+1)*N+x0+1])m+=fx*fy;return Math.min(1,m*3)}
+const isLakeC=c=>on.water&&lk[c]>.5&&!KDRY[c]&&ice[c]<=2&&!(fz[c]>.3)&&h[c]>slNow;
+function lakeAt(wx,wz){if(!on.water)return null;const gx=wx/DX,gy=wz/DX,x0=Math.max(0,Math.min(N-2,Math.floor(gx))),y0=Math.max(0,Math.min(N-2,Math.floor(gy))),fx=Math.min(1,Math.max(0,gx-x0)),fy=Math.min(1,Math.max(0,gy-y0));
+  let m=0,lv=-Infinity;const cs=[[x0,y0,(1-fx)*(1-fy)],[x0+1,y0,fx*(1-fy)],[x0,y0+1,(1-fx)*fy],[x0+1,y0+1,fx*fy]];
+  for(const [x,y,w] of cs){const c=y*N+x;if(isLakeC(c)){m+=w;if(hf[c]>lv)lv=hf[c]}}return m>0?{m,lvl:lv}:null}
+/* 河道（登山中）：D8 の流路（セル中心→受け手のセル中心の線分）。CLRS はセル番号→線分。詳細地形ではこの線に沿って川床を掘り下げ、水面の帯もこの線に置く */
+let CLRS=null;
+function rivNear(wx,wz){if(!CLRS)return null;const gx=Math.round(wx/DX),gy=Math.round(wz/DX);let best=null;
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const X=gx+dx,Y=gy+dy;if(X<0||Y<0||X>=N||Y>=N)continue;const sg=CLRS.get(Y*N+X);if(!sg)continue;
+    const vx=sg.bx-sg.ax,vz=sg.bz-sg.az,L2=vx*vx+vz*vz,t=Math.max(0,Math.min(1,((wx-sg.ax)*vx+(wz-sg.az)*vz)/L2)),d=Math.hypot(wx-sg.ax-vx*t,wz-sg.az-vz*t);
+    if(!best||d-sg.w/2<best.d-best.w/2)best={d,w:sg.w,dep:sg.dep,sg,t}}return best}
+function climbRivSegs(){CLRS=null;if(!on.water)return;const m=new Map();
+  const g0=Math.max(1,Math.floor(clGX(CL.x-CLRIV_R))),g1=Math.min(N-2,Math.ceil(clGX(CL.x+CLRIV_R))),h0=Math.max(1,Math.floor(clGX(CL.z-CLRIV_R))),h1=Math.min(N-2,Math.ceil(clGX(CL.z+CLRIV_R)));
+  for(let gy=h0;gy<=h1;gy++)for(let gx=g0;gx<=g1;gx++){const c=gy*N+gx;if(lk[c]>.5&&!KDRY[c])continue;if(DAMC[c])continue;const A=acc[c]/(AREA*P.rain),r=rec[c];
+    if(A<300||r<0||ice[c]>2||fz[c]>.3||(h[c]>elaNow&&on.frost)||h[c]<=slNow)continue;const w=Math.max(2,Math.min(30,3*Math.sqrt(A/300)));
+    m.set(c,{c,r,A,w,dep:1+.25*Math.sqrt(w),ax:gx*DX,az:gy*DX,bx:(r%N)*DX,bz:((r/N)|0)*DX})}
+  CLRS=m.size?m:null}
 /* 足元の岩質と状態 */
 function microRock(wx,wz){const gx=Math.round(clGX(wx)),gy=Math.round(clGX(wz)),x=Math.max(0,Math.min(N-1,gx)),y=Math.max(0,Math.min(N-1,gy)),c=y*N+x;
-  const snow=ice[c]>2||(h[c]>elaNow&&on.frost),rk=sed[c]>1.5?SEDR:RK[c],water=h[c]<=slNow?'sea':(on.water&&lk[c]>.5&&!KDRY[c])?'lake':'';
+  const snow=ice[c]>2||(h[c]>elaNow&&on.frost),rk=sed[c]>1.5?SEDR:RK[c],water0=h[c]<=slNow?'sea':(on.water&&lk[c]>.5&&!KDRY[c])?'lake':'';let water=water0;
   const riv=on.water?acc[c]/(AREA*P.rain):0;
+  if(water==='lake'||(!water&&on.water)){const L=lakeAt(wx,wz);water=L&&microHeight(wx,wz)<L.lvl-.3?'lake':(water==='lake'?'':water)}
   let lim=Math.max(30,Math.min(58,25+18*ROCKS[rk].sc));if(snow)lim=ice[c]>2?22:26;else if(riv>200)lim-=5;
   return{c,rk,snow,glacier:ice[c]>2,water,riv,road:ROADK[c]===1,lim,name:snow?(ice[c]>2?'氷河':'積雪'):ROCKS[rk].n}}
 function microSlope(wx,wz){const e=.8,gx=(microHeight(wx+e,wz)-microHeight(wx-e,wz))/(2*e),gz=(microHeight(wx,wz+e)-microHeight(wx,wz-e))/(2*e);return{gx,gz,deg:Math.atan(Math.hypot(gx,gz))*180/Math.PI}}
@@ -1949,7 +1980,7 @@ function albAt(gx,gy){const M=CL.albM,a=CL.alb;if(!a){clCol[0]=clCol[1]=clCol[2]
   clCol[0]=a[k]/255;clCol[1]=a[k+1]/255;clCol[2]=a[k+2]/255;return clCol}
 const lin=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);
 /* パッチの再生成（配列は使い回す） */
-function climbPatch(){const X=R3,T=X.T,s=2/(N*DX)*P.exag;CL.cx=Math.round(CL.x);CL.cz=Math.round(CL.z);climbNear();
+function climbPatch(){const X=R3,T=X.T,s=2/(N*DX)*P.exag;CL.cx=Math.round(CL.x);CL.cz=Math.round(CL.z);climbNear();climbRivSegs();
   if(!X.clPatch){const g=new T.PlaneGeometry(1,1,CLP-1,CLP-1);g.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(CLP*CLP*3),3));
     X.clPatch=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));X.clPatch.material.onBeforeCompile=specDamp;X.clPatch.receiveShadow=true;X.clPatch.castShadow=true;X.clPatch.frustumCulled=false;X.scene.add(X.clPatch)}
   const g=X.clPatch.geometry,p=g.attributes.position.array,col=g.attributes.color.array,rc=ROCKS.map(r=>{const q=new T.Color(r.c);return[q.r,q.g,q.b]});
@@ -1970,7 +2001,7 @@ function climbPatch(){const X=R3,T=X.T,s=2/(N*DX)*P.exag;CL.cx=Math.round(CL.x);
     let q=0;const put=(k,dy,c)=>{sp[q]=p[k*3];sp[q+1]=p[k*3+1]-dy;sp[q+2]=p[k*3+2];sc[q]=c[0];sc[q+1]=c[1];sc[q+2]=c[2];q+=3};
     for(let i=0;i<per.length-1;i++){const a=per[i],b=per[i+1],ca=mc[i],cb=mc[i+1];put(a,-.15*s,ca);put(a,drop,ca);put(b,-.15*s,cb);put(a,drop,ca);put(b,drop,cb);put(b,-.15*s,cb)}
     X.clSkirt.geometry.attributes.position.needsUpdate=true;X.clSkirt.geometry.attributes.color.needsUpdate=true}
-  climbInfraMesh();const m=.5;CLU.rect.value.set(toWX(clGX(CL.cx-CLH+m)),toWX(clGX(CL.cz-CLH+m)),toWX(clGX(CL.cx+CLH-m)),toWX(clGX(CL.cz+CLH-m)))}
+  climbInfraMesh();climbRivers();/* 近くの詳細地形に合わせるため、パッチを作り直すたびに水面も作り直す */const m=.5;CLU.rect.value.set(toWX(clGX(CL.cx-CLH+m)),toWX(clGX(CL.cz-CLH+m)),toWX(clGX(CL.cx+CLH-m)),toWX(clGX(CL.cz+CLH-m)))}
 function climbUI(v){$('climbbtn').classList.toggle('on',v);$('climbbtn').textContent=v?'登山を終了':'登山ゲーム';$('climbhud').hidden=!v;$('clpad').hidden=!v;$('dpad').hidden=!(v&&TOUCH);
   for(const b of document.querySelectorAll('#dpad .dp-alt'))b.hidden=v;$('dronebtn').disabled=v;$('play').disabled=v;$('saveb').disabled=v;$('saveb').title=v?'登山中はセーブできません。登山を終了してからセーブしてください':'';
   for(const id of ['stepb','reset','sunT'])if($(id))$(id).disabled=v}
@@ -1981,7 +2012,7 @@ function startClimb(){if(!R3||CL.on)return;if(drone.on)setDrone(false);const X=R
   if(!X.clHooked){X.matR.onBeforeCompile=sh=>{sh.uniforms.clR=CLU.rect;sh.uniforms.clOn=CLU.on;
       sh.vertexShader='varying vec2 vClW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvClW=(modelMatrix*vec4(transformed,1.)).xz;');
       sh.fragmentShader='varying vec2 vClW;uniform vec4 clR;uniform float clOn;\n'+sh.fragmentShader.replace('void main() {','void main() {\nif(clOn>.5&&vClW.x>clR.x&&vClW.x<clR.z&&vClW.y>clR.y&&vClW.y<clR.w)discard;');specDamp(sh)};X.matR.needsUpdate=true;X.clHooked=true}
-  climbInfraPrep();CL.goal=climbGoal();CL.start=climbStart(CL.goal);Object.assign(CL,{on:true,x:CL.start.x,z:CL.start.z,trail:[[CL.start.x,CL.start.z]],dist:0,gain:0,t0:performance.now(),done:false,blocked:'',hp:100,slide:null,biv:null,slideN:0,rivN:0,bivN:0,swept:false,note:'',noteT:0,hemiI:X.hemi.intensity,gt:6,night:0,eq:{c:false,r:false},lampMode:null});climbEqUI();
+  climbInfraPrep();CL.goal=climbGoal();CL.start=climbStart(CL.goal);Object.assign(CL,{on:true,x:CL.start.x,z:CL.start.z,trail:[[CL.start.x,CL.start.z]],dist:0,gain:0,t0:performance.now(),done:false,blocked:'',hp:100,slide:null,biv:null,slideN:0,rivN:0,bivN:0,bivM:0,doneAt:null,swept:false,note:'',noteT:0,hemiI:X.hemi.intensity,gt:6,night:0,eq:{c:false,r:false},lampMode:null});climbEqUI();
   CL.face=Math.atan2(CL.goal.x-CL.x,-(CL.goal.z-CL.z));CL.camYaw=CL.face;CL.camPitch=.32;CL.camDist=9;CLU.on.value=1;
   climbPatch();CL.y=microHeight(CL.x,CL.z);
   if(!X.climber){X.climber=makeClimber(T);X.scene.add(X.climber.g)}X.climber.g.visible=true;
@@ -1989,12 +2020,12 @@ function startClimb(){if(!R3||CL.on)return;if(drone.on)setDrone(false);const X=R
   const hs=2/((N-1)*DX),s=2/(N*DX);X.climber.g.scale.set(hs,s,hs);X.summit.scale.set(hs,s,hs);
   X.summit.position.set(toWX(clGX(CL.goal.x)),microHeight(CL.goal.x,CL.goal.z)*s,toWX(clGX(CL.goal.z)));
   X.cam.near=.00002;X.cam.fov=60;X.cam.updateProjectionMatrix();X.sun.shadow.bias=-.0005;X.sun.shadow.normalBias=.04*hs;
-  if(X.infra){X.infra.visible=true;for(const o of X.infra.children)o.visible=!!o.userData.dam}X.bld.visible=false;$('plabels').hidden=true;drone.keys={};climbUI(true);drawMap()}
+  if(X.infra){X.infra.visible=true;for(const o of X.infra.children)o.visible=false}X.bld.visible=false;$('plabels').hidden=true;drone.keys={};climbUI(true);drawMap()}
 function endClimb(){if(!CL.on)return;const X=R3,o=CL.save;CL.on=false;CLU.on.value=0;
   if(X.clPatch){X.scene.remove(X.clPatch);X.clPatch.geometry.dispose();X.clPatch=null}if(X.clSkirt){X.scene.remove(X.clSkirt);X.clSkirt.geometry.dispose();X.clSkirt=null}if(X.climber)X.climber.g.visible=false;if(X.summit)X.summit.visible=false;
   X.cam.near=o.near;X.cam.fov=o.fov;X.cam.updateProjectionMatrix();Object.assign(X.sun.shadow.camera,o.sc);X.sun.shadow.camera.updateProjectionMatrix();X.sun.shadow.bias=o.bias;X.sun.shadow.normalBias=o.nb;
   X.sun.target.position.set(0,0,0);X.sun.position.set(SUN[0]*5,SUN[1]*5,SUN[2]*5);if(X.infra){X.infra.visible=true;for(const o of X.infra.children)o.visible=true}X.bld.visible=true;X.hemi.intensity=CL.hemiI;X.sun.visible=true;
-  if(X.clInfra){X.scene.remove(X.clInfra);X.clInfra=null}if(X.clLamp)X.clLamp.visible=false;if(X.clSplash)X.clSplash.forEach(o=>o.visible=false);$('plabels').hidden=false;
+  if(X.clInfra){X.scene.remove(X.clInfra);X.clInfra=null}if(X.clRiv){X.scene.remove(X.clRiv);X.clRiv=null}CL.rivAt=null;CLRS=null;if(X.clLamp)X.clLamp.visible=false;if(X.clSplash)X.clSplash.forEach(o=>o.visible=false);$('plabels').hidden=false;
   P.view=o.view;P.exag=o.exag;P.sunT=o.sunT;running=o.running;if(X.clMoon)X.clMoon.visible=false;X.sky.material.uniforms.night.value=0;X.sky.material.uniforms.clb.value=0;X.renderer.toneMappingExposure=1.05;CL.biv=null;$('clshade').classList.remove('on');updateSun();$('play').textContent=running?'一時停止':'再生';CL.alb=null;drone.keys={};climbUI(false);$('climbmsg').hidden=true;refreshUI();dirty=true}
 /* 毎フレーム：移動・接地・カメラ・影の枠 */
 /* ---------- 第2段階：街道・橋・トンネル・ダムの通行、川、滑落、体力 ----------
@@ -2007,7 +2038,7 @@ function climbInfraPrep(){const toM=p=>[p[0]*DX,p[1]*DX];CLI.roads=[];CLI.bridge
     let i=0;while(i<p.length){const k=p[i][2];if(k!==2&&k!==3&&k!==4){i++;continue}const tun=k!==2;let j=i;while(j+1<p.length&&(tun?(p[j+1][2]===3||p[j+1][2]===4):p[j+1][2]===2))j++;
       const A=p[Math.max(0,i-1)],B=p[Math.min(p.length-1,tun?j:j+1)],a=toM(A),b=toM(B),ya=triH(A[0],A[1]),yb=triH(B[0],B[1]);
       const o={ax:a[0],az:a[1],bx:b[0],bz:b[1],ya,yb,name:placeName(p[i][0],p[i][1],tun?810:800)+(tun?'トンネル':'橋'),road:r.name};(tun?CLI.tunnels:CLI.bridges).push(o);i=j+1}}
-  for(const d of dams)if(d.e)CLI.dams.push({ax:d.e[0]*DX,az:d.e[1]*DX,bx:d.e[2]*DX,bz:d.e[3]*DX,y:d.crest,name:d.name})}
+  for(const d of dams)if(d.e)CLI.dams.push({ax:d.e[0]*DX,az:d.e[1]*DX,bx:d.e[2]*DX,bz:d.e[3]*DX,y:d.crest,H0:d.H0||40,name:d.name})}
 function segT(o,wx,wz){const dx=o.bx-o.ax,dz=o.bz-o.az,l2=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((wx-o.ax)*dx+(wz-o.az)*dz)/l2));return{t,d:Math.hypot(o.ax+dx*t-wx,o.az+dz*t-wz)}}
 function climbNear(){const R=600,f=o=>Math.min(Math.hypot(o.ax-CL.x,o.az-CL.z),Math.hypot(o.bx-CL.x,o.bz-CL.z),segT(o,CL.x,CL.z).d)<R;
   for(const k of ['roads','bridges','tunnels','dams'])CLI.near[k]=CLI[k].filter(f)}
@@ -2020,11 +2051,47 @@ function infraAt2(wx,wz,cy){for(const o of CLI.near.bridges){const q=segT(o,wx,w
     if(u<0||u>L){/* 坑口の前後30 mは、30 m先の地面から坑口の床まで一定勾配の取付道（切土・盛土） */const e=u<0?0:1,ex=e?o.bx:o.ax,ez=e?o.bz:o.az,ux=dx/L*(e?1:-1),uz=dz/L*(e?1:-1),g0=microHeight(ex+ux*30,ez+uz*30),k=(u<0?-u:u-L)/30;y=y+(g0-y)*k;ramp=true}
     if((cy===undefined||Math.abs(cy-y)<4)&&(ramp||mh>y-.3))return{k:'tunnel',y,o,t,cov:mh>y+2.5}}
   for(const o of CLI.near.dams){const q=segT(o,wx,wz);if(q.d<5&&q.t>=0&&q.t<=1){const y=o.y+.5;if(cy===undefined||Math.abs(cy-y)<6)return{k:'dam',y,o}}}return null}
-function walkHeight(wx,wz,cy){const f=infraAt2(wx,wz,cy);return f?f.y:microHeight(wx,wz)}
+/* 深い湖では湖底を歩かず、湖面から1.3 m下（胸まで浸かって泳ぐ高さ）に浮く */
+function walkHeight(wx,wz,cy){const f=infraAt2(wx,wz,cy);if(f)return f.y;const g=microHeight(wx,wz),L=lakeAt(wx,wz);return L&&g<L.lvl-1.3?L.lvl-1.3:g}
 /* 橋・トンネルの簡易メッシュ（パッチ再生成のたびに、プレイヤー周囲600 mのものを作り直す） */
+/* 川と湖の水面（登山中）：周囲 ±450 m の河道（集水量300以上、凍結・積雪を除く）を D8 の流路に沿った帯で描き、
+   流れの筋模様を下流方向へ流して見せる。幅は集水量の平方根に比例（2〜30 m）。湖は50 mのセルごとに湖面の高さの板を置く */
+const CLRIV_R=450;
+function climbRivers(){const X=R3,T=X.T,s=2/(N*DX);
+  if(X.clRiv){X.scene.remove(X.clRiv);X.clRiv.traverse(o=>{if(o.geometry)o.geometry.dispose()})}X.clRiv=null;if(!on.water)return;
+  if(!X.clRivTex){const cv=document.createElement('canvas');cv.width=64;cv.height=256;const x=cv.getContext('2d');x.fillStyle='#356f93';x.fillRect(0,0,64,256);
+    let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;for(let i=0;i<70;i++){const px=rnd()*64,py=rnd()*256,l=12+rnd()*40,a=.12+rnd()*.28;x.strokeStyle=`rgba(225,240,255,${a})`;x.lineWidth=1+rnd()*2;x.beginPath();x.moveTo(px,py);x.lineTo(px+(rnd()-.5)*4,py+l);x.stroke()}
+    const tx=new T.CanvasTexture(cv);tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.encoding=T.sRGBEncoding;X.clRivTex=tx;
+    X.clRivMat=new T.MeshStandardMaterial({map:tx,roughness:.3,metalness:0,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});
+    X.clLakeMat=new T.MeshStandardMaterial({color:new T.Color(0x2d6390).convertSRGBToLinear(),roughness:.45,metalness:0,transparent:true,depthWrite:false});
+    X.clLakeMat.onBeforeCompile=sh=>{sh.vertexShader='attribute float wa;varying float vWa;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWa=wa;');
+      sh.fragmentShader='varying float vWa;\n'+sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.a*=vWa;')}}
+  const g0=Math.max(1,Math.floor(clGX(CL.x-CLRIV_R))),g1=Math.min(N-2,Math.ceil(clGX(CL.x+CLRIV_R))),h0=Math.max(1,Math.floor(clGX(CL.z-CLRIV_R))),h1=Math.min(N-2,Math.ceil(clGX(CL.z+CLRIV_R)));
+  const P3=[],UV=[],IX=[],LP=[],LI=[];const W=v=>[toWX(clGX(v[0])),v[1]*s,toWX(clGX(v[2]))];
+  /* 湖面：湖のセルと、その隣の低いセルを10 m格子の面で覆う。各頂点の水深（湖面−地面）から透明度を決め（0.05 m→0、0.7 m以上→不透明）、
+     岸は水深0の線で自然に消える。湖の高さは周囲の湖セルの湖面（hf）の最大 */
+  const LA=[],LV=new Set();for(let gy=h0;gy<=h1;gy++)for(let gx=g0;gx<=g1;gx++){const c=gy*N+gx;if(!isLakeC(c))continue;LV.add(c);for(let j=0;j<8;j++){const n=c+NB[j];if(n>=0&&n<NN&&h[n]<hf[c]+1)LV.add(n)}}
+  const SUB=5,st=DX/SUB;for(const c of LV){const gx=c%N,gy=(c/N)|0;let lv=-Infinity;for(let j=-1;j<8;j++){const n=j<0?c:c+NB[j];if(n>=0&&n<NN&&isLakeC(n)&&hf[n]>lv)lv=hf[n]}if(lv===-Infinity)continue;
+    const b=LP.length/3,x0=(gx-.5)*DX,z0=(gy-.5)*DX;
+    for(let j=0;j<=SUB;j++)for(let i=0;i<=SUB;i++){const x=x0+i*st,z=z0+j*st;LP.push(...W([x,lv+.05,z]));const Lq=lakeAt(x,z);LA.push(Math.max(sstep(.35,.9,lv-triH(x/DX,z/DX)),Lq?sstep(.3,.6,Lq.m):0))/* 透明度は詳細地形に依らない50 m格子の水深と湖マスクで決める（詳細地形の範囲の四角が見えないように） */}
+    for(let j=0;j<SUB;j++)for(let i=0;i<SUB;i++){const q=b+j*(SUB+1)+i;LI.push(q,q+SUB+1,q+1,q+1,q+SUB+1,q+SUB+2)}}
+  /* 川：線分ごとの帯。水面は掘り下げ前の地面の高さ基準（詳細地形の範囲では川床を掘るので少し下げ、範囲外では地面の少し上）。
+     帯の両端は、その地点の地面（掘り下げ後）より上に出ないようにして、斜面の上に浮かないようにする */
+  if(CLRS)for(const sg of CLRS.values()){const {ax,az,bx,bz,w}=sg,L=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/L,uz=(bz-az)/L,nx=-uz*w/2,nz=ux*w/2;
+    const ext=Math.min(w/2,6),n=Math.max(2,Math.ceil((L+2*ext)/2.5)),v0=((sg.c*.6180339)%1)*4,rl=lk[sg.r]>.5&&!KDRY[sg.r];
+    for(let i=0;i<=n;i++){const t=-ext+(L+2*ext)*i/n,px=ax+ux*t,pz=az+uz*t,f=clFade(px,pz);let yc=microHeight(px,pz,true)+.3-.75*f;if(rl)yc=Math.min(yc,hf[sg.r]-.3);/* 湖に入る所では湖面より下（湖の水面に隠れる） */
+      const yl=Math.min(yc,microHeight(px+nx,pz+nz)+.25),yr=Math.min(yc,microHeight(px-nx,pz-nz)+.25),b=P3.length/3;
+      P3.push(...W([px+nx,yl,pz+nz]),...W([px,yc,pz]),...W([px-nx,yr,pz-nz]));const v=v0+t/12,uw=Math.max(.25,w/12);UV.push(0,v,uw/2,v,uw,v);
+      if(i>0)IX.push(b-3,b,b-2,b-2,b,b+1,b-2,b+1,b-1,b-1,b+1,b+2)}}
+  if(!P3.length&&!LP.length)return;const grp=new T.Group();
+  if(P3.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P3,3));g.setAttribute('uv',new T.Float32BufferAttribute(UV,2));g.setIndex(IX);g.computeVertexNormals();
+    const nm=g.attributes.normal.array;for(let i=0;i<nm.length;i+=3){nm[i]=0;nm[i+1]=1;nm[i+2]=0}const m=new T.Mesh(g,X.clRivMat);m.receiveShadow=true;m.frustumCulled=false;grp.add(m)}
+  if(LP.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(LP,3));g.setAttribute('wa',new T.Float32BufferAttribute(LA,1));g.setIndex(LI);g.computeVertexNormals();const nm=g.attributes.normal.array;for(let i=0;i<nm.length;i+=3){nm[i]=0;nm[i+1]=1;nm[i+2]=0}
+    const m=new T.Mesh(g,X.clLakeMat);m.receiveShadow=true;m.frustumCulled=false;m.renderOrder=3;grp.add(m)}
+  X.clRiv=grp;X.scene.add(grp);CL.rivAt={x:CL.x,z:CL.z}}
 function climbInfraMesh(){const X=R3,T=X.T,s=2/(N*DX),hs=2/((N-1)*DX);if(X.clInfra){X.scene.remove(X.clInfra);X.clInfra.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
   const g=new T.Group();X.clInfra=g;X.scene.add(g);if(!X.clMats)X.clMats={deck:new T.MeshStandardMaterial({color:0xb9b6ae,roughness:.8}),rail:new T.MeshStandardMaterial({color:0x6d7680,roughness:.6}),
-    tube:new T.MeshStandardMaterial({color:0x2a2826,roughness:1,side:T.DoubleSide}),portal:new T.MeshStandardMaterial({color:0xa8a49a,roughness:.9}),light:new T.MeshBasicMaterial({color:0xffe9a8})};
+    tube:new T.MeshStandardMaterial({color:0x2a2826,roughness:1,side:T.DoubleSide}),dam:new T.MeshStandardMaterial({color:new T.Color(0xd2cfc6).convertSRGBToLinear(),roughness:.85}),portal:new T.MeshStandardMaterial({color:0xa8a49a,roughness:.9}),light:new T.MeshBasicMaterial({color:0xffe9a8})};
   const M=X.clMats,W=(wx,y,wz)=>new T.Vector3(toWX(clGX(wx)),y*s,toWX(clGX(wz)));
   const place=(geo,mat,a,b,ya,yb,dy,sc)=>{const p=W(a[0],ya,a[1]),q=W(b[0],yb,b[1]),m=new T.Mesh(geo,mat),mid=p.clone().add(q).multiplyScalar(.5);mid.y+=dy*s;m.position.copy(mid);
     m.scale.set(hs,s,hs);m.lookAt(q.x,q.y+dy*s,q.z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m};
@@ -2032,6 +2099,13 @@ function climbInfraMesh(){const X=R3,T=X.T,s=2/(N*DX),hs=2/((N-1)*DX);if(X.clInf
     place(new T.BoxGeometry(5.4,.5,L),M.deck,a,b,ya,yb,-.25);for(const sd of [-2.6,2.6]){const r=place(new T.BoxGeometry(.12,1.1,L),M.rail,a,b,ya,yb,.55);r.translateX(sd)}
     const n=Math.max(1,Math.floor(L/40));for(let i=1;i<n;i++){const t=i/n,x=o.ax+(o.bx-o.ax)*t,z=o.az+(o.bz-o.az)*t,y=ya+(yb-ya)*t,gnd=microHeight(x,z);if(y-gnd<2)continue;
       const pr=new T.Mesh(new T.BoxGeometry(1.6,y-gnd,1.6),M.rail);pr.scale.set(hs,s,hs);const w=W(x,(y+gnd)/2-.5,z);pr.position.copy(w);pr.castShadow=true;g.add(pr)}}
+  /* ダム（登山中）：通常の3D表示の厚さ55 mの箱の代わりに、歩ける堤頂（堤軸±5 m）と同じ幅10 mのコンクリートの堤体と欄干を描く */
+  for(const o of CLI.near.dams){const L=Math.hypot(o.bx-o.ax,o.bz-o.az)+4,ux=(o.bx-o.ax)/(L-4||1),uz=(o.bz-o.az)/(L-4||1),a=[o.ax-ux*2,o.az-uz*2],b=[o.bx+ux*2,o.bz+uz*2],Hb=Math.min(80,o.H0+8);
+    /* 10 m ごとに区切り、各区間の下端をその地点の地面（2 m 下）まで伸ばす：岸が低い所でも堤体が宙に浮かない */
+    const nseg=Math.max(1,Math.ceil(L/10)),sl=L/nseg;for(let i=0;i<nseg;i++){const t0=i/nseg,t1=(i+1)/nseg,p0=[a[0]+(b[0]-a[0])*t0,a[1]+(b[1]-a[1])*t0],p1=[a[0]+(b[0]-a[0])*t1,a[1]+(b[1]-a[1])*t1];
+      let gmin=Infinity;for(const [f2,sd2] of [[0,-5],[0,5],[.5,0],[1,-5],[1,5]]){const x=p0[0]+(p1[0]-p0[0])*f2-uz*sd2,z=p0[1]+(p1[1]-p0[1])*f2+ux*sd2;gmin=Math.min(gmin,microHeight(x,z,true))}
+      const hh=Math.max(1,Math.min(Hb,o.y+.5-(gmin-2)));place(new T.BoxGeometry(10,hh,sl+.05),M.dam,p0,p1,o.y,o.y,.5-hh/2)}
+    for(const sd of [-4.8,4.8]){const r=place(new T.BoxGeometry(.25,1.1,L),M.rail,a,b,o.y,o.y,1.05);r.translateX(sd)}}
   for(const o of CLI.near.tunnels){const L=Math.hypot(o.bx-o.ax,o.bz-o.az),a=[o.ax,o.az],b=[o.bx,o.bz];
     const arch=new T.CylinderGeometry(3.3,3.3,L,16,1,true,-Math.PI/2,Math.PI);arch.rotateX(-Math.PI/2);place(arch,M.tube,a,b,o.ya,o.yb,0);
     place(new T.BoxGeometry(6.6,.3,L),M.tube,a,b,o.ya,o.yb,-.15);
@@ -2042,7 +2116,8 @@ function climbInfraMesh(){const X=R3,T=X.T,s=2/(N*DX),hs=2/((N-1)*DX);if(X.clInf
 function climbRestSpot(){const x0=Math.round(CL.x/DX),z0=Math.round(CL.z/DX);for(let r=0;r<40;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;
   const x=x0+dx,y=z0+dy;if(x<2||y<2||x>N-3||y>N-3)continue;const c=y*N+x;if(h[c]<=slNow||(on.water&&(lk[c]>.5||acc[c]/(AREA*P.rain)>200))||ice[c]>2)continue;
   let sl=0;for(let j=0;j<8;j++)sl=Math.max(sl,Math.abs(h[c+NB[j]]-h[c])/rd[c]);if(sl<.3)return[x*DX,y*DX]}return[CL.x,CL.z]}
-function climbDamage(v,why){CL.hp=Math.max(0,CL.hp-v);if(why)CL.note=why;if(CL.hp<=0&&!CL.biv)climbBivouac()}
+/* 登頂後（散策中）はゲーム終了扱い：体力は減らない */
+function climbDamage(v,why){if(CL.done){if(why)CL.note=why;return}CL.hp=Math.max(0,CL.hp-v);if(why)CL.note=why;if(CL.hp<=0&&!CL.biv)climbBivouac()}
 /* ---------- 第3段階：時計・昼夜・体力・ビバーク・装備 ----------
    ゲーム内時計は実時間1秒で4分進む（24時間＝実6分）。1日目6:00に出発し、100時間以内の登頂が目標。
    体力0で強制ビバーク：水中・川・急斜面なら近くの安全な平地へ移り（＋1時間）、翌朝6:00（最低6時間後）まで休んで回復する */
@@ -2050,7 +2125,7 @@ const CL_RATE=4/60;
 const clDay=gt=>Math.floor(gt/24)+1,clHM=hh=>{const m=Math.round(hh*60);return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`};
 const clBand=t=>{t=((t%24)+24)%24;return t>=5&&t<9?'朝':t>=9&&t<16?'昼':t>=16&&t<19?'夕':'夜'};
 /* 強制ビバークはその場で行う（登った高さを失わない）。水の中（川・湖）だけは、60 m以内の最寄りの乾いた地点へ上がってから休む */
-function climbBivouac(){const r=microRock(CL.x,CL.z);let extra=0,moved=0;
+function climbBivouac(manual){const r=microRock(CL.x,CL.z);let extra=0,moved=0;
   if(r.water&&!CL.inf){let best=null;for(let rr=2;rr<=60&&!best;rr+=2)for(let k=0;k<24;k++){const a=k/24*Math.PI*2,x=CL.x+Math.cos(a)*rr,z=CL.z+Math.sin(a)*rr;
       if(x<DX||z<DX||x>(N-2)*DX||z>(N-2)*DX)continue;const q=microRock(x,z);if(!q.water&&q.riv<=300){const sl=microSlope(x,z).deg;if(!best||sl<best[2])best=[x,z,sl]}}
     if(best){moved=Math.hypot(best[0]-CL.x,best[1]-CL.z);CL.x=best[0];CL.z=best[1];CL.y=walkHeight(CL.x,CL.z);climbPatch();extra=.25}}
@@ -2058,9 +2133,10 @@ function climbBivouac(){const r=microRock(CL.x,CL.z);let extra=0,moved=0;
   let rec,env;if(comfy){rec=100;env=inf&&inf.k==='tunnel'?'トンネル内（風雨をしのげて快適）':'街道沿い（平らで快適）'}
   else if(r2.water){rec=60;env='水辺（濡れて冷え、疲労が残る）'}else if(r2.glacier||r2.snow){rec=sl>30?65:75;env=sl>30?'雪の急斜面（ツェルトで確保、眠れず疲労が残る）':'雪上・高所（低温のため疲労が残る）'}else if(sl>30){rec=70;env='急斜面（ツェルトで確保、眠れず疲労が残る）'}else if(sl>20){rec=85;env='露出した斜面（眠りが浅く疲労が残る）'}else{rec=100;env='平地（快適）'}
   if(moved)env+=`／水から ${Math.round(moved)} m 上がった`
-  const t0=CL.gt+extra;let t6=Math.floor(t0/24)*24+6;while(t6<t0+6)t6+=24;
-  CL.biv={t:3,to:t6,rec,env};CL.slide=null;CL.bivN++;
-  const m=$('climbmsg');m.hidden=false;m.innerHTML=`<b>強制ビバーク</b><br>${clDay(CL.gt)}日目・一晩休息して回復中…<br>場所：${env}<br>翌 ${clDay(t6)}日目 ${clHM(t6%24)} まで休み、体力 ${rec}% まで回復`;$('clshade').classList.add('on')}
+  /* 強制は最低6時間、手動（自主ビバーク）は最低2時間休んで次の06:00まで。手動では今より体力は下がらない */
+  const t0=CL.gt+extra;let t6=Math.floor(t0/24)*24+6;while(t6<t0+(manual?2:6))t6+=24;
+  CL.biv={t:3,to:t6,rec:manual?Math.max(rec,Math.round(CL.hp)):rec,env};CL.slide=null;if(manual)CL.bivM=(CL.bivM||0)+1;else CL.bivN++;
+  const m=$('climbmsg');m.hidden=false;m.innerHTML=`<b>${manual?'ビバーク':'強制ビバーク'}</b><br>${clDay(CL.gt)}日目・休息して回復中…<br>場所：${env}<br>${clDay(t6)}日目 ${clHM(t6%24)} まで休み、体力 ${CL.biv.rec}% まで回復`;$('clshade').classList.add('on')}
 function climbBivEnd(){const b=CL.biv;CL.gt=b.to;CL.hp=b.rec;CL.biv=null;$('climbmsg').hidden=true;$('clshade').classList.remove('on');CL.note=`朝になった（体力 ${b.rec}%）`}
 /* 装備：アイゼン・ピッケル（雪・氷で限界＋26°・滑りにくい／速さ×0.6、雪以外では×0.48・消耗×1.5）、
    ロープ（雪・岩とも限界＋14°・滑落は6 mで確保／速さ×0.45・消耗×1.6） */
@@ -2080,13 +2156,15 @@ function climbSky(){const X=R3;P.sunT=((CL.gt%24)+24)%24;updateSun();const e=SUN
   if(!X.clMoon){X.clMoon=new X.T.DirectionalLight(0x9bb8eb,0);X.clMoon.position.set(-.35,.8,.45);X.scene.add(X.clMoon,X.clMoon.target)}X.clMoon.intensity=.28*nf;X.clMoon.visible=nf>0;
   if(nf>0){X.fogC.lerp(new X.T.Color(.012,.02,.05),nf);if(X.scene.fog)X.scene.fog.color.copy(X.fogC)}}
 function climbFrame(dt){const X=R3,cam=X.cam,k=drone.keys,s=2/(N*DX),hs=2/((N-1)*DX);
-  if(X.infra)for(const o of X.infra.children)o.visible=!!o.userData.dam;X.bld.visible=false;
+  if(X.clRivTex)X.clRivTex.offset.y-=dt*1.6/12;/* 川の筋模様を下流へ流す（約1.6 m/秒） */
+  if(X.infra)for(const o of X.infra.children)o.visible=false;X.bld.visible=false;
   const rot=((k.KeyE||k.ArrowRight)?1:0)-((k.KeyQ||k.ArrowLeft)?1:0);CL.camYaw+=rot*1.6*dt;
   const f=((k.KeyW||k.ArrowUp)?1:0)-((k.KeyS||k.ArrowDown)?1:0),st=(k.KeyD?1:0)-(k.KeyA?1:0);CL.moving=false;CL.blocked='';
   const here=microRock(CL.x,CL.z),inf=infraAt2(CL.x,CL.z,CL.y),onRoad=!inf&&roadDist(CL.x,CL.z)<3.2;CL.inf=inf;CL.onRoad=onRoad;
-  const A=here.riv,frozen=fz[here.c]>.3||here.snow,inRiver=!inf&&on.water&&A>300&&!frozen&&!here.water;CL.inRiver=inRiver;CL.flow=0;
-  if(!CL.biv)CL.gt+=dt*CL_RATE;climbSky();
-  const slD=microSlope(CL.x,CL.z).deg,LIM=climbLim(here,inf,onRoad,slD),dmul=climbDrainMul(here,inf,onRoad);
+  const A=here.riv,frozen=fz[here.c]>.3||here.snow,rq=rivNear(CL.x,CL.z),inRiver=!inf&&on.water&&!!rq&&rq.d<rq.w/2&&!frozen&&!here.water;/* 川に入ったかは水面の帯の中かどうかで判定 */CL.inRiver=inRiver;CL.flow=0;
+  if(!CL.biv)CL.gt+=dt*CL_RATE;climbSky();/* 登頂後も時刻は進む（夕焼けなどを見られる）。経過時間は登頂時で止める */
+  const swim=here.water==='lake'&&!inf&&walkHeight(CL.x,CL.z)>microHeight(CL.x,CL.z)+.2;/* 泳いでいる間は湖底の斜面で滑落しない */
+  const slD=swim?0:microSlope(CL.x,CL.z).deg,LIM=climbLim(here,inf,onRoad,slD),dmul=climbDrainMul(here,inf,onRoad);
   if(!CL.biv)climbDamage(dt*CL_RATE*.6*dmul);
   if(CL.biv){CL.biv.t-=dt;if(CL.biv.t<=0)climbBivEnd()}
   else if(CL.slide){/* 滑落：最急降下方向へ転げ落ち、緩斜面（19°未満）で止まる */
@@ -2107,7 +2185,7 @@ function climbFrame(dt){const X=R3,cam=X.cam,k=drone.keys,s=2/(N*DX),hs=2/((N-1)
         const ny=walkHeight(nx,nz,CL.y),dd=Math.hypot(nx-CL.x,nz-CL.z),dh=ny-CL.y;if(ny>CL.y)CL.gain+=ny-CL.y;climbDamage((dd/100*.6+Math.max(0,dh)/10+Math.max(0,-dh)/10*.15)*dmul);CL.dist+=dd;CL.x=nx;CL.z=nz;CL.y=ny;CL.moving=dd>0;CL.phase+=dd*2.2;
         const tgt=Math.atan2(ux,-uz);let da=tgt-CL.face;da=Math.atan2(Math.sin(da),Math.cos(da));CL.face+=da*Math.min(1,dt*10);
         /* 低グリップの斜面では、限界の8°手前から滑ることがある */
-        const sd=microSlope(CL.x,CL.z).deg;if(!inf&&!onRoad&&sd>LIM-8&&LIM<40&&Math.random()<dt*.12*(sd-LIM+8)/8*(CL.eq.r?.2:1)*(here.snow&&CL.eq.c?.1:1)){CL.slide={t:0,y0:CL.y};CL.slideN++;CL.note='ザレ場で足を取られた！'}}}
+        const sd=microSlope(CL.x,CL.z).deg;if(!swim&&!inf&&!onRoad&&sd>LIM-8&&LIM<40&&Math.random()<dt*.12*(sd-LIM+8)/8*(CL.eq.r?.2:1)*(here.snow&&CL.eq.c?.1:1)){CL.slide={t:0,y0:CL.y};CL.slideN++;CL.note='ザレ場で足を取られた！'}}}
     /* 川：流れに逆らうと遅く、体力を削り、本流（流域2,000セル超）では下流へ流される。滝では滝壺へ落ちる */
     if(inRiver){CL.flow=Math.min(4,.6+A/2500);climbDamage(dt*(1+CL.flow*.6));
       if(A>2000){const r=rec[here.c];if(r>=0){const tx=(r%N)*DX,tz=((r/N)|0)*DX,dx=tx-CL.x,dz=tz-CL.z,l=Math.hypot(dx,dz)||1;
@@ -2138,7 +2216,7 @@ function climbFrame(dt){const X=R3,cam=X.cam,k=drone.keys,s=2/(N*DX),hs=2/((N-1)
   /* 背後カメラ：地面に潜らないよう視線上の地面より上に保つ。トンネル内は背後近くに寄せ、床と天井の間に置く */
   let dist=inTun?3.2:CL.camDist,pitch=inTun?.12:CL.camPitch;const cp=Math.cos(pitch),sp=Math.sin(pitch),bx=-Math.sin(CL.camYaw)*cp,bz=Math.cos(CL.camYaw)*cp,ty=CL.y+1.5;
   if(!inTun){for(let i=1;i<=8;i++){const d=dist*i/8,gx2=CL.x+bx*d,gz2=CL.z+bz*d;if(walkHeight(gx2,gz2,ty+sp*d)+.6>ty+sp*d){dist=Math.max(1.5,d*.85);break}}}
-  let cx=CL.x+bx*dist,cz=CL.z+bz*dist,cy=ty+sp*dist;if(!inTun)cy=Math.max(cy,walkHeight(cx,cz,cy)+.6);else cy=Math.min(cy,CL.y+2.6);
+  let cx=CL.x+bx*dist,cz=CL.z+bz*dist,cy=ty+sp*dist;if(!inTun){cy=Math.max(cy,walkHeight(cx,cz,cy)+.6);const Lc=lakeAt(cx,cz);if(Lc)cy=Math.max(cy,Lc.lvl+.5)}else cy=Math.min(cy,CL.y+2.6);/* カメラは水中に入れない */
   cam.position.set(toWX(clGX(cx)),cy*s,toWX(clGX(cz)));cam.lookAt(px,ty*s,pz);
   const sc=X.sun.shadow.camera,R=110*hs;if(sc.right!==R){Object.assign(sc,{left:-R,right:R,top:R,bottom:-R,near:0,far:1600*hs});sc.updateProjectionMatrix()}
   X.sun.target.position.set(px,py,pz);X.sun.position.set(px+SUN[0]*800*hs,py+SUN[1]*800*hs,pz+SUN[2]*800*hs);X.sun.target.updateMatrixWorld();
@@ -2150,14 +2228,14 @@ function climbHUD(r,gd){const fx=Math.sin(CL.face),fz=-Math.cos(CL.face),app=Mat
   if(inf)badges.push(inf.k==='bridge'?`橋（${inf.o.name}）`:inf.k==='tunnel'?`トンネル（${inf.o.name}）`:`ダム堤頂（${inf.o.name}）`);else if(CL.onRoad)badges.push('街道');
   if(r.glacier)badges.push('氷河');else if(r.snow)badges.push('積雪');if(!inf){if(r.water==='sea')badges.push('海');else if(r.water==='lake')badges.push('湖');else if(CL.inRiver)badges.push(`川（流速 ${CL.flow.toFixed(1)} m/s）`)}
   if(CL.slide)badges.push('滑落中');if(CL.night>.5)badges.push('夜間');const grip=Math.round((lim-20)/38*100),hp=Math.round(CL.hp),dm=climbDrainMul(r,inf,CL.onRoad),hc=hp<25?'#ff5a4a':hp<50?'#ffae3a':'#6fe07a',hw=(CL.inRiver||r.water||dm>=1.9)?' <span style="color:#ff8a7a">⚠消耗大</span>':'';
-  const eh=CL.gt-6,over=eh>100;
-  $('climbhud').innerHTML=`<div><b>${clDay(CL.gt)}日目・${clBand(CL.gt)} ${clHM(((CL.gt%24)+24)%24)}</b>　経過 <b style="color:${over?'#ff8a7a':'#fff'}">${clHM(eh)}</b> / 100:00　${CL.eq.c?'<span class="clb">アイゼン</span>':''}${CL.eq.r?'<span class="clb">ロープ</span>':''}</div><div><b>標高 ${Math.round(CL.y).toLocaleString()} m</b>　山頂まで ${(gd/1000).toFixed(2)} km・あと ${Math.max(0,Math.round(h[CL.goal.c]-CL.y)).toLocaleString()} m</div>
+  const eh=(CL.done&&CL.doneAt!=null?CL.doneAt:CL.gt)-6,over=eh>100;
+  $('climbhud').innerHTML=`<div><b>${clDay(CL.gt)}日目・${clBand(CL.gt)} ${clHM(((CL.gt%24)+24)%24)}</b>　経過 <b style="color:${over?'#ff8a7a':'#fff'}">${clHM(eh)}</b> / 100:00　${CL.done?'<span class="clb" style="background:#2e7d4f">登頂済・散策中（経過時間停止）</span>':''}${CL.eq.c?'<span class="clb">アイゼン</span>':''}${CL.eq.r?'<span class="clb">ロープ</span>':''}</div><div><b>標高 ${Math.round(CL.y).toLocaleString()} m</b>　山頂まで ${(gd/1000).toFixed(2)} km・あと ${Math.max(0,Math.round(h[CL.goal.c]-CL.y)).toLocaleString()} m</div>
   <div>体力 <span class="clhp"><span style="width:${hp}%;background:${hc}"></span></span> ${hp}%${hw}　足元 <i style="background:${r.snow?'#f4f6fa':inf?'#b9b6ae':ROCKS[r.rk].c}"></i>${inf?(inf.k==='tunnel'?'トンネル床':'コンクリート'):CL.onRoad?'街道':r.name}　グリップ ${grip}%（限界 ${Math.round(lim)}°）　斜度 <b style="color:${col}">${Math.round(app)}°</b></div>
   <div>歩行 ${(CL.dist/1000).toFixed(2)} km・獲得標高 ${Math.round(CL.gain).toLocaleString()} m・滑落 ${CL.slideN}・川流し ${CL.rivN}・ビバーク ${CL.bivN}　速度 ×${CL.spd}${badges.length?'　'+badges.map(b=>`<span class="clb">${b}</span>`).join(''):''}</div>
   ${CL.biv?`<div class="clwarn">強制ビバーク中…</div>`:CL.blocked?`<div class="clwarn">${CL.blocked}</div>`:CL.note&&performance.now()-(CL.noteT||0)<1?'':''}${CL.note?`<div class="clnote">${CL.note}</div>`:''}`;
   if(CL.note&&!CL.noteT)CL.noteT=performance.now();if(CL.noteT&&performance.now()-CL.noteT>3000){CL.note='';CL.noteT=0}}
-function climbClear(){const eh=CL.gt-6,ok=eh<=100,m=$('climbmsg');m.hidden=false;
-  m.innerHTML=`<b>登頂！</b><br>標高 ${Math.round(h[CL.goal.c]).toLocaleString()} m・${clDay(CL.gt)}日目 ${clHM(((CL.gt%24)+24)%24)}<br>経過 ${clHM(eh)}（目標100:00 ${ok?'<span style="color:#8ff09a">達成</span>':'<span style="color:#ff9a8a">超過</span>'}）<br>ビバーク ${CL.bivN}回・滑落 ${CL.slideN}回・川流し ${CL.rivN}回<br>総移動距離 ${(CL.dist/1000).toFixed(2)} km・獲得標高 ${Math.round(CL.gain).toLocaleString()} m<br><button type="button" id="clfree">散策を続ける</button> <button type="button" id="clend2">登山を終了</button>`;$('clend2').onclick=endClimb;$('clfree').onclick=()=>{m.hidden=true}}
+function climbClear(){CL.doneAt=CL.gt;const eh=CL.gt-6,ok=eh<=100,m=$('climbmsg');m.hidden=false;
+  m.innerHTML=`<b>登頂！</b><br>標高 ${Math.round(h[CL.goal.c]).toLocaleString()} m・${clDay(CL.gt)}日目 ${clHM(((CL.gt%24)+24)%24)}<br>経過 ${clHM(eh)}（目標100:00 ${ok?'<span style="color:#8ff09a">達成</span>':'<span style="color:#ff9a8a">超過</span>'}）<br>ビバーク ${CL.bivN}回（自主 ${CL.bivM||0}回）・滑落 ${CL.slideN}回・川流し ${CL.rivN}回<br>総移動距離 ${(CL.dist/1000).toFixed(2)} km・獲得標高 ${Math.round(CL.gain).toLocaleString()} m<br><button type="button" id="clfree">散策を続ける</button> <button type="button" id="clend2">登山を終了</button>`;$('clend2').onclick=askEndClimb;$('clfree').onclick=()=>{m.hidden=true;CL.note='散策中（経過時間と体力は止まり、時刻は進みます）'}}
 function climbMapClick(gx,gy){if(CL.dist>50){smsg('歩き始めた後はスタート地点を変えられません');return}const x=Math.max(1,Math.min(N-2,Math.floor(gx))),y=Math.max(1,Math.min(N-2,Math.floor(gy))),c=y*N+x;
   if(h[c]<=slNow||(on.water&&lk[c]>.5)){smsg('スタート地点は陸地を選んでください');return}
   CL.x=x*DX;CL.z=y*DX;CL.start={x:CL.x,z:CL.z};CL.trail=[[CL.x,CL.z]];CL.dist=0;CL.gain=0;CL.t0=performance.now();climbPatch();CL.y=microHeight(CL.x,CL.z);drawMap()}
