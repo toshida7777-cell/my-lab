@@ -234,7 +234,8 @@
   .thumb .chip {
     position: absolute; top: 10px; left: 10px; z-index: 2; font-size: .64rem; letter-spacing: .12em;
     padding: 2px 8px; border-radius: 3px; color: var(--accent);
-    background: color-mix(in srgb, var(--bg) 80%, transparent); border: 1px solid var(--border-hi);
+    background: color-mix(in srgb, var(--bg) 90%, transparent); border: 1px solid var(--border-hi);
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
   }
   /* NO SIGNAL フォールバック（img が読めないときに見える下層SVG） */
   .nosig .bg { fill: var(--bg-2); }
@@ -243,6 +244,16 @@
   .nosig .acf { fill: var(--accent); }
   .nosig .tx { fill: var(--muted); font-family: ui-monospace, Consolas, monospace; letter-spacing: .18em; }
 
+  /* 更新日チップ（サムネイル右上） */
+  .thumb .updated {
+    position: absolute; top: 10px; right: 10px; z-index: 2; font-size: .64rem; letter-spacing: .08em;
+    padding: 2px 8px; border-radius: 3px; color: var(--emerald);
+    background: color-mix(in srgb, var(--bg) 90%, transparent); border: 1px solid var(--border-hi);
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  }
+  .thumb .updated .k { color: var(--dim); margin-right: 6px; }
+  .work-meta .file .upd { color: var(--emerald); margin-left: 12px; white-space: nowrap; }
+  .work-meta .file .upd .k { color: var(--dim); margin-right: 6px; }
   .card-body { display: flex; flex-direction: column; flex: 1; padding: 18px 20px 20px; }
   .card-id { font-size: .68rem; color: var(--dim); letter-spacing: .14em; margin-bottom: 4px; }
   .card h3 { margin: 0 0 8px; font-size: 1.06rem; line-height: 1.5; }
@@ -444,6 +455,8 @@
           </svg>
           <img src="./assets/thumb-kyushu.png" style="object-position: left top" alt="九州自動車道 交通流シミュレーターの画面" loading="lazy" onerror="this.style.display='none'">
           <span class="chip mono">EXP-01</span>
+          <!-- 更新日: 更新したら datetime と表示の両方を書き換え -->
+          <time class="updated mono" datetime="2026-12-12"><span class="k">UPDATED</span>2026.12.12</time>
         </div>
         <div class="card-body">
           <div class="card-id mono">TRAFFIC FLOW / LANE CHOICE</div>
@@ -478,6 +491,8 @@
           </svg>
           <img src="./assets/thumb-running.png" style="object-position: center top" alt="ランニングトレーニング シミュレーターの画面" loading="lazy" onerror="this.style.display='none'">
           <span class="chip mono">EXP-02</span>
+          <!-- 更新日: 更新したら datetime と表示の両方を書き換え -->
+          <time class="updated mono" datetime="2026-12-13"><span class="k">UPDATED</span>2026.12.13</time>
         </div>
         <div class="card-body">
           <div class="card-id mono">TRAINING LOAD / FATIGUE MODEL</div>
@@ -512,6 +527,8 @@
           </svg>
           <img src="./assets/thumb-mountain.png" alt="隆起と浸食シミュレーターの画面" loading="lazy" onerror="this.style.display='none'">
           <span class="chip mono">EXP-03</span>
+          <!-- 更新日: 更新したら datetime と表示の両方を書き換え -->
+          <time class="updated mono" datetime="2026-12-19"><span class="k">UPDATED</span>2026.12.19</time>
         </div>
         <div class="card-body">
           <div class="card-id mono">UPLIFT / EROSION / RELIEF MAP</div>
@@ -547,6 +564,8 @@
           </svg>
           <img src="./assets/thumb-pinball.png" style="object-position: center 22%" alt="NEBULA PINBALL DX の盤面" loading="lazy" onerror="this.style.display='none'">
           <span class="chip mono">EXP-04</span>
+          <!-- 更新日: 更新したら datetime と表示の両方を書き換え -->
+          <time class="updated mono" datetime="2026-12-13"><span class="k">UPDATED</span>2026.12.13</time>
         </div>
         <div class="card-body">
           <div class="card-id mono">PINBALL / 960Hz PHYSICS / MULTIBALL</div>
@@ -613,7 +632,8 @@
           </svg>
 
           <div class="work-meta">
-            <div class="file mono">ARCHIVE://novels/2047/2047.md</div>
+            <!-- 更新日: 更新したら datetime と表示の両方を書き換え -->
+            <div class="file mono">ARCHIVE://novels/2047/2047.md<time class="upd" datetime="2026-12-11"><span class="k">UPDATED</span>2026.12.11</time></div>
             <div class="work-title">
               <h3>『2047年』</h3>
               <span class="genre mono">近未来SF小説 ／ 全8章＋プロローグ・エピローグ</span>
