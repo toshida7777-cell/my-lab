@@ -35,6 +35,17 @@ figcaption{font-size:13px;color:var(--sub);padding-top:6px;display:flex;flex-wra
 body.pfs-on{overflow:hidden}
 .fsexit{position:absolute;top:8px;right:8px;z-index:3;min-height:40px;padding:0 12px;font-size:14px;background:rgb(0 0 0/.55);color:#fff;border:1px solid rgb(255 255 255/.45);touch-action:manipulation}
 .fsexit[hidden]{display:none}
+.climbhud{position:absolute;left:8px;top:8px;right:8px;z-index:3;font-size:12.5px;line-height:1.55;color:#fff;background:rgb(0 0 0/.5);padding:6px 10px;border-radius:4px;pointer-events:none;font-variant-numeric:tabular-nums}
+.climbhud[hidden],.climbmsg[hidden],.clpad[hidden]{display:none}.climbhud i{display:inline-block;width:11px;height:11px;border:1px solid #fff;vertical-align:-1px;margin-right:4px}
+.climbhud .clhp{display:inline-block;width:90px;height:8px;background:rgb(255 255 255/.25);border-radius:4px;vertical-align:1px;overflow:hidden}.climbhud .clhp span{display:block;height:100%}
+.climbhud .clnote{color:#ffe08a;font-weight:600}
+.climbhud .clb{display:inline-block;padding:0 6px;margin-right:4px;border-radius:3px;background:#2f6fb0}.climbhud .clwarn{color:#ffb0a8;font-weight:600}
+.climbmsg{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:4;background:rgb(10 20 30/.85);color:#fff;padding:16px 26px;border-radius:6px;text-align:center;line-height:1.8;font-size:15px}
+.climbmsg b{font-size:22px;color:#ffd36b}.climbmsg button{margin-top:8px}
+.clpad{position:absolute;right:8px;bottom:8px;z-index:3;display:flex;gap:6px}.clpad button{min-height:42px;padding:0 12px;background:rgb(0 0 0/.5);color:#fff;border:1px solid rgb(255 255 255/.45)}
+.b3.climbing .dpad{right:auto}
+.clpad{flex-wrap:wrap;justify-content:flex-end;max-width:46%;gap:4px}.clpad button{min-height:34px!important;padding:0 8px!important;font-size:12px}.clpad button.on{background:rgb(200 50 30/.8)}
+.clshade{position:absolute;inset:0;z-index:3;background:#000;opacity:0;pointer-events:none;transition:opacity .8s}.clshade.on{opacity:.82}
 .b3.fs-on .hud{max-width:calc(100% - 190px)}
 .hud,.keyhelp{position:absolute;left:8px;background:rgb(0 0 0/.55);color:#fff;font-size:13px;padding:4px 8px;pointer-events:none;font-variant-numeric:tabular-nums;line-height:1.45}
 .hud{top:8px}.keyhelp{bottom:8px;right:8px}
@@ -51,6 +62,8 @@ body.pfs-on{overflow:hidden}
 .box,.dpad,.mtools{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .b3btn{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .b3btn button.fire{background:var(--red);color:#fff;border-color:var(--red)}.b3btn button{min-height:36px;font-size:13px;padding:4px 10px}
+.curinfo{font-size:13.5px;margin-top:10px;padding:6px 12px;border:1px solid var(--line);border-radius:4px;color:var(--sub);font-variant-numeric:tabular-nums;min-height:1.5em;line-height:1.6}
+.curinfo b{color:var(--ink);font-weight:600}
 .infobar{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;margin-top:12px;padding:8px 12px;border:1px solid var(--line);background:var(--chip);font-variant-numeric:tabular-nums;border-radius:4px}
 .plabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .plabels span{position:absolute;transform:translate(-50%,-100%);color:#fff;font-size:12px;font-weight:700;white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000;padding-bottom:4px}
@@ -126,15 +139,16 @@ details{font-size:14px;color:var(--sub)}details summary{cursor:pointer;min-heigh
       <figure class="view">
         <div class="box b3"><canvas id="v3"></canvas><div class="msg" id="msg3">3D表示用のライブラリを読み込めませんでした。平面図と断面図は使えます。</div>
           <div class="plabels" id="plabels"></div>
-          <div class="hud" id="hud" hidden></div><button type="button" class="fsexit" id="fsexit" hidden>✕ 全画面を終了</button>
+          <div class="hud" id="hud" hidden></div><button type="button" class="fsexit" id="fsexit" hidden>✕ 全画面を終了</button><div class="climbhud" id="climbhud" hidden></div><div class="climbmsg" id="climbmsg" hidden></div><div class="clshade" id="clshade"></div><div class="clpad" id="clpad" hidden><button type="button" id="cleq">アイゼン 外す</button><button type="button" id="clrope">ロープ なし</button><button type="button" id="cllamp">ライト 自動</button><button type="button" id="clspd">速度 ×1</button><button type="button" id="clexit">登山終了</button></div>
           <div class="keyhelp" id="keyhelp" hidden>↑↓ 前進・後退　←→ 旋回　A/D 横移動　Space 上昇　Shift 下降　ドラッグ 視線　ホイール 速度　Esc 終了</div>
           <div class="dpad" id="dpad" hidden>
             <div class="dp-move"><button type="button" data-k="KeyA">◁<small>横</small></button><button type="button" data-k="ArrowUp">▲<small>前進</small></button><button type="button" data-k="KeyD">▷<small>横</small></button><button type="button" data-k="ArrowLeft">↺<small>旋回</small></button><button type="button" data-k="ArrowDown">▼<small>後退</small></button><button type="button" data-k="ArrowRight">↻<small>旋回</small></button></div>
             <div class="dp-alt"><button type="button" data-k="Space">上昇</button><button type="button" data-sp="1.25">速＋</button><button type="button" data-k="ShiftLeft">下降</button><button type="button" data-sp="0.8">速−</button><button type="button" class="wide" id="dpexit">ドローン終了</button></div>
           </div></div>
-        <figcaption><span id="v3help">3D　ドラッグで回転・ホイールで拡大</span><span class="b3btn"><button type="button" id="dronebtn">ドローン視点</button><button type="button" id="fsbtn">全画面</button></span></figcaption>
+        <figcaption><span id="v3help">3D　ドラッグで回転・ホイールで拡大</span><span class="b3btn"><button type="button" id="dronebtn">ドローン視点</button><button type="button" id="climbbtn">登山ゲーム</button><button type="button" id="fsbtn">全画面</button></span></figcaption>
       </figure>
     </div>
+    <div class="curinfo" id="curinfo">カーソル地点：平面図または3Dにカーソルを置く（タッチする）と、その地点の標高と地質を表示します</div>
     <div class="infobar" id="stats"></div>
     <div class="sec">
       <div class="sechead">
@@ -191,6 +205,7 @@ details{font-size:14px;color:var(--sub)}details summary{cursor:pointer;min-heigh
       <div class="sub">雲（リアル表示のとき）</div>
       <div class="chips" id="clouds"></div>
       <div class="rng"><span>水蒸気量</span><input type="range" id="cq" min="0" max="1" step="0.05" value="0.5"><output id="cqo"></output></div>
+      <div class="rng"><span>太陽（朝・昼・夕）</span><input type="range" id="sunT" min="6" max="18" step="0.25" value="12"><output id="sunTo"></output></div>
       <div class="rng"><span>速度</span><input type="range" id="speed" min="0" max="7" step="1" value="4"><output id="speedo"></output></div>
       <div class="sub">リセット時の初期地形</div>
       <div class="chips" id="inits"></div>
@@ -245,7 +260,7 @@ const CLOUDS=[{id:'none',n:'なし',s:'雲を出さない'},{id:'sea',n:'雲海'
 const VIEWS=[{id:'rrim',n:'赤色立体'},{id:'geo',n:'地質図'},{id:'tint',n:'段彩＋赤'},{id:'real',n:'リアル'}];
 const INITS=[{id:'hills',n:'丘陵'},{id:'mount',n:'山地（ノイズ）'},{id:'plain',n:'平原'},{id:'sand',n:'砂原'}];
 
-const P={fst:.35,up:1,rain:1,ela:1100,wdir:270,speed:4,view:'real',rivers:false,auto:true,exag:1,cloud:'none',cq:.5,contour:false,peaks:false,secY:N>>1,init:'hills',armed:'fault',mode:'once',escale:.001};
+const P={fst:.35,up:1,rain:1,ela:1100,wdir:270,speed:4,view:'real',rivers:true,auto:false,exag:1,cloud:'none',cq:.5,sunT:12,contour:true,peaks:true,secY:N>>1,init:'hills',armed:'fault',mode:'once',escale:.001};
 const on={water:true,ice:false,wind:false,frost:true,aval:true};
 const RW={perm:true,oro:false,cycle:false,iso:false,chem:false,slide:false,civ:false};const LU=new Uint8Array(NN);let civInfo='',civSites=[];let slideCount=0,slideLast=0;let elaNow=1100,slNow=0,coldNow=0;
 const G={mode:'tilt',a:4,b:5};
@@ -344,11 +359,11 @@ function init(kind){
     else{h[c]=(8+12*n)*tp;sed[c]=7*tp;h[c]+=sed[c]}
     if(border[c]){h[c]=0;sed[c]=0}}
   for(let it=0;it<4;it++){route();for(let c=0;c<NN;c++)if(!border[c]&&hf[c]>h[c])h[c]=hf[c]}route();
-  t=0;events=[];marks=[];for(const z of sources){z.acc=0;z.k=0}dirty=true;
+  t=0;events=[];marks=[];for(const z of sources){z.acc=0;z.k=0}dams=[];roads=[];siteKey='';DAMC.fill(0);rasterRoads();glofCount=0;dirty=true;
 }
 
 /* ---------- routing (priority-flood + D8) ---------- */
-const gw=new Float32Array(NN);let springN=0;
+const gw=new Float32Array(NN),KDRY=new Uint8Array(NN);let springN=0,ponorN=0,karstSpr=0,PON=[],KSP=[];
 const hk=new Float64Array(NN),hi=new Int32Array(NN);let hn=0;
 function hpush(i,k){let p=hn++;while(p>0){const pp=(p-1)>>1;if(hk[pp]<=k)break;hk[p]=hk[pp];hi[p]=hi[pp];p=pp}hk[p]=k;hi[p]=i}
 function hpop(){const r=hi[0],k=hk[--hn],i=hi[hn];let p=0;for(;;){let c=2*p+1;if(c>=hn)break;if(c+1<hn&&hk[c+1]<hk[c])c++;if(hk[c]>=k)break;hk[p]=hk[c];hi[p]=hi[c];p=c}hk[p]=k;hi[p]=i;return r}
@@ -362,29 +377,40 @@ function route(){
   for(let c=0;c<NN;c++){rec[c]=-1;if(border[c])continue;let bs=0;
     for(let j=0;j<8;j++){const n=c+NB[j],s=(hf[c]-hf[n])/ND[j];if(s>bs){bs=s;rec[c]=n;rd[c]=ND[j]}}}
   for(let c=0;c<NN;c++)lk[c]=hf[c]-h[c];
-  springN=0;
-  if(!RW.perm){for(let c=0;c<NN;c++)acc[c]=AREA*P.rain*RF[c];
+  springN=0;ponorN=0;karstSpr=0;const pc=[],kc=[];
+  /* カルスト：石灰岩（堆積物2 m未満）の浅い凹地は水を溜めない乾いたくぼ地（ドリーネ）とし、流れ込んだ水を地下へ吸い込む */
+  const karst=RW.perm||RW.chem;KDRY.fill(0);
+  if(karst)for(let c=0;c<NN;c++)if(lk[c]>.01&&lk[c]<30&&RK[c]===3&&sed[c]<2&&!border[c]){KDRY[c]=1;lk[c]=0}
+  resMask();
+  if(!RW.perm&&!karst){for(let c=0;c<NN;c++)acc[c]=AREA*P.rain*RF[c];
     for(let i=NN-1;i>=0;i--){const c=order[i],r=rec[c];if(r>=0)acc[r]+=acc[c]}return}
-  /* 浸透：岩石・土壌ごとに雨の一部が地下へ。凍結地盤は染みこまない。地下水は同じ流路で下流へ運ばれ、
-     透水性の低い岩・平坦地・湖で湧き出す */
+  /* 浸透：岩石・土壌ごとに雨の一部が地下へ（浸透・湧水がオフでカルストだけのときは石灰岩だけ）。凍結地盤は染みこまない。
+     地下水は同じ流路で下流へ運ばれ、透水性の低い岩・平坦地・湖で湧き出す */
   for(let c=0;c<NN;c++){const w=AREA*P.rain*RF[c];if(border[c]){acc[c]=w;gw[c]=0;continue}
-    const inf=PMR[RK[c]]*(1-fz[c]);acc[c]=w*(1-inf);gw[c]=w*inf}
-  const big=AREA*P.rain*30;
+    const inf=(RW.perm||RK[c]===3?PMR[RK[c]]:0)*(1-fz[c]);acc[c]=w*(1-inf);gw[c]=w*inf}
+  const big=AREA*P.rain*30,ar=AREA*P.rain;
   for(let i=NN-1;i>=0;i--){const c=order[i],r=rec[c];
+    if(karst&&!border[c]&&RK[c]===3&&sed[c]<2){
+      if(KDRY[c]){gw[c]+=acc[c]*.9;acc[c]*=.1}
+      /* 吸込穴（ポノール）：石灰岩上で川になった流れの大部分を地下へ引き込む。下流は涸れ谷になる */
+      else if(acc[c]>ar*150){const take=acc[c]*.85;acc[c]-=take;gw[c]+=take;if(take>ar*500)pc.push([take,c])}}
     if(gw[c]>0){let rr;if(border[c]||lk[c]>.01)rr=1;else{rr=RELR[RK[c]];if(r>=0&&(hf[c]-hf[r])/rd[c]<.02)rr+=.04}
-      const d=gw[c]*Math.min(1,rr);if(d>big&&d>acc[c])springN++;acc[c]+=d;gw[c]-=d}
+      const d=gw[c]*Math.min(1,rr);if(d>big&&d>acc[c]){springN++;if(karst&&RK[c]!==3&&PMR[RK[c]]<=.4&&d>ar*300){for(let j=0;j<8;j++){const n=c+NB[j];if(n>=0&&n<NN&&RK[n]===3){kc.push([d,c]);break}}}}acc[c]+=d;gw[c]-=d}
     if(r>=0){acc[r]+=acc[c];gw[r]+=gw[c]}}
+  /* 吸込穴とカルスト湧水は、近いものをまとめて大きい順に数える（地図の端の近くは除く） */
+  const dedup=a=>{a.sort((p,q)=>q[0]-p[0]);const o=[],sp=Math.round(30*Math.sqrt(AF)),M=Math.round(10*AF);for(const[,c]of a){if(o.length>=M)break;const x=c%N,y=(c/N)|0;if(x<10||y<10||x>N-11||y>N-11)continue;if(o.some(q=>Math.abs(q%N-x)<sp&&Math.abs(((q/N)|0)-y)<sp))continue;o.push(c)}return o};
+  PON=dedup(pc);KSP=dedup(kc);ponorN=PON.length;karstSpr=KSP.length;
 }
 
 /* ---------- processes ---------- */
 function fluvial(){
   const Kb=1e-5*DT;
-  for(let i=0;i<NN;i++){const c=order[i],r=rec[c];er[c]=0;if(r<0||lk[c]>.01||ice[c]>3||h[c]<=h[r])continue;
+  for(let i=0;i<NN;i++){const c=order[i],r=rec[c];er[c]=0;if(r<0||lk[c]>.01||ice[c]>3||h[c]<=h[r]||DAMC[c])continue;
     const F=Kb*ROCKS[RK[c]].kf*(1-.85*fz[c])*Math.sqrt(acc[c])/rd[c],nh=(h[c]+F*h[r])/(1+F);er[c]=h[c]-nh;h[c]=nh;strip(c,er[c])}
   Qs.fill(0);
   for(let i=NN-1;i>=0;i--){const c=order[i],r=rec[c];Qs[c]+=er[c]*AREA;if(r<0)continue;
     const room=lk[c]>.01?hf[c]-h[c]:0;
-    if(room>.01){const d=Math.min(Qs[c]/AREA,room);h[c]+=d;sed[c]+=d;Qs[c]-=d*AREA}
+    if(room>.01){const d=RES[c]?Math.min(Qs[c]/AREA*.15,room,1.5):Math.min(Qs[c]/AREA,room);h[c]+=d;sed[c]+=d;Qs[c]-=d*AREA}
     else if((h[c]-h[r])/rd[c]<.004){const d=Math.min(Qs[c]/AREA*.08,.5);h[c]+=d;sed[c]+=d;Qs[c]-=d*AREA}
     Qs[r]+=Qs[c]}
 }
@@ -396,11 +422,11 @@ function glacial(){
   for(let it=0;it<4;it++)for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const c=y*N+x;let s=h[c]+ice[c];
     for(let j=0;j<8;j++){const n=c+NB[j];if(ice[n]<5||h[c]<h[n]-5)continue;const s2=h[n]+ice[n]-25*ND[j]/DX;if(s2>s){ice[c]=s2-h[c];s=s2}}}
   eg.fill(0);
-  for(let c=0;c<NN;c++){if(ice[c]<3||border[c])continue;const r=rec[c];
+  for(let c=0;c<NN;c++){if(ice[c]<3||border[c]||DAMC[c])continue;const r=rec[c];
     const Ss=r>=0?Math.max(0,(h[c]+ice[c]-h[r]-ice[r])/rd[c]):0;
     const e=Math.min(4,4e-5*DT*ROCKS[RK[c]].kg*ice[c]*(Math.min(Ss,1)+.03));h[c]-=e;strip(c,e);eg[c]=e}
   for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const c=y*N+x;if(ice[c]<8)continue;
-    for(let j=0;j<8;j++){const n=c+NB[j];if(ice[n]>=3||border[n]||h[n]<h[c]+ice[c]*.3)continue;
+    for(let j=0;j<8;j++){const n=c+NB[j];if(ice[n]>=3||border[n]||DAMC[n]||h[n]<h[c]+ice[c]*.3)continue;
       const e=Math.min(3,(.3+eg[c]*.5)*ROCKS[RK[n]].kg);h[n]-=e;strip(n,e);eg[c]+=e*.5}}
   Qs.fill(0);
   for(let i=NN-1;i>=0;i--){const c=order[i],r=rec[c];Qs[c]+=eg[c]*AREA;if(r<0)continue;
@@ -411,7 +437,7 @@ function wind(){
   const to=(P.wdir+180)*Math.PI/180,tx=Math.sin(to),ty=-Math.cos(to);
   const ux=Math.round(tx),uy=Math.round(ty),ox=Math.round(tx*3),oy=Math.round(ty*3),dl=(ux&&uy)?DX*SQ2:DX,M=N-2;
   const shadow=(x,y)=>{const c=h[y*N+x];for(let k=1;k<=6;k++){const sx=x-ux*k,sy=y-uy*k;if(sx<0||sy<0||sx>=N||sy>=N)return false;if(h[sy*N+sx]-c>.045*k*dl)return true}return false};
-  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const c=y*N+x;if(sed[c]>1)continue;
+  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const c=y*N+x;if(sed[c]>1||DAMC[c])continue;
     const sw=(h[c]-h[c-uy*N-ux])/dl;if(sw<-.05||h[c]<3)continue;
     const e=Math.min(3,6e-4*DT*ROCKS[RK[c]].kw*(.02+Math.max(0,sw)*4));h[c]-=e;strip(c,e);h[c]+=e*.3;sed[c]+=e*.3}
   for(let it=0;it<NN*.4;it++){const x=1+((Math.random()*M)|0),y=1+((Math.random()*M)|0),c=y*N+x;
@@ -434,7 +460,7 @@ function avalanche(){
     if(r<0)continue;
     const S=(h[c]-h[r])/rd[c];
     if(ice[c]>=3)aS[c]=0;
-    else if(S>.45&&aS[c]>0){const e=Math.min(3,.3*Math.sqrt(aS[c]/AREA)*(Math.min(S,1.5)-.45)*ROCKS[RK[c]].kg);h[c]-=e;strip(c,e);aQ[c]+=e*AREA}
+    else if(S>.45&&aS[c]>0&&!DAMC[c]){const e=Math.min(3,.3*Math.sqrt(aS[c]/AREA)*(Math.min(S,1.5)-.45)*ROCKS[RK[c]].kg);h[c]-=e;strip(c,e);aQ[c]+=e*AREA}
     else if(S<.2&&aQ[c]>0){const d=Math.min(aQ[c]/AREA,4);h[c]+=d;sed[c]+=d;aQ[c]-=d*AREA;if(S<.1)aS[c]=0}
     aS[r]+=aS[c];aQ[r]+=aQ[c]}
 }
@@ -446,7 +472,7 @@ function diffuse(){
   for(let c=0;c<NN;c++){const d=dh[c];if(d<0){h[c]+=d;strip(c,-d)}else if(d>0){h[c]+=d;sed[c]+=d}}
 }
 function thermal(){
-  for(let pass=0;pass<2;pass++)for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const c=y*N+x;let best=-1,bs=0,bd=0;
+  for(let pass=0;pass<2;pass++)for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const c=y*N+x;if(DAMC[c])continue;let best=-1,bs=0,bd=0;
     for(let j=0;j<8;j++){const n=c+NB[j],s=(h[c]-h[n])/ND[j];if(s>bs){bs=s;best=n;bd=ND[j]}}
     if(best<0)continue;const sc=ROCKS[RK[c]].sc*(1+1.3*fz[c]);
     if(bs>sc){const dz=(bs-sc)*bd*.25;h[c]-=dz;strip(c,dz);h[best]+=dz;sed[best]+=dz}}
@@ -521,10 +547,10 @@ function drawStrike(ctx,s,cx,cy,nx,ny,dir,alpha){const dp=devicePixelRatio,tx=-n
   ctx.restore()}
 function drawSegs(ctx,segs,s){for(const g of segs){const h2=g.len/2,sx=-g.ny,sy=g.nx;ctx.moveTo((g.x-sx*h2+.5)*s,(g.y-sy*h2+.5)*s);ctx.lineTo((g.x+sx*h2+.5)*s,(g.y+sy*h2+.5)*s)}}
 const UNDO=[],UNDO_MAX=10;
-function snapshot(){return{h:h.slice(),U:U.slice(),lava:lava.slice(),sed:sed.slice(),lr:lavaRock.slice(),t,ev:events.map(e=>[e,e.left]),mk:marks.map(m=>({...m})),sc:slideCount}}
+function snapshot(){return{h:h.slice(),U:U.slice(),lava:lava.slice(),sed:sed.slice(),lr:lavaRock.slice(),t,ev:events.map(e=>[e,e.left]),mk:marks.map(m=>({...m})),sc:slideCount,dm:dams.map(d=>({...d,cells:[...d.cells],s:[...d.s]})),gc:glofCount}}
 function updUndo(){const b=document.getElementById('undob'),mb=document.getElementById('mundo');if(mb)mb.disabled=!UNDO.length;if(!b)return;b.disabled=!UNDO.length;b.textContent=UNDO.length?`単発イベントを元に戻す（${UNDO.length}）`:'単発イベントを元に戻す'}
 function undoEvent(){const q=UNDO.pop();if(!q)return false;
-  h.set(q.h);U.set(q.U);lava.set(q.lava);sed.set(q.sed);lavaRock.set(q.lr);t=q.t;events=q.ev.map(([e,l])=>{e.left=l;return e});marks=q.mk;slideCount=q.sc;
+  h.set(q.h);U.set(q.U);lava.set(q.lava);sed.set(q.sed);lavaRock.set(q.lr);t=q.t;events=q.ev.map(([e,l])=>{e.left=l;return e});marks=q.mk;slideCount=q.sc;dams=q.dm||[];damRaster();siteKey='';glofCount=q.gc||0;
   ice.fill(0);climate();computeRock();route();if(RW.civ)civilization();dirty=true;updUndo();return true}
 /* 隕石衝突のパラメーター（乱数の種から決める。プレビューと発動で同じ値）
    直径30〜400 m（対数一様）、入射角は sin2θ 分布（45°が最も多い、10°以上）、進行方向はランダム。
@@ -623,8 +649,47 @@ function climate(){
   if(RW.cycle){const f=(t%1e5)/1e5;coldNow=f<.9?f/.9:(1-f)/.1}else coldNow=0;
   elaNow=P.ela-900*coldNow;slNow=-120*coldNow;
 }
+/* ドリーネ：決定論的な乱数で溶食中心（吸込点）を散らし、石灰岩の溶食をその周りで強める（半径約75〜200 m、群れはfbmで濃淡） */
+let DOL=null;
+function dolines(){if(DOL)return DOL;DOL=new Float32Array(NN);const G=9;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const gi=Math.floor(x/G),gj=Math.floor(y/G);let m=0;
+    for(let j=gj-1;j<=gj+1;j++)for(let i=gi-1;i<=gi+1;i++){const a=hash(i,j,64);if(a<.25)continue;const cx=(i+hash(i,j,61))*G,cy=(j+hash(i,j,62))*G,r=1.5+2.5*hash(i,j,63),d=Math.hypot(x-cx,y-cy);
+      const v=(.5+a)*Math.exp(-((d/r)**2));if(v>m)m=v}
+    DOL[y*N+x]=m*(.6+.8*fbm(x/40,y/40,65))}return DOL}
+function karstSolution(scale){const D=dolines();
+  for(let c=0;c<NN;c++){if(border[c]||RK[c]!==3||sed[c]>=2||ice[c]>2||h[c]<=slNow)continue;const T=15-.0065*h[c]-6*coldNow;if(T<=0)continue;
+    const e=scale*(T/15)*Math.min(2.5,RF[c])*D[c];if(e>0)h[c]-=e}}
+/* ---------- 氷河湖決壊洪水（GLOF） ----------
+   流出口が氷河（厚さ5 m超）か、氷河から1.2 km以内の未固結の堆積物・モレーン（4 m超）でせき止められた湖、または氷河の下や縁にたまった湖（氷河底湖）
+   （最大水深3 m超・12セル以上）を探し、
+   確率（氷ダム25%・モレーン12%×貯水量の重み／ステップ）で決壊させる。決壊口を湖の深さの75%まで一気に切り下げ、
+   湖の水量で下流を下刻し、緩やかな所で削った土砂を堆積させる */
+let glofCount=0;
+function glof(){if(!(on.ice&&on.water))return;const cands=[];
+  for(let c=0;c<NN;c++){if(border[c]||lk[c]<=.01)continue;const r=rec[c];if(r<0||border[r]||lk[r]>.01)continue;if(ice[r]>5||sed[r]>4||ice[c]>5)cands.push(c)}
+  for(let k=0;k<4&&cands.length;k++){const o=cands.splice((Math.random()*cands.length)|0,1)[0],r=rec[o],lev=hf[o];
+    const seen=new Set([o]),q=[o];let vol=0,dmax=0;
+    for(let i=0;i<q.length&&q.length<20000;i++){const c=q[i];vol+=lk[c]*AREA;if(lk[c]>dmax)dmax=lk[c];
+      for(let j=0;j<8;j++){const n=c+NB[j];if(n<0||n>=NN||seen.has(n)||border[n]||lk[n]<=.01||Math.abs(hf[n]-lev)>.5)continue;seen.add(n);q.push(n)}}
+    if(dmax<3||q.length<12)continue;
+    if(!(ice[r]>5||ice[o]>5)){const x=o%N,y=(o/N)|0;let near=false;for(let dy=-24;dy<=24&&!near;dy+=3)for(let dx=-24;dx<=24;dx+=3){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<N&&Y<N&&ice[Y*N+X]>3){near=true;break}}if(!near)continue}
+    const p=(ice[r]>5||ice[o]>5?.25:.12)*Math.min(1,vol/5e6+.2);if(Math.random()>p)continue;
+    glofBreach(o,r,dmax,vol);return}}
+function glofBreach(o,r,dmax,V){const target=hf[o]-.75*dmax,path=[];let c=r;
+  for(let i=0;i<800&&c>=0;i++){path.push(c);if(border[c]||h[c]<=slNow)break;c=rec[c]}
+  let load=0;
+  for(let i=0;i<path.length&&i<40;i++){const n=path[i],lv=target-i*DX*.02;if(h[n]<=lv)break;const e=h[n]-lv;ice[n]=0;h[n]-=e;strip(n,e);load+=e*AREA}
+  const cb=Math.cbrt(V);
+  for(let i=0;i<path.length-1;i++){const c=path[i],nx=path[i+1];if(border[c]||h[c]<=slNow){load=0;break}
+    const S=Math.max(0,(h[c]-h[nx])/rd[c]);
+    if(S>.03&&!DAMC[c]){const e=Math.min(30,.8*cb*Math.min(S,.5)*ROCKS[RK[c]].kf);h[c]-=e;strip(c,e);load+=e*AREA;
+      for(let j=0;j<8;j++){const m=c+NB[j];if(m<0||m>=NN||border[m]||h[m]>h[c]+e+3)continue;const e2=e*.35;h[m]-=e2;strip(m,e2);load+=e2*AREA}}
+    else if(load>0){const d=Math.min(load/AREA*.12,8);for(const m of [c,...NB.map(o2=>c+o2)]){if(m<0||m>=NN||border[m])continue;const dd=m===c?d:d*.5;h[m]+=dd;sed[m]+=dd;load-=dd*AREA}if(load<0)load=0}}
+  const step=Math.max(1,(path.length/60)|0),pts=[];for(let i=0;i<path.length;i+=step)pts.push([path[i]%N,(path[i]/N)|0]);
+  marks.push({x:o%N,y:(o/N)|0,type:'glof',path:pts,label:`氷河湖決壊（${Math.round(V/1e6*10)/10}百万m³）`,ttl:40});glofCount++}
 function weathering(){
-  if(!RW.chem)return;
+  if(!RW.chem){if(RW.perm)karstSolution(.25);return}
+  karstSolution(1.4);
   for(let c=0;c<NN;c++){if(border[c]||h[c]<=slNow||ice[c]>2)continue;
     const T=15-.0065*h[c]-6*coldNow;if(T<=0)continue;
     const top=lava[c]>.3?lavaRock[c]:bedrock(c%N,(c/N)|0,h[c]-sed[c]-lava[c]-U[c]),kc=ROCKS[top].kc;
@@ -636,7 +701,7 @@ function landslides(force){
   if(!RW.slide&&!force)return 0;
   if(!force&&Math.random()>1/25)return 0;
   const cand=[];
-  for(let i=0;i<6000*AF;i++){const x=14+((Math.random()*(N-28))|0),y=14+((Math.random()*(N-28))|0),c=y*N+x;if(border[c]||ice[c]>2||h[c]<=slNow+5)continue;
+  for(let i=0;i<6000*AF;i++){const x=14+((Math.random()*(N-28))|0),y=14+((Math.random()*(N-28))|0),c=y*N+x;if(border[c]||DAMC[c]||ice[c]>2||h[c]<=slNow+5)continue;
     let bs=0;for(let j=0;j<8;j++){const v=(h[c]-h[c+NB[j]])/ND[j];if(v>bs)bs=v}
     const crit=ROCKS[RK[c]].sc*.55*(1+fz[c]),wet=Math.min(1,Math.log(Math.max(1,acc[c]/AREA))/5);
     const sc=bs/(crit*(1-.4*wet));if(sc>1)cand.push([sc,x,y])}
@@ -660,7 +725,7 @@ function landslides(force){
 }
 const CD=new Float32Array(NN),FI=new Int32Array((N+1)*(N+1));
 function civilization(){
-  LU.fill(0);civSites=[];if(!RW.civ){civInfo='';return}
+  LU.fill(0);civSites=[];if(!RW.civ){civInfo='';if(roads.length||dams.length)clearInfra();return}
   const W=P.rain,M=N+1;
   // distance (cells) to large rivers or coast, chamfer
   for(let c=0;c<NN;c++){const aN=acc[c]/(AREA*P.rain);CD[c]=(aN>1500&&h[c]>slNow)||(h[c]<=slNow+.01&&!border[c])?0:1e9}
@@ -678,7 +743,7 @@ function civilization(){
   cand.sort((a,b)=>b[0]-a[0]);
   const pros=1-.6*coldNow;let cityC=0,farmC=0,pastC=0;
   for(const[sc,x,y]of cand){if(civSites.length>=Math.round(6*AF))break;if(civSites.some(q=>Math.hypot(q.x-x,q.y-y)<45))continue;
-    const r=Math.min(11,(2+Math.sqrt(sc)/2.6)*pros);if(r<2)continue;civSites.push({x,y,r})}
+    const r=Math.min(11,(2+Math.sqrt(sc)/2.6)*pros);if(r<2)continue;civSites.push({x,y,r,name:placeName(x,y,500)+'市'})}
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=y*N+x;if(border[c]||h[c]<=slNow+1||ice[c]>2||(on.water&&lk[c]>.5))continue;
     const nz=fbm(x/22,y/22,77),nz2=fbm(x/9,y/9,78);let dmin=1e9,rr=0;for(const q of civSites){const d=Math.hypot(q.x-x,q.y-y)*(.7+.6*nz2)-q.r*(.5+nz);if(d<dmin){dmin=d;rr=q.r}}
     const hv=hash(x,y,3);
@@ -686,8 +751,157 @@ function civilization(){
     if(farm[c]&&dmin<(34*pros+rr)*(.45+1.1*nz)){LU[c]=1;farmC++;continue}
     const tc=T(c);if(SL[c]<14&&tc>0&&(tc<9||wet(c)<.5)&&dmin<70){LU[c]=2;pastC++}}
   const pop=Math.round((cityC*AREA/1e6*6000+farmC*AREA/1e6*150+pastC*AREA/1e6*15)/1e4*10)/10;
+  updateRoads();updateDams();
   civInfo=civSites.length?`都市 ${civSites.length}・農地 ${(farmC*AREA/1e6).toFixed(0)} km²・牧場 ${(pastC*AREA/1e6).toFixed(0)} km²・人口 約${pop}万人`:'都市なし（平地・水・暖かさが不足）';
 }
+/* ---------- 文明のインフラ：街道・橋・トンネル、ダム（人工湖） ----------
+   街道：都市を最小全域木（＋近い都市どうしのバイパス最大2本）で結び、粗い格子（約100 m）上のA*で経路を探す。
+     コスト＝距離×（1＋40×勾配²）（地図の端から8セル以内は3倍）、勾配0.3超は通らない。水域（海・湖・流域500セル超の川）は通れず、
+     6セル（300 m）以内の水域は橋（距離×3＋150）で渡る。尾根を30 m以上越える所は18セル（900 m）以内のトンネル（距離×2.5＋400）で抜けられる。
+     都市の配置が変わるか、道が水没・高さが25 m以上変わったら探し直す。
+   ダム：都市から5 km以内の、流域2,000セル超の川で両岸が迫る谷（堤長17セル以内、堤高40〜80 m）を選び、最大3〜5基を離して建てる。
+     堤体は両岸に3セルずつ食い込ませ、岸が削られて脇から水が抜けないようにする。建設前に試しに流路を計算し、堤体のすぐ上流が堤高の60%以上の深さの湖になる場所だけに建てる（鞍部から水が回り込む谷は除く）。
+     堤体は地形を堤頂まで盛り上げた構造物として扱い、毎ステップ堤頂を保つ。上流は湖になり、流れ込む土砂の15%（1セル1ステップ最大1.5 m）を捕まえて堆積する。堤頂は隆起・アイソスタシーに合わせて一緒に動く。
+     有効水深（堤頂−ダム直上の湖底）が当初の堤高の15%未満になったら撤去し、堆砂面が段丘状に残る */
+const ROADMAP=new Int16Array(NN),ROADK=new Uint8Array(NN),DAMC=new Uint8Array(NN),RES=new Uint8Array(NN);let roads=[],dams=[],siteKey='',infraVer=0;
+const SYL1=['大','高','中','新','北','南','東','西','上','下','本','若','緑','桜','松','白','赤','青','石','岩','鷹','森','平','宮'],SYL2=['川','原','野','田','山','沢','浦','津','島','谷','岡','崎','瀬','浜','坂','井','根','尾'];
+function placeName(x,y,salt){const i=Math.round(x/6),j=Math.round(y/6);return SYL1[(hash(i,j,salt)*SYL1.length)|0]+SYL2[(hash(i,j,salt+1)*SYL2.length)|0]}
+function waterCell(c){return h[c]<=slNow+.5||(on.water&&lk[c]>1.5&&!KDRY[c])||(on.water&&acc[c]/(AREA*P.rain)>500)}
+function astarRoad(A,B){const S=Math.max(2,Math.round(N/192)),G=Math.ceil((N-1)/S)+1,GN=G*G,fc=(i)=>{const gx=Math.min(N-1,(i%G)*S),gy=Math.min(N-1,((i/G)|0)*S);return gy*N+gx};
+  const gS=new Float32Array(GN).fill(Infinity),from=new Int32Array(GN).fill(-1),kind=new Uint8Array(GN),closed=new Uint8Array(GN);
+  const hk2=new Float32Array(GN*4),hi2=new Int32Array(GN*4);let hn2=0;
+  const push=(i,k)=>{let p=hn2++;while(p>0){const pp=(p-1)>>1;if(hk2[pp]<=k)break;hk2[p]=hk2[pp];hi2[p]=hi2[pp];p=pp}hk2[p]=k;hi2[p]=i};
+  const pop=()=>{const r=hi2[0],k=hk2[--hn2],i=hi2[hn2];let p=0;for(;;){let c=2*p+1;if(c>=hn2)break;if(c+1<hn2&&hk2[c+1]<hk2[c])c++;if(hk2[c]>=k)break;hk2[p]=hk2[c];hi2[p]=hi2[c];p=c}hk2[p]=k;hi2[p]=i;return r};
+  const snap=q=>Math.min(G-1,Math.round(q.y/S))*G+Math.min(G-1,Math.round(q.x/S)),s0=snap(A),t0=snap(B),tx=t0%G,ty=(t0/G)|0;
+  const H=i=>Math.hypot(i%G-tx,((i/G)|0)-ty)*S*DX;
+  const bad=c=>border[c]||ice[c]>3||DAMC[c];
+  gS[s0]=0;push(s0,H(s0));let exp=0;
+  while(hn2>0&&exp<90000){const u=pop();if(closed[u])continue;closed[u]=1;exp++;if(u===t0)break;const ux=u%G,uy=(u/G)|0,cu=fc(u);
+    for(let j=0;j<8;j++){const dx=OX[j],dy=OY[j];
+      for(let k=1;k<=Math.max(1,Math.floor(18/S));k++){const vx=ux+dx*k,vy=uy+dy*k;if(vx<0||vy<0||vx>=G||vy>=G)break;const v=vy*G+vx;if(closed[v])continue;const cv=fc(v);
+        let wat=0,cost=0,mxh=-1e9,steep=false,okLand=v===t0||(!waterCell(cv)&&!bad(cv));const n=k*S;let pc=cu;
+        for(let m=1;m<=n;m++){const fx=Math.min(N-1,ux*S+dx*m),fy=Math.min(N-1,uy*S+dy*m),c=fy*N+fx;if(bad(c)&&c!==cv){steep=true;break}
+          if(waterCell(c))wat++;const dl=(dx&&dy)?DX*SQ2:DX,g=Math.abs(h[c]-h[pc])/dl,eb=Math.min(fx,fy,N-1-fx,N-1-fy);if(g>.3)steep=true;cost+=dl*(1+40*g*g)*(eb<8?3:1);if(h[c]>mxh)mxh=h[c];pc=c}
+        if(!okLand)continue;const L=n*((dx&&dy)?DX*SQ2:DX),gEnd=Math.abs(h[cv]-h[cu])/L;let c2=-1,kd=0;
+        if(k===1&&!wat&&!steep)c2=cost;
+        else if(wat>0&&wat<=6&&gEnd<=.08&&n<=8){c2=L*3+150;kd=2}
+        else if(k>=2&&!wat&&mxh-Math.max(h[cu],h[cv])>30&&gEnd<=.06){c2=L*2.5+400;kd=3}
+        if(c2<0)continue;const ng=gS[u]+c2;if(ng<gS[v]){gS[v]=ng;from[v]=u;kind[v]=kd;push(v,ng+H(v))}}}}
+  if(from[t0]<0&&t0!==s0)return null;
+  const nodes=[];for(let v=t0;v>=0;v=from[v]){nodes.push(v);if(v===s0)break}nodes.reverse();
+  const pts=[];for(let i=0;i<nodes.length;i++){const v=nodes[i],x=Math.min(N-1,(v%G)*S),y=Math.min(N-1,((v/G)|0)*S);
+    if(i===0){pts.push([x,y,1]);continue}const u=nodes[i-1],ux=Math.min(N-1,(u%G)*S),uy=Math.min(N-1,((u/G)|0)*S),kd=kind[v],n=Math.max(Math.abs(x-ux),Math.abs(y-uy));
+    for(let m=1;m<=n;m++){const fx=Math.round(ux+(x-ux)*m/n),fy=Math.round(uy+(y-uy)*m/n),c=fy*N+fx;pts.push([fx,fy,kd===2?(waterCell(c)?2:1):kd===3?(m===n?4:3):1])}
+    if(kd===3)pts[pts.length-n][2]=4}
+  return pts}
+function rasterRoads(){ROADMAP.fill(0);ROADK.fill(0);roads.forEach((r,i)=>{for(const[x,y,k]of r.pts){const c=y*N+x;ROADMAP[c]=i+1;ROADK[c]=k}});infraVer++}
+function buildRoads(){const S=civSites;roads=[];if(S.length<2){rasterRoads();return}
+  const inT=[0],edges=[];while(inT.length<S.length){let best=null;for(const i of inT)for(let j=0;j<S.length;j++){if(inT.includes(j))continue;const d=Math.hypot(S[i].x-S[j].x,S[i].y-S[j].y);if(!best||d<best[2])best=[i,j,d]}inT.push(best[1]);edges.push(best)}
+  const extra=[];for(let i=0;i<S.length;i++)for(let j=i+1;j<S.length;j++){if(edges.some(e=>(e[0]===i&&e[1]===j)||(e[0]===j&&e[1]===i)))continue;const d=Math.hypot(S[i].x-S[j].x,S[i].y-S[j].y);if(d<75)extra.push([i,j,d])}
+  extra.sort((a,b)=>a[2]-b[2]);for(const e of extra.slice(0,2))edges.push(e);
+  for(const[i,j]of edges){const pts=astarRoad(S[i],S[j]);if(!pts)continue;roads.push({a:S[i].name,b:S[j].name,ai:i,bi:j,name:`${S[i].name.replace('市','')}〜${S[j].name.replace('市','')}街道`,pts,h0:Float32Array.from(pts,([x,y])=>h[y*N+x])})}
+  rasterRoads()}
+function roadBroken(r){for(let i=0;i<r.pts.length;i++){const[x,y,k]=r.pts[i],c=y*N+x;if(k===3)continue;if(Math.abs(h[c]-r.h0[i])>25)return true;if(k===1&&(h[c]<=slNow+.5||(on.water&&lk[c]>2&&!KDRY[c])))return true}return false}
+function updateRoads(){const key=civSites.map(q=>`${q.x>>3},${q.y>>3}`).sort().join('|');
+  if(key!==siteKey){siteKey=key;buildRoads();return}
+  let ch=false;roads.forEach((r,i)=>{if(!roadBroken(r))return;const A=civSites[r.ai],B=civSites[r.bi];if(!A||!B)return;const pts=astarRoad(A,B);ch=true;
+    if(pts){r.pts=pts;r.h0=Float32Array.from(pts,([x,y])=>h[y*N+x])}else r.pts=[]});
+  if(ch){roads=roads.filter(r=>r.pts.length);rasterRoads()}}
+/* ダム湖の範囲：堤体のすぐ上流から、水面が堤頂と同じ高さの湖のセルをたどる */
+function resMask(){RES.fill(0);if(!dams.length)return;
+  for(const d of dams){const q=[];for(const c of d.cells)for(let j=0;j<8;j++){const n=c+NB[j];if(n>=0&&n<NN&&!DAMC[n]&&!RES[n]&&lk[n]>.3&&Math.abs(hf[n]-d.crest)<1.5){RES[n]=1;q.push(n)}}
+    for(let i=0;i<q.length&&i<60000;i++){const c=q[i];for(let j=0;j<8;j++){const n=c+NB[j];if(n<0||n>=NN||RES[n]||DAMC[n]||border[n]||lk[n]<=.3||Math.abs(hf[n]-d.crest)>=1.5)continue;RES[n]=1;q.push(n)}}}}
+function damRaster(){DAMC.fill(0);dams.forEach((d,i)=>{for(const c of d.cells)DAMC[c]=i+1});infraVer++}
+/* 堤頂は地殻変動（隆起・アイソスタシー）に合わせて一緒に動かす。固定した標高のままだと、隆起で湖底が上がって湖が浅くなる */
+/* 袖部の延長：堤体の両端の外側の地山が浸食で堤頂より低くなると、川が堤体の脇を回り込んで湖が抜ける（ダムだけが取り残される）。
+   端の外側が堤頂−0.5 mより低く、湖の水がそこまで来ていたら、堤軸の延長線上に堤体を1セルずつ延ばして袖部を守る（片側最大8セル） */
+function damWing(d){if(!d.e)return false;if(d.px===undefined){const dx=d.e[2]-d.e[0],dy=d.e[3]-d.e[1];d.px=Math.sign(Math.round(dx));d.py=Math.sign(Math.round(dy));
+    if(!d.px&&!d.py)d.px=1;const L=Math.max(Math.abs(d.e[2]-d.x),Math.abs(d.e[3]-d.y)),R=Math.max(Math.abs(d.e[0]-d.x),Math.abs(d.e[1]-d.y));d.kL=Math.round(L)+3;d.kR=Math.round(R)+3;d.wing=0}
+  const wet=q=>{for(let j=-1;j<8;j++){const n=j<0?q:q+NB[j];if(n>=0&&n<NN&&!DAMC[n]&&lk[n]>.3&&hf[n]>=d.crest-2)return true}return false};
+  let ch=false;for(const sd of [1,-1]){const k=(sd>0?d.kL:d.kR)+1,X=d.x+d.px*k*sd,Y=d.y+d.py*k*sd;if(X<1||Y<1||X>=N-1||Y>=N-1)continue;
+    if((sd>0?d.wL2:d.wR2)>=8)continue;
+    /* 延ばすのは、端の外側が堤頂より低く、しかも湖の水がそこまで来ている（脇から抜けかけている）ときだけ。尾根の向こうの別の谷へは延ばさない */
+    const cs=[Y*N+X];if(d.px&&d.py)cs.push(Y*N+X+d.px*sd);if(!cs.some(q=>!border[q]&&h[q]<d.crest-.5&&wet(q)))continue;
+    if(sd>0)d.wL2=(d.wL2||0)+1;else d.wR2=(d.wR2||0)+1;
+    for(const q of cs)if(!border[q]&&!d.cells.includes(q)&&!DAMC[q]){d.cells.push(q);d.s.push(0)}
+    if(sd>0){d.kL=k;d.e[2]=d.x+d.px*(k-3);d.e[3]=d.y+d.py*(k-3)}else{d.kR=k;d.e[0]=d.x-d.px*(k-3);d.e[1]=d.y-d.py*(k-3)}d.wing++;ch=true}
+  return ch}
+function damMaintain(){for(const d of dams){if(d.ub===undefined)d.ub=U[d.c];const du=U[d.c]-d.ub;if(du){d.crest+=du;d.ub=U[d.c]}}
+  let ch=false;for(const d of dams)if(damWing(d))ch=true;if(ch)damRaster();for(const d of dams)d.cells.forEach((c,i)=>{if(h[c]<d.crest){const a=d.crest-h[c];h[c]+=a;d.s[i]+=a}})}
+function damDepth(d){let mn=Infinity;for(let y=d.y-4;y<=d.y+4;y++)for(let x=d.x-4;x<=d.x+4;x++){if(x<0||y<0||x>=N||y>=N)continue;const n=y*N+x;if(DAMC[n]||border[n])continue;if(lk[n]>1&&hf[n]>=d.crest-1.5&&h[n]<mn)mn=h[n]}if(mn<Infinity)return d.crest-mn;
+  /* 湖が見つからない：上流側（堤軸の法線方向で地面が高い側）が堤頂近くまで埋まっていれば堆砂で満杯（深さ0）。そうでなければ湖が抜けた（-1） */
+  const ax=d.e?d.e[2]-d.e[0]:1,ay=d.e?d.e[3]-d.e[1]:0,al=Math.hypot(ax,ay)||1,nx=-ay/al,ny=ax/al,side=sg=>{let mx=-Infinity;for(let k=2;k<=5;k++){const X=Math.round(d.x+nx*k*sg),Y=Math.round(d.y+ny*k*sg);if(X<0||Y<0||X>=N||Y>=N)continue;const n=Y*N+X;if(!DAMC[n])mx=Math.max(mx,h[n])}return mx};
+  const up=Math.max(side(1),side(-1));return up>=d.crest-3?0:-1}
+/* 撤去：堤体のセルを周囲（2セル以内のダム以外のセル）の平均の高さまで下げる。以前は盛り土量 s を引いていたが、
+   堤体が毎ステップ浸食→補修されると s が数万 m にまで膨らみ、撤去時に深さ数十 km の穴が開いて地形全体が崩れた */
+function damGround(c){const x=c%N,y=(c/N)|0;let s2=0,n=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=N||Y>=N)continue;const q=Y*N+X;if(DAMC[q])continue;s2+=h[q];n++}return n?s2/n:h[c]}
+function removeDam(i,why){const d=dams[i];const g=d.cells.map(damGround);d.cells.forEach((c,k)=>{if(h[c]>g[k])h[c]=g[k]});marks.push({x:d.x,y:d.y,type:'dam',label:`${d.name} 撤去（${why||'堆砂で埋まった'}）`,ttl:15});dams.splice(i,1);damRaster()}
+/* 撤去：堆砂で浅くなった（湖の深さが堤高の15%未満）、または湖が無くなった状態（川が堤体を迂回した・別の鞍部から水が抜けた）が3回続いた */
+function updateDams(){for(let i=dams.length-1;i>=0;i--){const d=dams[i];if(t-d.built<20*DT)continue;const dd=damDepth(d);
+    if(dd<0){d.miss=(d.miss||0)+1;if(d.miss>=3)removeDam(i,'湖が無くなり貯水できない')}else{d.miss=0;if(dd<.15*d.H0)removeDam(i)}}
+  const MAXD=Math.min(5,Math.max(3,Math.round(3*Math.sqrt(AF))));if(dams.length>=MAXD||!on.water||!civSites.length)return;const ar=AREA*P.rain,cand=[];
+  for(let y=10;y<N-10;y+=2)for(let x=10;x<N-10;x+=2){const c=y*N+x,A=acc[c]/ar;if(A<2000||border[c]||h[c]<=slNow+30||LU[c]===3||lk[c]>.5||ice[c]>2)continue;
+    let near=1e9;for(const q of civSites){const d=Math.hypot(q.x-x,q.y-y)-q.r;if(d<near)near=d}if(near>100||near<4)continue;
+    if(dams.some(d=>Math.hypot(d.x-x,d.y-y)<60))continue;const r=rec[c];if(r<0)continue;
+    /* 谷の向き：4セル下流と4セル上流（最大流量の支流）を結んだ向きを8方位に丸め、堤軸はそれに直角にする */
+    let dn=c,upc=c;for(let k=0;k<4&&rec[dn]>=0;k++)dn=rec[dn];for(let k=0;k<4;k++){let b=-1,ba=-1;for(let j=0;j<8;j++){const n=upc+NB[j];if(n>=0&&n<NN&&rec[n]===upc&&acc[n]>ba){ba=acc[n];b=n}}if(b<0)break;upc=b}
+    const ang=Math.round(Math.atan2(((dn/N)|0)-((upc/N)|0),dn%N-upc%N)/(Math.PI/4)),fx=Math.round(Math.cos(ang*Math.PI/4)),fy=Math.round(Math.sin(ang*Math.PI/4)),px=-fy,py=fx;if(!fx&&!fy)continue;
+    const side=sg=>{let mx=-1e9;for(let k=1;k<=12;k++){const X=x+px*k*sg,Y=y+py*k*sg;if(X<1||Y<1||X>=N-1||Y>=N-1)break;mx=Math.max(mx,h[Y*N+X])}return mx};
+    const Hd=Math.min(80,Math.min(side(1),side(-1))-h[c]-5);if(Hd<40)continue;
+    const wd=sg=>{for(let k=1;k<=12;k++){const X=x+px*k*sg,Y=y+py*k*sg;if(h[Y*N+X]>=h[c]+Hd)return k}return 99};const wL=wd(1),wR=wd(-1),L=wL+wR+1;if(L>17)continue;
+    cand.push({sc:A*Hd/L,x,y,c,px,py,wL,wR,Hd})}
+  /* 点数の高い順に試し、実際に建てて流路を計算し直し、堤体のすぐ上流が堤高の60%以上の深さの湖にならなければ取りやめる
+     （谷の脇の鞍部から水が回り込む場所を除く） */
+  cand.sort((a,b)=>b.sc-a.sc);
+  for(const b of cand.slice(0,5)){if(dams.some(d=>Math.hypot(d.x-b.x,d.y-b.y)<60))continue;const{x,y,px,py,wL,wR,Hd,c}=b,crest=h[c]+Hd,cells=[];
+    for(let k=-wR-3;k<=wL+3;k++){const X=x+px*k,Y=y+py*k;if(X<1||Y<1||X>=N-1||Y>=N-1)continue;cells.push(Y*N+X);if(px&&py)cells.push(Y*N+X+px)}
+    let up=-1,ua=-1;for(let j=0;j<8;j++){const n=c+NB[j];if(rec[n]===c&&acc[n]>ua){ua=acc[n];up=n}}if(up<0)continue;
+    const uc=[...new Set(cells)].filter(q=>!border[q]),s=uc.map(q=>{const a=Math.max(0,crest-h[q]);h[q]+=a;return a});
+    const d={c,x,y,e:[x-px*wR,y-py*wR,x+px*wL,y+py*wL],px,py,kL:wL+3,kR:wR+3,wing:0,cells:uc,s,crest,H0:Hd,ub:U[c],name:placeName(x,y,700)+'ダム',built:t};dams.push(d);damRaster();route();
+    if(DAMC[up]||lk[up]<.6*Hd){uc.forEach((q,k)=>{h[q]-=s[k]});dams.pop();damRaster();route();continue}
+    marks.push({x,y,type:'dam',label:`${d.name} 完成（堤高${Math.round(Hd)} m）`,ttl:15});return}}
+function clearInfra(){for(let i=dams.length-1;i>=0;i--){const d=dams[i],g=d.cells.map(damGround);d.cells.forEach((c,k)=>{if(h[c]>g[k])h[c]=g[k]})}dams=[];roads=[];siteKey='';DAMC.fill(0);rasterRoads()}
+function infraAt(c){const out=[];{const x=c%N,y=(c/N)|0,nr=q=>Math.abs(q%N-x)<=2&&Math.abs(((q/N)|0)-y)<=2;if(PON.some(nr))out.push('吸込穴（ポノール）');if(KSP.some(nr))out.push('カルスト湧水');if(KDRY[c])out.push('ドリーネ');}if(DAMC[c]){const d=dams[DAMC[c]-1];if(d)out.push(`${d.name}（堤高${Math.round(d.H0)} m・堤頂${Math.round(d.crest).toLocaleString()} m）`)}
+  if(ROADMAP[c]){const r=roads[ROADMAP[c]-1],k=ROADK[c],x=c%N,y=(c/N)|0;if(r)out.push(k===2?`${placeName(x,y,800)}橋（${r.name}）`:k===3||k===4?`${placeName(x,y,810)}トンネル（${r.name}）`:r.name)}
+  if(on.water&&lk[c]>.5)for(const d of dams)if(Math.abs(hf[c]-d.crest)<1.5&&Math.hypot(d.x-c%N,d.y-((c/N)|0))<160){out.push(`${d.name.replace('ダム','')}ダム湖`);break}
+  if(LU[c]===3){let b=null,bd=1e9;for(const q of civSites){const d=Math.hypot(q.x-c%N,q.y-((c/N)|0));if(d<bd){bd=d;b=q}}if(b)out.push(b.name)}
+  return out.join('・')}
+function drawInfra(ctx,s){if(!roads.length&&!dams.length)return;const dp=devicePixelRatio;ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  const P2=(x,y)=>[(x+.5)*s,(y+.5)*s];
+  for(const r of roads){let i=0;const pts=r.pts;
+    while(i<pts.length-1){const k=pts[i+1][2]===4?3:pts[i+1][2];let j=i+1;while(j<pts.length-1&&(pts[j+1][2]===4?3:pts[j+1][2])===k)j++;
+      const seg=pts.slice(i,j+1);ctx.beginPath();seg.forEach(([x,y],m)=>{const[X,Y]=P2(x,y);m?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});
+      if(k===1){ctx.setLineDash([]);ctx.lineWidth=4*dp;ctx.strokeStyle='rgba(70,45,25,.75)';ctx.stroke();ctx.lineWidth=2*dp;ctx.strokeStyle='#f3e8cf';ctx.stroke()}
+      else if(k===2){ctx.setLineDash([]);ctx.lineWidth=6.5*dp;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.stroke();ctx.lineWidth=3.5*dp;ctx.strokeStyle='#ffffff';ctx.stroke();
+        for(const e of [0,seg.length-1]){const a=seg[e],b=seg[e===0?Math.min(1,seg.length-1):Math.max(0,seg.length-2)],dx=a[0]-b[0],dy=a[1]-b[1],l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l,[X,Y]=P2(a[0],a[1]);
+          for(const sg of [1,-1]){ctx.beginPath();ctx.moveTo(X+nx*sg*4*dp,Y+ny*sg*4*dp);ctx.lineTo(X+(nx*sg*4+dx/l*5)*dp,Y+(ny*sg*4+dy/l*5)*dp);ctx.lineWidth=2*dp;ctx.strokeStyle='#222';ctx.stroke()}}}
+      else{ctx.setLineDash([5*dp,4*dp]);ctx.lineWidth=2.2*dp;ctx.strokeStyle='rgba(60,60,60,.9)';ctx.stroke();ctx.setLineDash([]);
+        for(const a of [seg[0],seg[seg.length-1]]){const[X,Y]=P2(a[0],a[1]);ctx.beginPath();ctx.arc(X,Y,3.2*dp,0,7);ctx.fillStyle='#333';ctx.fill()}}
+      i=j}}
+  for(const d of dams){ctx.beginPath();if(d.e){const[a,b]=P2(d.e[0],d.e[1]),[c2,d2]=P2(d.e[2],d.e[3]);ctx.moveTo(a,b);ctx.lineTo(c2,d2)}else d.cells.forEach((c,m)=>{const[X,Y]=P2(c%N,(c/N)|0);m?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});ctx.setLineDash([]);ctx.lineWidth=7*dp;ctx.strokeStyle='rgba(0,0,0,.75)';ctx.stroke();ctx.lineWidth=4*dp;ctx.strokeStyle='#e9e6df';ctx.stroke()}
+  ctx.restore()}
+function infra3D(){const X=R3,T=X.T,s=2/(N*DX)*P.exag,hz=2/(N*DX);if(X.infraV===infraVer&&!X.infraH)return;X.infraV=infraVer;
+  if(!X.infra){X.infra=new T.Group();X.scene.add(X.infra);X.roadMat=new T.MeshStandardMaterial({color:0xcbbd9c,roughness:.9,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,side:T.DoubleSide});
+    X.brMat=new T.MeshStandardMaterial({color:0xe6e4df,roughness:.6,side:T.DoubleSide});X.darkMat=new T.MeshStandardMaterial({color:0x2b2b2b,roughness:1});X.damMat=new T.MeshStandardMaterial({color:0xd9d6cf,roughness:.7})}
+  for(const o of [...X.infra.children]){X.infra.remove(o);o.geometry&&o.geometry.dispose()}
+  const W=30*hz,wx=x=>-1+2*x/(N-1),rv=[],bv=[],piers=[],portals=[];
+  const quad=(arr,a,b,ya,yb)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,nx=-dy/l*W/2*(N-1)/2,ny=dx/l*W/2*(N-1)/2;
+    const A1=[wx(a[0]+nx),ya,wx(a[1]+ny)],A2=[wx(a[0]-nx),ya,wx(a[1]-ny)],B1=[wx(b[0]+nx),yb,wx(b[1]+ny)],B2=[wx(b[0]-nx),yb,wx(b[1]-ny)];arr.push(...A1,...A2,...B1,...A2,...B2,...B1)};
+  for(const r of roads){const p=r.pts;let i=0;
+    while(i<p.length-1){const k=p[i+1][2]===4?3:p[i+1][2];let j=i+1;while(j<p.length-1&&(p[j+1][2]===4?3:p[j+1][2])===k)j++;
+      if(k===1)for(let m=i;m<j;m++)quad(rv,p[m],p[m+1],(hAt(p[m][0],p[m][1])+3)*s,(hAt(p[m+1][0],p[m+1][1])+3)*s);
+      else if(k===2){const y0=(hAt(p[i][0],p[i][1])+8)*s,y1=(hAt(p[j][0],p[j][1])+8)*s;for(let m=i;m<j;m++){const f0=(m-i)/(j-i),f1=(m+1-i)/(j-i);quad(bv,p[m],p[m+1],y0+(y1-y0)*f0,y0+(y1-y0)*f1);if((m-i)%2===1)piers.push([p[m][0],p[m][1],y0+(y1-y0)*f0])}}
+      else{portals.push(p[i],p[j])}
+      i=j}}
+  const mk=(arr,mat)=>{if(!arr.length)return;const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(arr,3));g.computeVertexNormals();const m=new T.Mesh(g,mat);m.receiveShadow=true;X.infra.add(m)};
+  mk(rv,X.roadMat);mk(bv,X.brMat);
+  const box=new T.BoxGeometry(1,1,1),mt=new T.Matrix4();
+  const inst=(list,mat,f)=>{if(!list.length)return;const im=new T.InstancedMesh(box,mat,list.length);list.forEach((q,i)=>{f(q,mt);im.setMatrixAt(i,mt)});im.castShadow=true;X.infra.add(im);return im};
+  inst(piers,X.brMat,(q,m)=>{const g=hAt(q[0],q[1])*s,ht=Math.max(1e-5,q[2]-g);m.makeScale(8*hz,ht,8*hz);m.setPosition(wx(q[0]),g+ht/2,wx(q[1]))});
+  inst(portals,X.darkMat,(q,m)=>{m.makeScale(26*hz,18*s,26*hz);m.setPosition(wx(q[0]),(hAt(q[0],q[1])+9)*s,wx(q[1]))});
+  const qt=new T.Quaternion(),ax=new T.Vector3(0,1,0);
+  {const dm=inst(dams.filter(d=>d.e),X.damMat,(d,m)=>{const[x1,y1,x2,y2]=d.e,L=(Math.hypot(x2-x1,y2-y1)+1.2)*DX*hz,ht=Math.max(1,d.H0)*s;qt.setFromAxisAngle(ax,-Math.atan2(y2-y1,x2-x1));
+    m.compose(new T.Vector3(wx((x1+x2)/2),d.crest*s-ht/2+1*s,wx((y1+y2)/2)),qt,new T.Vector3(L,ht,1.1*DX*hz))});if(dm)dm.userData.dam=true}}
 function isostasy(){
   if(!RW.iso)return;const B=16,NB2=N/B,cg=new Float32Array(NB2*NB2),cg2=new Float32Array(NB2*NB2);
   for(let c=0;c<NN;c++){if(border[c])continue;const x=c%N,y=(c/N)|0;cg[((y/B)|0)*NB2+((x/B)|0)]+=HB[c]-h[c]}
@@ -711,6 +925,7 @@ function step(){
   if(RW.oro&&(oroDir!==P.wdir||(t/DT)%5===0||!rfInfo))orographic();else if(!RW.oro&&rfInfo)orographic();
   route();
   if(on.ice)glacial();else ice.fill(0);
+  glof();
   frost();
   weathering();
   if(on.aval)avalanche();
@@ -719,6 +934,7 @@ function step(){
   landslides(false);
   if(RW.civ&&(t/DT)%5===0)civilization();
   thermal();
+  if(dams.length)damMaintain();
   isostasy();
   for(const c of borderList){
     if(baseB[c]>0){const x=c%N,y=(c/N)|0,inn=x===0?c+1:x===N-1?c-1:y===0?c+N:y===N-1?c-N:-1;
@@ -746,7 +962,7 @@ function findPeaks(){
 let GPU=null;
 const FS=`#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;
-uniform sampler2D d0,d1;uniform int N,mode;uniform float K,DX,SD,IK,hmax,ela,sl;uniform bool rivers,water,wind,contour;uniform vec3 rockc[8];
+uniform sampler2D d0,d1;uniform int N,mode;uniform float K,DX,SD,IK,hmax,ela,sl,warm,sunE;uniform bool rivers,water,wind,contour;uniform vec3 rockc[8],sunL;
 out vec4 o;
 float H(ivec2 p){return texelFetch(d0,clamp(p,ivec2(0),ivec2(N-1)),0).r;}
 vec4 S(sampler2D t,vec2 g){g=clamp(g,vec2(0),vec2(float(N-1)));ivec2 i=ivec2(floor(g));vec2 f=g-vec2(i);ivec2 j=min(i+1,ivec2(N-1));
@@ -789,7 +1005,10 @@ void main(){
   col=mix(col,vec3(124,98,76),clamp((slope-36.)/14.,0.,1.));
   if(he>ela){float lim=50.+(he-ela)*.07;col=mix(col,vec3(246,248,252),clamp((lim-slope)/16.,0.,1.)*min(1.,(he-ela)/80.));}
   if(fall&&water)col=vec3(236,244,248);
-  float nz=1./length(vec3(gx,gy,1.)),hs=max(0.,(gx*.5+gy*.5+.707)*nz);col*=max(.25,.5+.7*hs+I*.006);
+  float nz=1./length(vec3(gx,gy,1.)),hs=max(0.,(-gx*sunL.x-gy*sunL.y+sunL.z)*nz);
+  vec2 sd2=normalize(sunL.xy+vec2(1e-6));float tE=sunL.z/max(1e-3,length(sunL.xy)),shd=0.;
+  for(int i=1;i<=20;i++){float dd=1.2*pow(1.24,float(i));float hq=Hb(g+sd2*dd);if(hq>h0+dd*DX*tE+2.){shd=1.;break;}}
+  hs*=1.-.8*shd;col*=max(.2,.5+.7*hs+I*.006)*(.78+.22*smoothstep(4.,30.,sunE));col*=mix(vec3(1.),vec3(1.2,.86,.6),warm);
  }else{float v=clamp(1.+I*IK,.15,1.7);if(v<1.)col*=v;else col=mix(col,vec3(255),min(1.,(v-1.)*1.1));}
  bool frz=a.g>2.||h0>ela;
  if(h0<=sl+.01)col=mix(col,vec3(70,130,190),.85);else if(water&&a.a>2.)col=mix(col,frz?vec3(226,236,244):vec3(80,150,215),.7);
@@ -864,7 +1083,7 @@ void main(){vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));gl_Position=vec
     gl.attachShader(pr2,sh(gl.FRAGMENT_SHADER,FS2));gl.linkProgram(pr2);if(!gl.getProgramParameter(pr2,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr2));
     const u2={};for(const n of ['d0','d1','N','K','DX','ela','sl','wind','water','contour'])u2[n]=gl.getUniformLocation(pr2,n);
     const t0=mk(),t1=mk(),u={};
-    for(const n of ['d0','d1','N','mode','K','DX','SD','IK','hmax','ela','sl','rivers','water','wind','contour','rockc'])u[n]=gl.getUniformLocation(pr,n);
+    for(const n of ['d0','d1','N','mode','K','DX','SD','IK','hmax','ela','sl','rivers','water','wind','contour','rockc','sunL','warm','sunE'])u[n]=gl.getUniformLocation(pr,n);
     GPU={gl,cv,pr,pr2,u2,t0,t1,u,b0:new Float32Array(NN*4),b1:new Float32Array(NN*4),rc:new Float32Array(RGB.flat())};
     const info=gl.getExtension('WEBGL_debug_renderer_info');GPU.name=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'WebGL2';
   }catch(err){console.warn('GPU描画を使えません',err);GPU=null}
@@ -878,7 +1097,7 @@ function paintGPU(SD,IK,hmax){
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,GPU.t1);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,N,N,gl.RGBA,gl.FLOAT,b1);
     gl.uniform1i(u.d0,0);gl.uniform1i(u.d1,1);gl.uniform1i(u.N,N);gl.uniform1i(u.mode,['rrim','geo','tint','real'].indexOf(P.view));
     gl.uniform1f(u.DX,DX);gl.uniform1f(u.SD,SD);gl.uniform1f(u.IK,IK);gl.uniform1f(u.hmax,hmax);gl.uniform1f(u.ela,elaNow);gl.uniform1f(u.sl,slNow);
-    gl.uniform1i(u.rivers,P.rivers?1:0);gl.uniform1i(u.contour,P.contour?1:0);gl.uniform1i(u.water,on.water?1:0);gl.uniform1i(u.wind,on.wind?1:0);gl.uniform3fv(u.rockc,GPU.rc);
+    {const l=Math.hypot(SUN[0],SUN[1],SUN[2]);gl.uniform3f(u.sunL,SUN[0]/l,SUN[2]/l,SUN[1]/l);gl.uniform1f(u.warm,SUNW);gl.uniform1f(u.sunE,SUNE)}gl.uniform1i(u.rivers,P.rivers?1:0);gl.uniform1i(u.contour,P.contour?1:0);gl.uniform1i(u.water,on.water?1:0);gl.uniform1i(u.wind,on.wind?1:0);gl.uniform3fv(u.rockc,GPU.rc);
     gl.drawArrays(gl.TRIANGLES,0,3);
     if(tex.width!==M0)tex.width=tex.height=M0;tctx.clearRect(0,0,M0,M0);tctx.drawImage(GPU.cv,0,0);
     if(P.view==='real'){const M=N*KX,u2=GPU.u2;gl.viewport(0,0,M,M);gl.useProgram(GPU.pr2);
@@ -897,7 +1116,7 @@ const TINT=[[0,[96,158,110]],[.12,[168,196,122]],[.3,[227,212,139]],[.55,[196,14
 function tint(v){v=Math.max(0,Math.min(1,v));for(let i=1;i<TINT.length;i++)if(v<=TINT[i][0]){const[a,ca]=TINT[i-1],[b,cb]=TINT[i],f=(v-a)/(b-a);return ca.map((x,k)=>x+(cb[k]-x)*f)}return TINT[5][1]}
 const mix=(c,d,a)=>{c[0]+=(d[0]-c[0])*a;c[1]+=(d[1]-c[1])*a;c[2]+=(d[2]-c[2])*a};
 function paint(){
-  climate();
+  climate();updateSun();
   const D=img.data;let hmax=1;for(let c=0;c<NN;c++)if(h[c]>hmax)hmax=h[c];
   const col=[0,0,0];let smp=[];for(let i=0;i<600;i++){const c=(Math.random()*NN)|0,x=c%N;if(x<1||x>N-2||c<N||c>=NN-N)continue;smp.push(Math.hypot(h[c+1]-h[c-1],h[c+N]-h[c-N])/(2*DX))}
   smp.sort((a,b)=>a-b);const p95=Math.atan(smp[(smp.length*.95)|0]||0)*57.2958,SD=Math.max(6,Math.min(42,p95*1.1)),IK=.045*Math.min(4,42/SD);
@@ -923,8 +1142,9 @@ function paint(){
       if(sed[c]>1.5&&slope<20&&(on.wind||acc[c]/(AREA*P.rain)>40||sed[c]>8))mix(col,[208,192,148],Math.min(1,(sed[c]-1.5)/4)*(on.wind?1:.6));
       mix(col,[124,98,76],Math.max(0,Math.min(1,(slope-36)/14)));
       if(he>elaNow){const lim=50+(he-elaNow)*.07;mix(col,[246,248,252],Math.max(0,Math.min(1,(lim-slope)/16))*Math.min(1,(he-elaNow)/80))}
-      const nz=1/Math.hypot(gx,gy,1),hs=Math.max(0,(gx*.5+gy*.5+.707)*nz);
-      const v=Math.max(.25,.5+.7*hs+I*.006);col[0]*=v;col[1]*=v;col[2]*=v;
+      const sl2=Math.hypot(SUN[0],SUN[2])||1e-6,lx=SUN[0],ly=SUN[2],lz=SUN[1],nz=1/Math.hypot(gx,gy,1);let hs=Math.max(0,(-gx*lx-gy*ly+lz)*nz),shd=0;
+      for(let i=1;i<=20;i++){const dd=1.2*Math.pow(1.24,i),qx=Math.round(x+lx/sl2*dd),qy=Math.round(y+ly/sl2*dd);if(qx<0||qy<0||qx>=N||qy>=N)break;if(h[qy*N+qx]>h0+dd*DX*lz/sl2+2){shd=1;break}}
+      hs*=1-.8*shd;const v=Math.max(.2,.5+.7*hs+I*.006)*(.78+.22*Math.max(0,Math.min(1,(SUNE-4)/26)));col[0]*=v*(1+.2*SUNW);col[1]*=v*(1-.14*SUNW);col[2]*=v*(1-.4*SUNW);
     }else{
     const v=Math.max(.15,Math.min(1.7,1+I*IK));
     if(v<1){col[0]*=v;col[1]*=v;col[2]*=v}else mix(col,[255,255,255],Math.min(1,(v-1)*1.1));}
@@ -948,9 +1168,18 @@ function drawMap(){
   ctx.beginPath();ctx.moveTo(0,sy);ctx.lineTo(W,sy);ctx.stroke();ctx.setLineDash([]);
   ctx.font=`${12*devicePixelRatio}px sans-serif`;ctx.fillStyle='#111';ctx.fillText('A',4*devicePixelRatio,sy-4*devicePixelRatio);ctx.fillText('A′',W-16*devicePixelRatio,sy-4*devicePixelRatio);}
   ctx.translate(-VZ.x0*s,-VZ.y0*s);
+  drawInfra(ctx,s);
+  if((RW.perm||RW.chem)&&on.water&&(PON.length||KSP.length)){const dp=devicePixelRatio;ctx.save();
+    for(const c of PON){const X=(c%N+.5)*s,Y=(((c/N)|0)+.5)*s;ctx.beginPath();ctx.arc(X,Y,4.5*dp,0,7);ctx.fillStyle='#1b1b1b';ctx.fill();ctx.lineWidth=2*dp;ctx.strokeStyle='#ffffff';ctx.stroke()}
+    for(const c of KSP){const X=(c%N+.5)*s,Y=(((c/N)|0)+.5)*s;ctx.beginPath();ctx.arc(X,Y,4.5*dp,0,7);ctx.fillStyle='#38d6ff';ctx.fill();ctx.lineWidth=2*dp;ctx.strokeStyle='#05384a';ctx.stroke()}
+    ctx.restore()}
   if(P.view==='real'&&P.cloud!=='none')drawClouds2D(ctx,s);
   for(const m of marks){ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=2*devicePixelRatio;ctx.beginPath();
     if(m.fold){drawFold(ctx,s,m.fold,Math.min(1,m.ttl/15));continue}
+    if(m.path){const dp=devicePixelRatio,al=Math.min(1,m.ttl/15);ctx.save();ctx.globalAlpha=al;ctx.lineJoin='round';
+      for(const[lw,col]of [[7*dp,'rgba(0,30,60,.55)'],[3.5*dp,'#3fe0ff']]){ctx.beginPath();m.path.forEach(([px,py],i)=>{const X=(px+.5)*s,Y=(py+.5)*s;i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});ctx.lineWidth=lw;ctx.strokeStyle=col;ctx.stroke()}
+      ctx.beginPath();ctx.arc((m.x+.5)*s,(m.y+.5)*s,9*dp,0,7);ctx.fillStyle='#3fe0ff';ctx.fill();ctx.restore();
+      plabel(ctx,m.label,(m.x+.5)*s,(m.y+.5)*s-16*dp,dp,'#bff4ff');continue}
     if(m.segs)drawSegs(ctx,m.segs,s);
     else ctx.arc((m.x+.5)*s,(m.y+.5)*s,m.r?m.r/DX*s:10*devicePixelRatio,0,7);
     ctx.globalAlpha=Math.min(1,m.ttl/15);ctx.stroke();ctx.globalAlpha=1;
@@ -972,6 +1201,7 @@ function drawMap(){
     ctx.lineWidth=3*dp;ctx.strokeStyle='rgba(0,0,0,.75)';ctx.strokeText(tx,px+ox,py+4*dp);ctx.fillStyle='#fff';ctx.fillText(tx,px+ox,py+4*dp);ctx.textAlign='left'}
   if(PEND)drawPending(ctx,s);
   if(drone.on)drawDrone(ctx,s);
+  if(CL.on)drawClimb2D(ctx,s);
   ctx.setTransform(1,0,0,1,0,0);
 }
 /* 平面図上のドローン：位置（地図の外なら端に）と、見ている方向の視野（水平画角） */
@@ -1042,7 +1272,7 @@ function stats(){
   const so=RW.chem?(()=>{let a=0,n=0;for(let c=0;c<NN;c++)if(h[c]>slNow&&!border[c]){a+=sed[c];n++}return `<br>平均の土・堆積物 ${(a/Math.max(1,n)).toFixed(1)} m`})():'',sl=RW.slide&&slideCount?`<br>地すべり 累計${slideCount}か所`:'';
   const cl=RW.cycle?`<br>${coldNow>.5?'氷期':coldNow>.15?'寒冷化':'間氷期'}：雪線 ${Math.round(elaNow).toLocaleString()} m・海面 ${Math.round(slNow)} m`:'',ro=RW.oro&&rfInfo?`<br>${rfInfo}`:'';
   const ar=running?actualRate():0,want=SPD[Math.max(0,Math.min(7,P.speed|0))],sp=running&&ar>0?`<br>実際の速度 ${fmtYr(ar*10*DT)}/10秒${ar<want*.85?'（計算が追いつかず上限）':''}`:'';
-  const spr=RW.perm&&on.water&&springN?`<br>湧水 ${springN}か所`:'';const fl=on.water&&P.view==='real'&&fallCount?`<br>滝 ${fallCount}か所`:'';
+  const spr=(RW.perm&&on.water&&springN?`<br>湧水 ${springN}か所`:'')+((RW.perm||RW.chem)&&(ponorN||karstSpr)?`<br>カルスト：吸込穴 ${ponorN}・カルスト湧水 ${karstSpr}`:'')+(glofCount?`<br>氷河湖決壊 累計${glofCount}回`:'')+(RW.civ&&(roads.length||dams.length)?(()=>{let km=0,nb=0,nt=0;for(const r of roads){for(let i=1;i<r.pts.length;i++){const a=r.pts[i-1],b=r.pts[i];km+=Math.hypot(a[0]-b[0],a[1]-b[1])*DX/1000;if(b[2]===2&&a[2]!==2)nb++;if(b[2]===4&&a[2]!==3&&a[2]!==4)nt++}}return `<br>街道 ${km.toFixed(0)} km（橋${nb}・トンネル${nt}）・ダム 稼働中${dams.length}基`})():'');const fl=on.water&&P.view==='real'&&fallCount?`<br>滝 ${fallCount}か所`:'';
   document.getElementById('stats').innerHTML=(`最高点 ${Math.round(mx).toLocaleString()} m（${ROCKS[surf(mxc)].n}）<br>平均 ${Math.round(sum/NN).toLocaleString()} m${ic?`<br>氷河 ${(ic*AREA/1e6).toFixed(1)} km²`:''}${fc?`<br>凍結地盤 ${(fc*AREA/1e6).toFixed(1)} km²`:''}${cl}${ro}${so}${sl}${RW.civ?`<br>${civInfo}`:''}${fl}${spr}${sp}`).split('<br>').map(x=>`<span>${x}</span>`).join('');
 }
 
@@ -1050,7 +1280,16 @@ function stats(){
 const mapC=document.getElementById('map'),c3=document.getElementById('v3'),box3=c3.parentElement;
 let R3=null;const orb={th:.5,ph:.62,r:3.1},ORB_MIN=.45;
 const drone={on:false,x:0,y:.3,z:1,yaw:0,pitch:-.2,speed:250,keys:{}};
-const HALF=N*DX/2,SUN=[-.58,.57,.58];
+const HALF=N*DX/2,SUN=[-.58,.57,.58];let SUNW=0,SUNE=36;
+/* 太陽：スライダーは時刻（6〜18時）。高度は 4°＋32°×sin（6時と18時で4°、正午で36°）、方位は朝は東・正午は南・夕は西。
+   高度が低いほど光・空・霧を朝焼け・夕焼けの暖色にする（SUNW 0〜1） */
+function sunState(T){const e=4+32*Math.sin(Math.PI*(T-6)/12),az=90+180*(T-6)/12;return{e,az}}
+function sunLabel(T){const{e}=sunState(T),band=T<9.5?'朝':T>14.5?'夕':'昼',hh=Math.floor(T),mm=String(Math.round((T-hh)*60)).padStart(2,'0');return `${Math.round(e)}°（${band} ${hh}:${mm}）`}
+function updateSun(){const{e,az}=sunState(P.sunT),er=e*Math.PI/180,ar=az*Math.PI/180;SUN[0]=Math.sin(ar)*Math.cos(er);SUN[1]=Math.sin(er);SUN[2]=-Math.cos(ar)*Math.cos(er);
+  const ss=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};SUNW=1-ss(4,26,e);SUNE=e;if(!R3)return;const X=R3,w=SUNW,lit=ss(2,30,e);
+  X.sun.position.set(SUN[0]*5,SUN[1]*5,SUN[2]*5);X.sky.material.uniforms.sd.value.set(SUN[0],SUN[1],SUN[2]).normalize();X.sky.material.uniforms.warm.value=w;
+  X.sun.color.setRGB(1,.94-.42*w,.85-.62*w);X.sun.intensity=2.4*(.45+.55*lit);X.hemi.intensity=.55*(.65+.35*lit);
+  X.fogC.setRGB(.74+.24*w,.85-.2*w,.95-.5*w).convertSRGBToLinear();if(X.scene.fog)X.scene.fog.color.copy(X.fogC)}
 function init3D(){
   if(!window.THREE){document.getElementById('msg3').style.display='grid';return}
   try{
@@ -1064,9 +1303,9 @@ function init3D(){
     const hemi=new T.HemisphereLight(0xcfe3ff,0x5d5442,.55),sun=new T.DirectionalLight(0xfff0d8,2.4);
     sun.position.set(SUN[0]*5,SUN[1]*5,SUN[2]*5);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);
     Object.assign(sun.shadow.camera,{left:-1.5,right:1.5,top:1.5,bottom:-1.5,near:.5,far:12});sun.shadow.bias=-.0003;sun.shadow.normalBias=.003;scene.add(hemi,sun,sun.target);
-    const sky=new T.Mesh(new T.SphereGeometry(60,48,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{sd:{value:new T.Vector3(...SUN).normalize()}},
+    const sky=new T.Mesh(new T.SphereGeometry(60,48,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{sd:{value:new T.Vector3(...SUN).normalize()},warm:{value:0},night:{value:0},clb:{value:0}},
       vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:'uniform vec3 sd;varying vec3 vP;void main(){vec3 d=normalize(vP);float y=d.y;vec3 top=vec3(.22,.45,.82),hor=vec3(.74,.85,.95);vec3 c=mix(hor,top,pow(max(y,0.),.55));if(y<0.)c=mix(hor,vec3(.62,.68,.72),min(1.,-y*5.));float s=max(dot(d,sd),0.);c+=vec3(1.,.92,.75)*pow(s,400.)*3.+vec3(1.,.85,.6)*pow(s,10.)*.22;gl_FragColor=vec4(c,1.);}'}));
+      fragmentShader:'uniform vec3 sd;uniform float warm,night,clb;varying vec3 vP;void main(){vec3 d=normalize(vP);float y=d.y;vec3 top=mix(mix(vec3(.22,.45,.82),vec3(.13,.34,.74),clb),vec3(.16,.26,.5),warm*.7),hor=mix(mix(vec3(.74,.85,.95),vec3(.55,.71,.91),clb),vec3(1.,.64,.42),warm*pow(1.-max(y,0.),3.)*(.55+.45*max(dot(normalize(vec3(d.x,0.,d.z)),normalize(vec3(sd.x,0.,sd.z))),0.)));vec3 c=mix(hor,top,pow(max(y,0.),mix(.55,.38,clb)));if(y<0.)c=mix(hor,vec3(.62,.68,.72),min(1.,-y*5.));float s=max(dot(d,sd),0.);c+=mix(vec3(1.,.92,.75),vec3(1.,.6,.32),warm)*pow(s,400.)*3.+mix(vec3(1.,.85,.6),vec3(1.,.5,.25),warm)*pow(s,10.)*(.22+.45*warm);if(night>0.){float st=step(.9986,fract(sin(dot(floor(d*420.),vec3(12.99,78.23,37.71)))*43758.55));vec3 nc=mix(vec3(.05,.07,.14),vec3(.012,.02,.055),pow(max(y,0.),.5))+st*vec3(.9,.92,1.)*max(y,0.);c=mix(c,nc,night);}gl_FragColor=vec4(c,1.);}'}));
     sky.renderOrder=-1;scene.add(sky);
     const water=new T.Mesh(new T.PlaneGeometry(120,120),new T.MeshStandardMaterial({color:0x2a5d80,roughness:.08,metalness:.15,transparent:true,opacity:.9}));water.rotation.x=-Math.PI/2;water.receiveShadow=true;scene.add(water);
     const ground=new T.Mesh(new T.PlaneGeometry(120,120),new T.MeshStandardMaterial({color:0x6f8446,roughness:1}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
@@ -1076,7 +1315,7 @@ function init3D(){
     const skirt=new T.Mesh(sg,new T.MeshStandardMaterial({color:0x6a5646,roughness:1,side:T.DoubleSide}));scene.add(skirt);
     const bld=new T.InstancedMesh(new T.BoxGeometry(1,1,1).translate(0,.5,0),new T.MeshStandardMaterial({color:0xd8d4cc,roughness:.8}),12000);bld.castShadow=bld.receiveShadow=true;bld.count=0;bld.frustumCulled=false;scene.add(bld);
     const fogC=new T.Color(.74,.85,.95).convertSRGBToLinear();
-    R3={T,renderer,scene,cam,geo,tt,tr,mesh,matB,matR,amb,dl,hemi,sun,sky,water,ground,skirt,sp,fogC,bld,bm:new T.Matrix4(),real:null};
+    R3={T,renderer,scene,cam,geo,tt,tr,mesh,matB,matR,amb,dl,hemi,sun,sky,water,ground,skirt,sp,fogC,bld,bm:new T.Matrix4(),real:null};updateSun();
   }catch(err){console.warn(err);document.getElementById('msg3').style.display='grid'}
 }
 /* ---------- 雲（リアル表示） ----------
@@ -1137,9 +1376,9 @@ function cloudTex(T){const cv=document.createElement('canvas');cv.width=cv.heigh
   const t=new T.CanvasTexture(cv);t.encoding=T.sRGBEncoding;return t}
 function cloud3DSync(){if(!R3)return;const X=R3,T=X.T;
   if(!X.cloudSea){const m=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
-      uniforms:{mask:{value:null},t:{value:0},sc:{value:12},amp:{value:.005}},
-      vertexShader:'#include <common>\n#include <logdepthbuf_pars_vertex>\nuniform float t,sc,amp;varying vec2 vUv;float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}void main(){vUv=uv;vec3 p=position;float d=vn(uv*sc*.7+vec2(t*.012,t*.005))*.65+vn(uv*sc*1.9-vec2(t*.02,0.))*.35;p.z+=(d-.5)*amp;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);\n#include <logdepthbuf_vertex>\n}',
-      fragmentShader:'#include <logdepthbuf_pars_fragment>\nuniform sampler2D mask;uniform float t,sc;varying vec2 vUv;float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p*=2.03;a*=.5;}return s;}void main(){\n#include <logdepthbuf_fragment>\nfloat m=texture2D(mask,vUv).a;if(m<.003)discard;float n=fbm(vUv*sc+vec2(t*.02,t*.008));float a=m*smoothstep(.18,.62,n*.85+m*.45);vec3 c=mix(vec3(.78,.81,.86),vec3(1.),smoothstep(.3,.75,n));gl_FragColor=vec4(c,a*.96);}'});
+      uniforms:{mask:{value:null},t:{value:0},sc:{value:12},amp:{value:.005},lc:{value:new T.Vector3(1,1,1)},fn:{value:0},ff:{value:0}},
+      vertexShader:'#include <common>\n#include <logdepthbuf_pars_vertex>\nuniform float t,sc,amp;varying vec2 vUv;varying vec3 vW;float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}void main(){vUv=uv;vec3 p=position;float d=vn(uv*sc*.7+vec2(t*.012,t*.005))*.65+vn(uv*sc*1.9-vec2(t*.02,0.))*.35;p.z+=(d-.5)*amp;vW=(modelMatrix*vec4(p,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);\n#include <logdepthbuf_vertex>\n}',
+      fragmentShader:'#include <logdepthbuf_pars_fragment>\nuniform sampler2D mask;uniform float t,sc,fn,ff;uniform vec3 lc;varying vec2 vUv;varying vec3 vW;float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p*=2.03;a*=.5;}return s;}void main(){\n#include <logdepthbuf_fragment>\nfloat m=texture2D(mask,vUv).a;if(m<.003)discard;float n=fbm(vUv*sc+vec2(t*.02,t*.008));float a=m*smoothstep(.18,.62,n*.85+m*.45);vec3 c=mix(vec3(.78,.81,.86),vec3(1.),smoothstep(.3,.75,n));if(!gl_FrontFacing)c*=vec3(.66,.68,.72);c*=lc;if(ff>0.)a*=smoothstep(fn,ff,distance(vW,cameraPosition));if(a<.004)discard;gl_FragColor=vec4(c,a*.96);}'});
     X.cloudSea=new T.Mesh(new T.PlaneGeometry(2,2,96,96),m);X.cloudSea.rotation.x=-Math.PI/2;X.cloudSea.renderOrder=2;X.scene.add(X.cloudSea);
     X.cloudMask=new T.DataTexture(new Uint8Array(CLD.nc*CLD.nc*4),CLD.nc,CLD.nc,T.RGBAFormat);X.cloudMask.magFilter=X.cloudMask.minFilter=T.LinearFilter;m.uniforms.mask.value=X.cloudMask;
     X.cuTex=cloudTex(T);X.cuGroup=new T.Group();X.scene.add(X.cuGroup);X.cuSprites=[]}
@@ -1150,18 +1389,25 @@ function cloud3DSync(){if(!R3)return;const X=R3,T=X.T;
   const need=P.cloud==='cu'?CLD.list.length*PUFFS.length:0;
   while(X.cuSprites.length<need){const sp=new T.Sprite(new T.SpriteMaterial({map:X.cuTex,transparent:true,depthWrite:false,color:0xffffff}));X.cuGroup.add(sp);X.cuSprites.push(sp)}
   X.cuSprites.forEach((sp,i)=>sp.visible=i<need)}
+/* 雲の明るさ・色：太陽の高さ（夕方は暖色）と夜（登山中）で暗くする */
+function cloudLight(){const w=SUNW,lit=sstep(-2,22,SUNE),nf=CL.on?(CL.night||0):0,k=.62+.38*lit;
+  const r=k*1,g=k*(.95-.2*w),b=k*(.9-.35*w),n=[.07,.085,.12];return[r+(n[0]-r)*nf,g+(n[1]-g)*nf,b+(n[2]-b)*nf]}
 function cloudAnim3D(t){const X=R3;if(!X.cloudSea)cloud3DSync();if(!X.cloudSea)return;const on=X.real&&P.cloud!=='none';
-  X.cloudSea.visible=on&&P.cloud==='sea'&&!!CLD.cov;X.cuGroup.visible=on&&P.cloud==='cu';if(!on)return;
-  if(X.cloudSea.visible)X.cloudSea.material.uniforms.t.value=t;
+  X.cloudSea.visible=!!(on&&P.cloud==='sea'&&CLD.cov);X.cuGroup.visible=!!(on&&P.cloud==='cu');if(!on)return;
+  const lc=cloudLight(),sw=2/(N*DX);
+  if(X.cloudSea.visible){const u=X.cloudSea.material.uniforms;u.t.value=t;u.lc.value.set(lc[0],lc[1],lc[2]);
+    /* 登山中はカメラの近く（〜450 m）の雲海を薄くして、目の前が白い壁にならないようにする */
+    u.fn.value=CL.on?60*sw:0;u.ff.value=CL.on?450*sw:0}
   if(X.cuGroup.visible){const s=2/(N*DX)*P.exag,hz=2/(N*DX);let k=0;
     for(const c of CLD.list){const st=cuState(c,t);
       for(let i=0;i<PUFFS.length;i++){const p=PUFFS[i],sp=X.cuSprites[k++];if(!sp)continue;const vis=st.g>0&&p.f<=st.g&&st.fade>0;sp.visible=vis;if(!vis)continue;
         const q=cuPuff(c,st,p,i,t),r=q.r;
         sp.position.set(-1+2*q.gx/(N-1),q.z*s,-1+2*q.gy/(N-1));sp.scale.set(r*2*hz,r*2*hz*Math.max(.7,Math.min(1.3,P.exag*.8)),1);
-        const sh=p.f<.05?.84:.9+.1*p.f;sp.material.color.setRGB(sh,sh,Math.min(1,sh+.03));sp.material.opacity=st.fade*Math.min(1,(st.g-p.f)*5+.2)}}}}
+        const sh=p.f<.05?.84:.9+.1*p.f;sp.material.color.setRGB(sh*lc[0],sh*lc[1],Math.min(1,sh+.03)*lc[2]);let op=st.fade*Math.min(1,(st.g-p.f)*5+.2);
+        if(CL.on){const dm=sp.position.distanceTo(X.cam.position)/sw;op*=sstep(r*.45+40,r*1.4+250,dm)}sp.material.opacity=op}}}}
 function apply3DMode(){
   const r=P.view==='real',X=R3;if(X.real===r)return;X.real=r;const T=X.T;
-  X.mesh.material=r?X.matR:X.matB;X.amb.visible=X.dl.visible=!r;X.hemi.visible=X.sun.visible=X.sky.visible=X.ground.visible=r;
+  X.mesh.material=r?X.matR:X.matB;X.amb.visible=X.dl.visible=!r;X.hemi.visible=X.sun.visible=X.sky.visible=X.ground.visible=!!r;
   X.renderer.outputEncoding=r?T.sRGBEncoding:T.LinearEncoding;X.renderer.toneMapping=r?T.ACESFilmicToneMapping:T.NoToneMapping;X.renderer.toneMappingExposure=1.05;
   X.skirt.material.color.set(r?0x6a5646:0xb9a89c);
   X.scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});
@@ -1177,7 +1423,7 @@ function update3D(){cloudPrep();if(!R3)return;apply3DMode();const X=R3,p=X.geo.a
   const edges=[i=>i,i=>(N-1)*N+i,i=>i*N,i=>i*N+N-1];
   for(const ed of edges)for(let i=0;i<N;i++){const c=ed(i),x=-1+2*(c%N)/(N-1),z=-1+2*((c/N)|0)/(N-1),y=Math.max(h[c],0)*s;sp.set([x,y,z,x,bot,z],k);k+=6}
   X.skirt.geometry.attributes.position.needsUpdate=true;X.skirt.geometry.computeVertexNormals();
-  X.sea=sea;X.water.visible=sea;X.water.position.y=(slNow+3)*s;X.ground.position.y=bot+2*s;
+  X.sea=sea;X.water.visible=!!sea;X.water.position.y=(slNow+3)*s;X.ground.position.y=bot+2*s;
   X.tt.needsUpdate=true;if(X.real)X.tr.needsUpdate=true;
   let bi=0;if(RW.civ){const hs2=2/(N*DX),m=X.bm;for(let c=0;c<NN&&bi<12000;c++){if(LU[c]!==3)continue;const x=c%N,y=(c/N)|0;
     let cen=0;for(const q of civSites){const d=Math.hypot(q.x-x,q.y-y)/q.r;if(d<1)cen=Math.max(cen,1-d)}
@@ -1185,10 +1431,13 @@ function update3D(){cloudPrep();if(!R3)return;apply3DMode();const X=R3,p=X.geo.a
       const fx=x+(r1-.5)*.8,fy=y+(r2-.5)*.8,ht=(8+r3*r3*25+cen*cen*90*hash(x,y,41+k))*s,fw=(14+r1*16)*hs2;
       m.makeScale(fw,ht,fw*(.7+r2*.6));m.setPosition(-1+2*fx/(N-1),hAt(fx,fy)*s-2*s,-1+2*fy/(N-1));X.bld.setMatrixAt(bi++,m)}}}
   X.bld.count=bi;X.bld.instanceMatrix.needsUpdate=true;
+  X.infraH=true;infra3D();X.infraH=false;
 }
 let lastT=performance.now();
 function render3D(){if(!R3)return;const now=performance.now(),dt=Math.min(.1,(now-lastT)/1000);lastT=now;const X=R3,cam=X.cam,s=2/(N*DX)*P.exag;
-  if(drone.on){const k=drone.keys,u=drone.speed/HALF*dt,
+  TSPEC.value=CL.on?.12:1;
+  if(CL.on){climbFrame(dt)}
+  else if(drone.on){const k=drone.keys,u=drone.speed/HALF*dt,
       f=(k.ArrowUp||k.KeyW?1:0)-(k.ArrowDown||k.KeyS?1:0),st=(k.KeyD?1:0)-(k.KeyA?1:0),tn=(k.ArrowRight?1:0)-(k.ArrowLeft?1:0),v=(k.Space?1:0)-(k.ShiftLeft||k.ShiftRight?1:0);
     drone.yaw+=tn*1.1*dt;const fx=Math.sin(drone.yaw),fz=-Math.cos(drone.yaw);
     drone.x=Math.max(-6,Math.min(6,drone.x+(fx*f+(-fz)*st)*u));drone.z=Math.max(-6,Math.min(6,drone.z+(fz*f+fx*st)*u));drone.y+=v*u;
@@ -1202,7 +1451,7 @@ function render3D(){if(!R3)return;const now=performance.now(),dt=Math.min(.1,(no
     cam.position.set(orb.r*Math.cos(orb.ph)*Math.sin(orb.th),orb.r*Math.sin(orb.ph),orb.r*Math.cos(orb.ph)*Math.cos(orb.th));cam.lookAt(0,.08,0);
     if(X.scene.fog){X.scene.fog.near=orb.r*.9;X.scene.fog.far=orb.r*4}}
   X.scene.fog=X.real?(X.scene.fog||new X.T.Fog(X.fogC,1,10)):null;
-  X.ground.visible=X.real&&!X.sea&&drone.on;cloudAnim3D(now/1000);X.sky.position.copy(cam.position);X.renderer.render(X.scene,cam);
+  X.ground.visible=!!(X.real&&!X.sea&&(drone.on||CL.on));cloudAnim3D(now/1000);X.sky.position.copy(cam.position);X.renderer.render(X.scene,cam);
   const pl=$('plabels');while(pl.children.length<PKMAX)pl.appendChild(document.createElement('span'));const w=c3.clientWidth,hh=c3.clientHeight,v=X.pv||(X.pv=new X.T.Vector3());
   for(let i=0;i<PKMAX;i++){const el=pl.children[i],q=P.peaks?peaks[i]:null;if(!q){el.style.display='none';continue}
     v.set(-1+2*q.x/(N-1),Math.max(q.h,0)*s,-1+2*q.y/(N-1)).project(cam);
@@ -1216,14 +1465,15 @@ c3.addEventListener('pointerdown',e=>{c3.setPointerCapture(e.pointerId);p3.set(e
 c3.addEventListener('pointermove',e=>{if(p3.has(e.pointerId))p3.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pinch3){if(p3.size<2)return;const q=pdist(p3).d/pinch3.d;if(drone.on)drone.speed=Math.round(Math.max(10,Math.min(3000,pinch3.sp*q)));else orb.r=Math.max(ORB_MIN,Math.min(7,pinch3.r/q));return}
   if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-  if(drone.on){drone.yaw+=dx*.004;drone.pitch=Math.max(-1.4,Math.min(1.2,drone.pitch-dy*.004))}
+  if(CL.on){CL.camYaw+=dx*.005;CL.camPitch=Math.max(.02,Math.min(1.3,CL.camPitch+dy*.004))}
+  else if(drone.on){drone.yaw+=dx*.004;drone.pitch=Math.max(-1.4,Math.min(1.2,drone.pitch-dy*.004))}
   else{orb.th-=dx*.008;orb.ph=Math.max(.12,Math.min(1.45,orb.ph+dy*.006))}drag={x:e.clientX,y:e.clientY}});
 const up3=e=>{p3.delete(e.pointerId);if(p3.size<2)pinch3=null;if(p3.size===1){const q=[...p3.values()][0];drag={x:q.x,y:q.y}}else drag=null};
 c3.addEventListener('pointerup',up3);c3.addEventListener('pointercancel',up3);
-c3.addEventListener('wheel',e=>{e.preventDefault();if(drone.on){drone.speed=Math.round(Math.max(10,Math.min(3000,drone.speed*(e.deltaY<0?1.2:1/1.2))))}else orb.r=Math.max(ORB_MIN,Math.min(7,orb.r*(1+Math.sign(e.deltaY)*.08)))},{passive:false});
-const DKEYS=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','KeyW','KeyA','KeyS','KeyD']);
-const keyOk=e=>drone.on&&DKEYS.has(e.code)&&!/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'');
-window.addEventListener('keydown',e=>{if(e.code==='Escape'&&box3.classList.contains('pfs')){pseudoFS(false);return}if(e.code==='Escape'&&drone.on&&!fsEl()){setDrone(false);return}if(!keyOk(e))return;e.preventDefault();drone.keys[e.code]=true});
+c3.addEventListener('wheel',e=>{e.preventDefault();if(CL.on){CL.camDist=Math.max(2.5,Math.min(60,CL.camDist*(e.deltaY<0?1/1.15:1.15)));return}if(drone.on){drone.speed=Math.round(Math.max(10,Math.min(3000,drone.speed*(e.deltaY<0?1.2:1/1.2))))}else orb.r=Math.max(ORB_MIN,Math.min(7,orb.r*(1+Math.sign(e.deltaY)*.08)))},{passive:false});
+const DKEYS=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE']);
+const keyOk=e=>(drone.on||CL.on)&&DKEYS.has(e.code)&&!/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'');
+window.addEventListener('keydown',e=>{if(e.code==='Escape'&&box3.classList.contains('pfs')){pseudoFS(false);return}if(e.code==='Escape'&&CL.on&&!fsEl()){endClimb();return}if(e.code==='Escape'&&drone.on&&!fsEl()){setDrone(false);return}if(!keyOk(e))return;e.preventDefault();drone.keys[e.code]=true});
 window.addEventListener('keyup',e=>{if(!keyOk(e))return;e.preventDefault();drone.keys[e.code]=false});
 window.addEventListener('blur',()=>{drone.keys={}});
 function setDrone(v){
@@ -1236,6 +1486,12 @@ function setDrone(v){
   dirty=true;drawMap()
 }
 document.getElementById('dronebtn').addEventListener('click',()=>setDrone(!drone.on));
+document.getElementById('climbbtn').addEventListener('click',()=>{if(CL.on)endClimb();else startClimb()});
+document.getElementById('clexit').addEventListener('click',()=>endClimb());
+const clToggle=k=>{if(!CL.on||CL.biv)return;if(k==='c')CL.eq.c=!CL.eq.c;else if(k==='r')CL.eq.r=!CL.eq.r;else CL.lampMode=CL.lampMode===null?!CL.lampAuto:null;climbEqUI()};
+document.getElementById('cleq').addEventListener('click',()=>clToggle('c'));document.getElementById('clrope').addEventListener('click',()=>clToggle('r'));document.getElementById('cllamp').addEventListener('click',()=>clToggle('h'));
+window.addEventListener('keydown',e=>{if(!CL.on||e.repeat||/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||''))return;const m={KeyC:'c',KeyR:'r',KeyH:'h'}[e.code];if(m){e.preventDefault();clToggle(m)}});
+document.getElementById('clspd').addEventListener('click',e=>{CL.spd=CL.spd===1?2:CL.spd===2?4:CL.spd===4?6:1;e.currentTarget.textContent=`速度 ×${CL.spd}`});
 /* 全画面：Fullscreen API（Safari は webkit 版）。使えない端末（iPhone など）は画面いっぱいに広げる疑似全画面。
    どちらも右上の「全画面を終了」ボタンと Esc で戻る */
 const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
@@ -1255,9 +1511,30 @@ const toGrid=e=>{const r=mapC.getBoundingClientRect();return[VZ.x0+(e.clientX-r.
 let mpan=null,pdrag=null;
 const placing=()=>P.mode==='once'||!SRC_DEF[P.armed];
 mapC.addEventListener('contextmenu',e=>e.preventDefault());
+/* ---------- カーソル（タッチ）地点の標高と地質 ----------
+   平面図は toGrid、3Dは Raycaster で作った視線を地形の高さ場に沿って進め（二分法で詰める）交点のセルを得る */
+function cellInfo(c){const f=v=>Math.round(v).toLocaleString(),x=c%N,y=(c/N)|0,top=lava[c]>.3?lavaRock[c]:bedrock(x,y,h[c]-sed[c]-lava[c]-U[c]);
+  let s=`カーソル地点：<b>標高 ${f(h[c])} m</b>｜地質：<b>`;
+  if(sed[c]>1.5)s+=`${ROCKS[SEDR].n}（厚さ${sed[c]<10?sed[c].toFixed(1):f(sed[c])} m）</b>／基盤：<b>${ROCKS[lava[c]>.3?lavaRock[c]:bedrock(x,y,h[c]-sed[c]-lava[c]-U[c])].n}</b>`;else s+=`${ROCKS[top].n}</b>`;
+  const ex=[];if(h[c]<=slNow)ex.push(`海 水深 ${f(slNow-h[c])} m`);else if(on.water&&lk[c]>2)ex.push(`${KDRY[c]?'乾いた凹地':'湖'} 水深 ${f(lk[c])} m`);
+  if(ice[c]>2)ex.push(`氷河 厚さ ${f(ice[c])} m`);if(fz[c]>.05)ex.push('凍結地盤');
+  const nm=infraAt(c);if(nm)ex.push(nm);
+  return s+(ex.length?`｜${ex.join('・')}`:'')}
+function showCursor(gx,gy){const x=Math.floor(gx),y=Math.floor(gy);if(x<0||y<0||x>=N||y>=N)return;$('curinfo').innerHTML=cellInfo(y*N+x)}
+mapC.addEventListener('pointermove',e=>{const[gx,gy]=toGrid(e);showCursor(gx,gy)});
+mapC.addEventListener('pointerdown',e=>{const[gx,gy]=toGrid(e);showCursor(gx,gy)});
+let rayC=null;
+function pick3D(e){if(!R3)return null;const T=R3.T,r=c3.getBoundingClientRect();rayC=rayC||new T.Raycaster();
+  rayC.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1)),R3.cam);
+  const o=rayC.ray.origin,d=rayC.ray.direction,s=2/(N*DX)*P.exag,ter=(px,pz)=>hAt((px+1)/2*(N-1),(pz+1)/2*(N-1))*s;
+  const above=t=>{const px=o.x+d.x*t,pz=o.z+d.z*t;if(px<-1||px>1||pz<-1||pz>1)return null;return o.y+d.y*t-ter(px,pz)};
+  let t0=0,st=.002,prev=above(0);for(let t=st;t<14;t+=st){const a=above(t);if(a!==null&&prev!==null&&a<=0){let lo=t-st,hi2=t;for(let k=0;k<12;k++){const m=(lo+hi2)/2,v=above(m);if(v!==null&&v>0)lo=m;else hi2=m}t0=hi2;
+      return[(o.x+d.x*t0+1)/2*(N-1),(o.z+d.z*t0+1)/2*(N-1)]}prev=a;st=Math.min(.02,st*1.01)}return null}
+c3.addEventListener('pointermove',e=>{const g=pick3D(e);if(g)showCursor(g[0]+.5,g[1]+.5)});
+c3.addEventListener('pointerdown',e=>{const g=pick3D(e);if(g)showCursor(g[0]+.5,g[1]+.5)});
 const pm=new Map();let mpinch=null;
 const mapZoomAt=(z,cx,cy)=>{const[gx,gy]=toGrid({clientX:cx,clientY:cy}),r=mapC.getBoundingClientRect(),u=(cx-r.left)/r.width,v=(cy-r.top)/r.height;VZ.z=z;clampView();VZ.x0=gx-u*N/VZ.z;VZ.y0=gy-v*N/VZ.z;clampView();drawMap()};
-mapC.addEventListener('pointerdown',e=>{mapC.setPointerCapture(e.pointerId);pm.set(e.pointerId,{x:e.clientX,y:e.clientY});
+mapC.addEventListener('pointerdown',e=>{if(CL.on&&e.pointerType!=='touch'&&e.button===0){const[gx,gy]=toGrid(e);climbMapClick(gx,gy);return}/* 登山中も右ドラッグ・中ドラッグで平面図を移動できる */mapC.setPointerCapture(e.pointerId);pm.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pm.size===2){if(pdrag){PEND=pdrag.prev;pdrag=null;updPendUI()}mpan=null;const q=pdist(pm);const[gx,gy]=toGrid({clientX:q.x,clientY:q.y});mpinch={d:q.d,z:VZ.z,gx,gy};drawMap();return}
   if(pm.size>2||mpinch)return;
   if(e.button===0&&!e.shiftKey&&placing()){const prev=PEND?{...PEND}:null;const[gx,gy]=toGrid(e);setPending(P.armed,gx,gy);pdrag={x:PEND.x,y:PEND.y,prev};drawMap();return}
@@ -1328,7 +1605,8 @@ const sA=chips('rockA',R7,rockHtml,(r,i)=>i===G.a,(r,i)=>{G.a=i});
 const sB=chips('rockB',R7,rockHtml,(r,i)=>i===G.b,(r,i)=>{G.b=i});
 syncs.push(sA,sB);
 syncs.push(chips('clouds',CLOUDS,u=>`${u.n}<small>${u.s}</small>`,u=>u.id===P.cloud,u=>{P.cloud=u.id;dirty=true}));
-syncs.push(chips('views',VIEWS,u=>u.n,u=>u.id===P.view,u=>{P.view=u.id}));
+/* リアルへ切り替えたときは、河川・等高線・山頂の標高をオン、3D自動回転をオフにする（その後の手動切替はそのまま） */
+syncs.push(chips('views',VIEWS,u=>u.n,u=>u.id===P.view,u=>{const was=P.view;P.view=u.id;if(u.id==='real'&&was!=='real'){P.rivers=true;P.auto=false;P.contour=true;P.peaks=true}}));
 const OPTS=[{id:'rivers',n:'河川を表示'},{id:'auto',n:'3D自動回転'},{id:'contour',n:'等高線（200 m）'},{id:'peaks',n:'主なピークの標高'}];
 syncs.push(chips('opts',OPTS,u=>u.n,u=>P[u.id],u=>{P[u.id]=!P[u.id]}));
 syncs.push(chips('inits',INITS,u=>u.n,u=>u.id===P.init,u=>{P.init=u.id;init(u.id)}));
@@ -1349,7 +1627,7 @@ function refreshUI(){
 const DIRS=['北','北北東','北東','東北東','東','東南東','南東','南南東','南','南南西','南西','西南西','西','西北西','北西','北北西'];
 const SPD=[.5,1,2,5,10,20,50,100];
 const fmtYr=y=>y>=1e4?`${+(y/1e4).toFixed(1)}万年`:`${Math.round(y).toLocaleString()}年`;
-const sliders={cq:v=>`${Math.round(v*100)}%`,up:v=>`${v} mm/年`,rain:v=>`×${v}`,ela:v=>`${(+v).toLocaleString()} m`,fst:v=>`${Math.round(v*100)}%`,wdir:v=>`${DIRS[Math.round(v/22.5)%16]}風`,exag:v=>`×${v}`,speed:v=>`${fmtYr(SPD[Math.max(0,Math.min(7,+v))]*10*DT)}/10秒`};
+const sliders={sunT:v=>sunLabel(+v),cq:v=>`${Math.round(v*100)}%`,up:v=>`${v} mm/年`,rain:v=>`×${v}`,ela:v=>`${(+v).toLocaleString()} m`,fst:v=>`${Math.round(v*100)}%`,wdir:v=>`${DIRS[Math.round(v/22.5)%16]}風`,exag:v=>`×${v}`,speed:v=>`${fmtYr(SPD[Math.max(0,Math.min(7,+v))]*10*DT)}/10秒`};
 for(const k in sliders){const el=$(k),o=$(k+'o');const up=()=>{P[k]=+el.value;o.textContent=sliders[k](el.value);dirty=true};el.addEventListener('input',up);up()}
 $('secY').max=N-3;$('secY').value=P.secY;$('secY').addEventListener('input',e=>{P.secY=+e.target.value;dirty=true});
 $('play').addEventListener('click',()=>{running=!running;$('play').textContent=running?'一時停止':'再生';$('exp').disabled=running});
@@ -1516,7 +1794,7 @@ const SAVE_ARR=()=>[h,U,lava,sed,baseB,lavaRock,border];
 async function makeSave(){
   const arrs=SAVE_ARR(),bytes=cat(arrs.map(a=>new Uint8Array(a.buffer,a.byteOffset,a.byteLength)));
   return{app:'uplift-erosion',v:1,N,saved:new Date().toISOString(),t,P:{...P},on:{...on},RW:{...RW},G:{...G},mosSeed:MOS?MOS.seed:null,
-    sources:sources.map(z=>({type:z.type,x:z.x,y:z.y,ang:z.ang,rate:z.rate,seed:z.seed,acc:z.acc,k:z.k})),realInfo,slideCount,data:b64e(await gz(bytes,'c'))};
+    sources:sources.map(z=>({type:z.type,x:z.x,y:z.y,ang:z.ang,rate:z.rate,seed:z.seed,acc:z.acc,k:z.k})),realInfo,slideCount,glofCount,dams:dams.map(d=>({...d,cells:[...d.cells],s:[...d.s]})),data:b64e(await gz(bytes,'c'))};
 }
 async function applySave(o){
   if(!o||o.app!=='uplift-erosion')throw new Error('このシミュレーターのセーブデータではありません');
@@ -1527,7 +1805,7 @@ async function applySave(o){
   Object.assign(P,o.P);Object.assign(on,o.on);Object.assign(RW,o.RW);Object.assign(G,o.G);
   MOS=null;if(G.mode==='mosaic'||o.mosSeed!=null)genMosaic(o.mosSeed);
   sources=(o.sources||[]).map(q=>{const z={...q,id:++srcId};z.f=srcField(z);return z});
-  t=o.t||0;realInfo=o.realInfo||null;UNDO.length=0;updUndo();slideCount=o.slideCount||0;events=[];marks=[];ice.fill(0);oroDir=-1;RF.fill(1);rfInfo='';
+  t=o.t||0;realInfo=o.realInfo||null;UNDO.length=0;updUndo();slideCount=o.slideCount||0;glofCount=o.glofCount||0;dams=(o.dams||[]).map(d=>({...d}));damRaster();roads=[];siteKey='';events=[];marks=[];ice.fill(0);oroDir=-1;RF.fill(1);rfInfo='';
   syncSliders();climate();computeRock();if(RW.oro)orographic();route();civilization();renderSrc();refreshUI();dirty=true;
 }
 function syncSliders(){for(const k in sliders){const el=$(k);if(!el||P[k]==null)continue;el.value=P[k];$(k+'o').textContent=sliders[k](P[k])}$('secY').value=P.secY}
@@ -1586,14 +1864,321 @@ $('loadf').addEventListener('change',async e=>{const f=e.target.files&&e.target.
 /* ---------- loop ---------- */
 let lastPaint=0,lastFrame=performance.now(),stepDebt=0;const rateAcc=[];
 function actualRate(){if(rateAcc.length<2)return 0;const dt=(rateAcc[rateAcc.length-1][0]-rateAcc[0][0])/1000;let n=0;for(const r of rateAcc)n+=r[1];return dt>0?n/dt:0}
+/* ================= 登山ゲーム（第1段階） =================
+   登山中は隆起・浸食の計算を止め、地形を固定する。プレイヤー周囲128 m四方を1 m間隔の詳細地形（パッチ）で描き、
+   標高・岩質・斜度は必ず microHeight / microRock を通して求める（描画・接地・カメラ・斜度判定で共通）。
+   座標：wx・wz はマップ北西端からのメートル（格子 gx＝wx/DX）。ワールド座標は x＝−1＋2·gx/(N−1)、y＝標高×s */
+const CL={on:false,x:0,z:0,y:0,face:0,camYaw:0,camPitch:.32,camDist:9,spd:1,trail:[],dist:0,gain:0,t0:0,goal:null,start:null,cx:-1e9,cz:-1e9,
+  phase:0,moving:false,blocked:'',done:false,save:null,alb:null,albM:0};
+const CLU={rect:{value:null},on:{value:0}};
+const CLP=129,CLH=64;                    // パッチ：129×129頂点、1 m間隔（±64 m）
+const PK_FULL=44,PK_ZERO=62;             // 中心から44 m までは詳細地形、62 m で周囲の50 m格子に一致させる
+const clGX=wx=>wx/DX,toWX=gx=>-1+2*gx/(N-1);
+function hCl(x,y){x=x<0?0:x>N-1?N-1:x;y=y<0?0:y>N-1?N-1:y;const v=h[y*N+x];return v>0?v:0}
+/* Catmull-Rom（双三次）補間：50 m格子の角を出さずに滑らかにつなぐ */
+function crw(t){const t2=t*t,t3=t2*t;return[(-t3+2*t2-t)/2,(3*t3-5*t2+2)/2,(-3*t3+4*t2+t)/2,(t3-t2)/2]}
+function bicubicH(gx,gy){gx=Math.max(0,Math.min(N-1,gx));gy=Math.max(0,Math.min(N-1,gy));const x=Math.floor(gx),y=Math.floor(gy),wx=crw(gx-x),wy=crw(gy-y);let v=0;
+  for(let j=0;j<4;j++){let r=0;for(let i=0;i<4;i++)r+=wx[i]*hCl(x-1+i,y-1+j);v+=wy[j]*r}return v}
+/* 岩質ごとの微細凹凸の重み：[なめらかfbm, 角張り（稜線ノイズ）, 段状, 溶食の窪み, 細かいザレ, 雪のうねり]（m） */
+const MICW=[[.2,.7,0,0,.05,0],[.15,0,.9,0,0,0],[.5,.2,0,0,.05,0],[.2,0,0,.7,.03,0],[.25,0,.35,0,.05,0],[.25,0,0,0,.1,0],[.3,0,0,0,.1,0],[.1,0,0,0,.18,0]];
+const MIC_SNOW=[0,0,0,0,0,.25],MIC_ROAD=[0,0,0,0,.03,0];
+function cellMic(c){if(ice[c]>2||(h[c]>elaNow&&on.frost))return MIC_SNOW;return MICW[sed[c]>1.5?SEDR:RK[c]]}
+function microRaw(wx,wz){const a=perlin(wx/7,wz/7,301),b=perlin(wx/2.6,wz/2.6,302);
+  return[a*.7+b*.3,(1-Math.abs(perlin(wx/9,wz/9,303)))**2*1.6-.6,Math.floor((a*.5+.5)*4)/4*1.6-.8,-Math.abs(perlin(wx/4,wz/4,304))*1.4+.5,perlin(wx/1.1,wz/1.1,305),perlin(wx/22,wz/22,306)]}
+function microDetail(wx,wz){const gx=clGX(wx),gy=clGX(wz),x=Math.max(0,Math.min(N-2,Math.floor(gx))),y=Math.max(0,Math.min(N-2,Math.floor(gy))),fx=Math.min(1,Math.max(0,gx-x)),fy=Math.min(1,Math.max(0,gy-y));
+  const w00=cellMic(y*N+x),w10=cellMic(y*N+x+1),w01=cellMic((y+1)*N+x),w11=cellMic((y+1)*N+x+1),n=microRaw(wx,wz);let v=0;
+  for(let i=0;i<6;i++){const w=(w00[i]*(1-fx)+w10[i]*fx)*(1-fy)+(w01[i]*(1-fx)+w11[i]*fx)*fy;v+=w*n[i]}
+  if(CLI.near.roads.length){const rd2=roadDist(wx,wz);if(rd2<5)v*=rd2<3?.08:.08+.92*(rd2-3)/2}return v}
+/* 50 m格子の3Dメッシュと同じ三角形分割での高さ（PlaneGeometry の対角線は (gx,gy+1)–(gx+1,gy)）。パッチ外周をこれに一致させて隙間をなくす */
+function triH(gx,gy){gx=Math.max(0,Math.min(N-1.0001,gx));gy=Math.max(0,Math.min(N-1.0001,gy));const x=gx|0,y=gy|0,fx=gx-x,fy=gy-y,c=y*N+x;
+  const h00=Math.max(h[c],0),h10=Math.max(h[c+1],0),h01=Math.max(h[c+N],0),h11=Math.max(h[c+N+1],0);
+  return fx+fy<=1?h00+fx*(h10-h00)+fy*(h01-h00):h11+(1-fx)*(h01-h11)+(1-fy)*(h10-h11)}
+function clFade(wx,wz){const d=Math.max(Math.abs(wx-CL.cx),Math.abs(wz-CL.cz));return d<=PK_FULL?1:d>=PK_ZERO?0:1-(d-PK_FULL)/(PK_ZERO-PK_FULL)}
+/* 標高（m）：パッチ中心から離れるほど、周囲の50 m格子の3Dメッシュと同じ面へなめらかに戻す */
+function microHeight(wx,wz){const gx=clGX(wx),gy=clGX(wz),f=clFade(wx,wz),bl=triH(gx,gy);if(f<=0)return bl;return bl+(bicubicH(gx,gy)+microDetail(wx,wz)-bl)*f}
+/* 足元の岩質と状態 */
+function microRock(wx,wz){const gx=Math.round(clGX(wx)),gy=Math.round(clGX(wz)),x=Math.max(0,Math.min(N-1,gx)),y=Math.max(0,Math.min(N-1,gy)),c=y*N+x;
+  const snow=ice[c]>2||(h[c]>elaNow&&on.frost),rk=sed[c]>1.5?SEDR:RK[c],water=h[c]<=slNow?'sea':(on.water&&lk[c]>.5&&!KDRY[c])?'lake':'';
+  const riv=on.water?acc[c]/(AREA*P.rain):0;
+  let lim=Math.max(30,Math.min(58,25+18*ROCKS[rk].sc));if(snow)lim=ice[c]>2?22:26;else if(riv>200)lim-=5;
+  return{c,rk,snow,glacier:ice[c]>2,water,riv,road:ROADK[c]===1,lim,name:snow?(ice[c]>2?'氷河':'積雪'):ROCKS[rk].n}}
+function microSlope(wx,wz){const e=.8,gx=(microHeight(wx+e,wz)-microHeight(wx-e,wz))/(2*e),gz=(microHeight(wx,wz+e)-microHeight(wx,wz-e))/(2*e);return{gx,gz,deg:Math.atan(Math.hypot(gx,gz))*180/Math.PI}}
+/* 山頂とスタート地点 */
+function climbGoal(){let b=-1,bh=-1e9;for(let c=0;c<NN;c++){if(border[c])continue;if(h[c]>bh){bh=h[c];b=c}}return{x:(b%N)*DX,z:((b/N)|0)*DX,c:b}}
+/* スタート地点：山頂から約5 km（4〜6 km）離れた、平らな陸（海・湖・大きな川・氷河を除く）。街道の上や都市の近くを少し優先する。
+   該当がなければ従来どおり海岸、さらに外周の低地 */
+function climbStart(g){const gx=g.x/DX,gy=g.z/DX,R0=5000/DX,R1=4000/DX,R2=6000/DX;let best=-1,bs=1e9;
+  for(let y=6;y<N-6;y+=2)for(let x=6;x<N-6;x+=2){const c=y*N+x,d=Math.hypot(x-gx,y-gy);if(d<R1||d>R2)continue;
+    if(border[c]||h[c]<=slNow+2||(on.water&&(lk[c]>.5||acc[c]/(AREA*P.rain)>300))||ice[c]>2)continue;
+    let sl=0;for(let j=0;j<8;j++){const n=c+NB[j];sl=Math.max(sl,Math.abs(h[n]-h[c])/rd[c])}if(sl>.12)continue;
+    const sc=sl*10+Math.abs(d-R0)/R0+(ROADK[c]?-.3:0)+(LU[c]>=1?-.15:0)+hash(x,y,909)*.05;if(sc<bs){bs=sc;best=c}}
+  if(best>=0)return{x:(best%N)*DX,z:((best/N)|0)*DX};best=-1;let bd=1e9;
+  for(let c=0;c<NN;c++){const ex=c%N,ey=(c/N)|0;if(Math.min(ex,ey,N-1-ex,N-1-ey)<6)continue;if(border[c]||h[c]<=slNow||h[c]>slNow+8||(on.water&&lk[c]>.5))continue;let coast=false;for(let j=0;j<8;j++){const n=c+NB[j];if(n>=0&&n<NN&&h[n]<=slNow){coast=true;break}}if(!coast)continue;
+    const d=Math.hypot(c%N-gx,((c/N)|0)-gy);if(d<bd){bd=d;best=c}}
+  if(best<0){let bh=1e9;for(let c=0;c<NN;c++){const x=c%N,y=(c/N)|0,e=Math.min(x,y,N-1-x,N-1-y);if(border[c]||e>14||e<6||h[c]<=slNow||(on.water&&lk[c]>.5))continue;const v=h[c]+Math.hypot(x-gx,y-gy)*.05;if(v<bh){bh=v;best=c}}}
+  return{x:(best%N)*DX,z:((best/N)|0)*DX}}
+/* 登山者（プリミティブ）：メートル単位で作り、全体をワールド縮尺に縮める */
+/* 地面の鏡面反射を弱める：逆光で地面すれすれを見ると GGX のフレネル反射が白いもやのように光るため（岩・土はほぼ拡散反射） */
+const TSPEC={value:.12};
+function specDamp(sh){sh.uniforms.tSpec=TSPEC;sh.fragmentShader='uniform float tSpec;\n'+sh.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=tSpec;')}
+function makeClimber(T){const g=new T.Group(),M=(c,e)=>new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),roughness:.8,emissive:e||0}),B=(w,hh,d,m)=>{const o=new T.Mesh(new T.BoxGeometry(w,hh,d),m);o.castShadow=true;return o};
+  const jacket=M(0xd23b2a),pants=M(0x2d3442),boot=M(0x3a2a1e),skin=M(0xe8b896),pack=M(0xe08a1c),helm=M(0xf2d21b);
+  const leg=sg=>{const p=new T.Group();p.position.set(.11*sg,.9,0);const l=B(.15,.82,.17,pants);l.position.y=-.41;const b=B(.17,.12,.28,boot);b.position.set(0,-.84,-.04);p.add(l,b);g.add(p);return p};
+  const arm=sg=>{const p=new T.Group();p.position.set(.28*sg,1.45,0);const a=B(.11,.6,.12,jacket);a.position.y=-.3;const hnd=B(.1,.1,.1,skin);hnd.position.y=-.64;p.add(a,hnd);g.add(p);return p};
+  const lL=leg(1),lR=leg(-1),aL=arm(1),aR=arm(-1);const torso=B(.44,.62,.26,jacket);torso.position.y=1.22;
+  const bag=B(.36,.52,.22,pack);bag.position.set(0,1.25,.24);const head=new T.Mesh(new T.SphereGeometry(.12,12,10),skin);head.position.y=1.66;head.castShadow=true;
+  const hm=new T.Mesh(new T.SphereGeometry(.145,14,8,0,Math.PI*2,0,Math.PI/2),helm);hm.position.y=1.68;hm.castShadow=true;
+  const lens=new T.Mesh(new T.CylinderGeometry(.035,.035,.03,10),M(0xffffff,0x333322));lens.rotation.x=Math.PI/2;lens.position.set(0,1.72,-.15);
+  g.add(torso,bag,head,hm,lens);
+  /* 装備：ピッケル（右手）とアイゼンの爪、ハーネスと肩のザイル */
+  const axe=new T.Group(),shaft=B(.04,.75,.04,M(0x5a5f66));shaft.position.y=-.32;const head2=B(.3,.05,.05,M(0x9aa3ad));head2.position.y=.06;axe.add(shaft,head2);axe.position.set(0,-.62,-.06);aR.add(axe);
+  const spk=new T.Group(),sm=M(0x222222);for(const lg of [lL,lR])for(let i=0;i<4;i++){const c=new T.Mesh(new T.ConeGeometry(.025,.07,5),sm);c.rotation.x=Math.PI;c.position.set((i%2?.05:-.05),-.93,(i<2?-.12:.04));lg.add(c);spk.add(c.clone())}
+  const rope=new T.Group(),rm=M(0xf07a12),har=new T.Mesh(new T.TorusGeometry(.24,.03,6,16),M(0x1f5fbf));har.rotation.x=Math.PI/2;har.position.y=.95;
+  const coil=new T.Mesh(new T.TorusGeometry(.2,.035,6,18),rm);coil.position.set(0,1.32,.38);coil.rotation.y=Math.PI/2;rope.add(har,coil);g.add(rope);
+  const spkVis={set visible(v){for(const lg of [lL,lR])lg.children.forEach(o=>{if(o.geometry&&o.geometry.type==='ConeGeometry')o.visible=v})}};axe.visible=false;rope.visible=false;spkVis.visible=false;
+  return{g,lL,lR,aL,aR,lens,axe,spk:spkVis,rope}}
+/* 山頂の標識：紅白ポール・旗・三角点・光るビーコン */
+function makeSummit(T){const g=new T.Group();for(let i=0;i<6;i++){const m=new T.Mesh(new T.CylinderGeometry(.05,.05,.45,8),new T.MeshStandardMaterial({color:i%2?0xffffff:0xd81e1e}));m.position.y=.225+i*.45;m.castShadow=true;g.add(m)}
+  const fl=new T.Mesh(new T.PlaneGeometry(.9,.55),new T.MeshStandardMaterial({color:0xe02020,side:T.DoubleSide}));fl.position.set(.47,2.4,0);g.add(fl);
+  const st=new T.Mesh(new T.BoxGeometry(.2,.3,.2),new T.MeshStandardMaterial({color:0x9a9a96}));st.position.set(-.6,.15,.3);st.castShadow=true;g.add(st);
+  const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,240,180,1)');gr.addColorStop(.3,'rgba(255,120,60,.8)');gr.addColorStop(1,'rgba(255,60,30,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);
+  const bc=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(cv),transparent:true,depthWrite:false,depthTest:false,sizeAttenuation:false,blending:T.AdditiveBlending}));bc.scale.set(.05,.05,1);bc.position.y=3.2;g.add(bc);g.userData.beacon=bc;return g}
+function climbAlbedo(){try{const im=t3ctx.getImageData(0,0,tex3.width,tex3.height);CL.alb=im.data;CL.albM=tex3.width}catch(e){CL.alb=null}}
+const clCol=[0,0,0];
+function albAt(gx,gy){const M=CL.albM,a=CL.alb;if(!a){clCol[0]=clCol[1]=clCol[2]=.5;return clCol}const u=Math.max(0,Math.min(M-1,gx/(N-1)*(M-1))),v=Math.max(0,Math.min(M-1,gy/(N-1)*(M-1))),k=((v|0)*M+(u|0))*4;
+  clCol[0]=a[k]/255;clCol[1]=a[k+1]/255;clCol[2]=a[k+2]/255;return clCol}
+const lin=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);
+/* パッチの再生成（配列は使い回す） */
+function climbPatch(){const X=R3,T=X.T,s=2/(N*DX)*P.exag;CL.cx=Math.round(CL.x);CL.cz=Math.round(CL.z);climbNear();
+  if(!X.clPatch){const g=new T.PlaneGeometry(1,1,CLP-1,CLP-1);g.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(CLP*CLP*3),3));
+    X.clPatch=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));X.clPatch.material.onBeforeCompile=specDamp;X.clPatch.receiveShadow=true;X.clPatch.castShadow=true;X.clPatch.frustumCulled=false;X.scene.add(X.clPatch)}
+  const g=X.clPatch.geometry,p=g.attributes.position.array,col=g.attributes.color.array,rc=ROCKS.map(r=>{const q=new T.Color(r.c);return[q.r,q.g,q.b]});
+  for(let j=0;j<CLP;j++)for(let i=0;i<CLP;i++){const k=j*CLP+i,wx=CL.cx-CLH+i,wz=CL.cz-CLH+j,gx=clGX(wx),gy=clGX(wz),y=microHeight(wx,wz);
+    p[k*3]=toWX(gx);p[k*3+1]=Math.max(y,0)*s;p[k*3+2]=toWX(gy);
+    const a=albAt(gx,gy),r=microRock(wx,wz),n=perlin(wx/1.7,wz/1.7,307)*.5+perlin(wx/.6,wz/.6,308)*.25,ff=clFade(wx,wz),br=1+(-.1+.22*n)*ff;let R=a[0],G=a[1],Bc=a[2];
+    if(!r.snow&&!r.road){const rr=rc[r.rk],m=.25*ff;R=R*(1-m)+rr[0]*m;G=G*(1-m)+rr[1]*m;Bc=Bc*(1-m)+rr[2]*m}
+    const rdd=CLI.near.roads.length?roadDist(wx,wz):1e9;if(rdd<3.5){const q=ff*(rdd<2.5?1:(3.5-rdd));R+=(.6-R)*q;G+=(.54-G)*q;Bc+=(.45-Bc)*q}if(r.riv>150&&!r.snow){const k=1-.18*ff;R*=k;G*=k;Bc*=k}
+    col[k*3]=lin(Math.min(1,R*br));col[k*3+1]=lin(Math.min(1,G*br));col[k*3+2]=lin(Math.min(1,Bc*br))}
+  g.attributes.position.needsUpdate=true;g.attributes.color.needsUpdate=true;g.computeVertexNormals();
+  /* 継ぎ目の帯：パッチの外周から6 m下へ垂らした帯を、パッチの色と周囲の50 m格子の色の中間色で塗り、2つの地形の隙間を埋める（法線は上向きにして地面と同じ明るさにする）。
+     パッチの色も外周に近づくほど周囲の色に合わせる */
+  if(!X.clSkirt){const n=4*(CLP-1)*6,sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(n*3),3));sg.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*3),3));{const nm=new Float32Array(n*3);for(let i=0;i<n;i++)nm[i*3+1]=1;sg.setAttribute('normal',new T.Float32BufferAttribute(nm,3))}
+    X.clSkirt=new T.Mesh(sg,new T.MeshStandardMaterial({vertexColors:true,roughness:.95,side:T.DoubleSide}));X.clSkirt.material.onBeforeCompile=specDamp;X.clSkirt.receiveShadow=true;X.clSkirt.frustumCulled=false;X.scene.add(X.clSkirt)}
+  {const per=[];for(let i=0;i<CLP-1;i++)per.push(i);for(let j=0;j<CLP-1;j++)per.push(j*CLP+CLP-1);for(let i=CLP-1;i>0;i--)per.push((CLP-1)*CLP+i);for(let j=CLP-1;j>0;j--)per.push(j*CLP);per.push(0);
+    const sp=X.clSkirt.geometry.attributes.position.array,sc=X.clSkirt.geometry.attributes.color.array,drop=6*s,mc=[];
+    for(const k of per){const i=k%CLP,j=(k/CLP)|0,wx=CL.cx-CLH+i,wz=CL.cz-CLH+j,a=albAt(clGX(wx),clGX(wz));mc.push([(col[k*3]+lin(a[0]))/2,(col[k*3+1]+lin(a[1]))/2,(col[k*3+2]+lin(a[2]))/2])}
+    let q=0;const put=(k,dy,c)=>{sp[q]=p[k*3];sp[q+1]=p[k*3+1]-dy;sp[q+2]=p[k*3+2];sc[q]=c[0];sc[q+1]=c[1];sc[q+2]=c[2];q+=3};
+    for(let i=0;i<per.length-1;i++){const a=per[i],b=per[i+1],ca=mc[i],cb=mc[i+1];put(a,-.15*s,ca);put(a,drop,ca);put(b,-.15*s,cb);put(a,drop,ca);put(b,drop,cb);put(b,-.15*s,cb)}
+    X.clSkirt.geometry.attributes.position.needsUpdate=true;X.clSkirt.geometry.attributes.color.needsUpdate=true}
+  climbInfraMesh();const m=.5;CLU.rect.value.set(toWX(clGX(CL.cx-CLH+m)),toWX(clGX(CL.cz-CLH+m)),toWX(clGX(CL.cx+CLH-m)),toWX(clGX(CL.cz+CLH-m)))}
+function climbUI(v){$('climbbtn').classList.toggle('on',v);$('climbbtn').textContent=v?'登山を終了':'登山ゲーム';$('climbhud').hidden=!v;$('clpad').hidden=!v;$('dpad').hidden=!(v&&TOUCH);
+  for(const b of document.querySelectorAll('#dpad .dp-alt'))b.hidden=v;$('dronebtn').disabled=v;$('play').disabled=v;$('saveb').disabled=v;$('saveb').title=v?'登山中はセーブできません。登山を終了してからセーブしてください':'';
+  for(const id of ['stepb','reset','sunT'])if($(id))$(id).disabled=v}
+function startClimb(){if(!R3||CL.on)return;if(drone.on)setDrone(false);const X=R3,T=X.T;
+  CL.save={sunT:P.sunT,view:P.view,exag:P.exag,running,near:X.cam.near,fov:X.cam.fov,sc:(({left,right,top,bottom,near,far})=>({left,right,top,bottom,near,far}))(X.sun.shadow.camera),bias:X.sun.shadow.bias,nb:X.sun.shadow.normalBias,peaks:P.peaks};
+  running=false;$('play').textContent='再生';P.view='real';P.exag=1;dirty=true;paint();update3D();climbAlbedo();
+  if(!CLU.rect.value)CLU.rect.value=new T.Vector4();
+  if(!X.clHooked){X.matR.onBeforeCompile=sh=>{sh.uniforms.clR=CLU.rect;sh.uniforms.clOn=CLU.on;
+      sh.vertexShader='varying vec2 vClW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvClW=(modelMatrix*vec4(transformed,1.)).xz;');
+      sh.fragmentShader='varying vec2 vClW;uniform vec4 clR;uniform float clOn;\n'+sh.fragmentShader.replace('void main() {','void main() {\nif(clOn>.5&&vClW.x>clR.x&&vClW.x<clR.z&&vClW.y>clR.y&&vClW.y<clR.w)discard;');specDamp(sh)};X.matR.needsUpdate=true;X.clHooked=true}
+  climbInfraPrep();CL.goal=climbGoal();CL.start=climbStart(CL.goal);Object.assign(CL,{on:true,x:CL.start.x,z:CL.start.z,trail:[[CL.start.x,CL.start.z]],dist:0,gain:0,t0:performance.now(),done:false,blocked:'',hp:100,slide:null,biv:null,slideN:0,rivN:0,bivN:0,swept:false,note:'',noteT:0,hemiI:X.hemi.intensity,gt:6,night:0,eq:{c:false,r:false},lampMode:null});climbEqUI();
+  CL.face=Math.atan2(CL.goal.x-CL.x,-(CL.goal.z-CL.z));CL.camYaw=CL.face;CL.camPitch=.32;CL.camDist=9;CLU.on.value=1;
+  climbPatch();CL.y=microHeight(CL.x,CL.z);
+  if(!X.climber){X.climber=makeClimber(T);X.scene.add(X.climber.g)}X.climber.g.visible=true;
+  if(!X.summit){X.summit=makeSummit(T);X.scene.add(X.summit)}X.summit.visible=true;
+  const hs=2/((N-1)*DX),s=2/(N*DX);X.climber.g.scale.set(hs,s,hs);X.summit.scale.set(hs,s,hs);
+  X.summit.position.set(toWX(clGX(CL.goal.x)),microHeight(CL.goal.x,CL.goal.z)*s,toWX(clGX(CL.goal.z)));
+  X.cam.near=.00002;X.cam.fov=60;X.cam.updateProjectionMatrix();X.sun.shadow.bias=-.0005;X.sun.shadow.normalBias=.04*hs;
+  if(X.infra){X.infra.visible=true;for(const o of X.infra.children)o.visible=!!o.userData.dam}X.bld.visible=false;$('plabels').hidden=true;drone.keys={};climbUI(true);drawMap()}
+function endClimb(){if(!CL.on)return;const X=R3,o=CL.save;CL.on=false;CLU.on.value=0;
+  if(X.clPatch){X.scene.remove(X.clPatch);X.clPatch.geometry.dispose();X.clPatch=null}if(X.clSkirt){X.scene.remove(X.clSkirt);X.clSkirt.geometry.dispose();X.clSkirt=null}if(X.climber)X.climber.g.visible=false;if(X.summit)X.summit.visible=false;
+  X.cam.near=o.near;X.cam.fov=o.fov;X.cam.updateProjectionMatrix();Object.assign(X.sun.shadow.camera,o.sc);X.sun.shadow.camera.updateProjectionMatrix();X.sun.shadow.bias=o.bias;X.sun.shadow.normalBias=o.nb;
+  X.sun.target.position.set(0,0,0);X.sun.position.set(SUN[0]*5,SUN[1]*5,SUN[2]*5);if(X.infra){X.infra.visible=true;for(const o of X.infra.children)o.visible=true}X.bld.visible=true;X.hemi.intensity=CL.hemiI;X.sun.visible=true;
+  if(X.clInfra){X.scene.remove(X.clInfra);X.clInfra=null}if(X.clLamp)X.clLamp.visible=false;if(X.clSplash)X.clSplash.forEach(o=>o.visible=false);$('plabels').hidden=false;
+  P.view=o.view;P.exag=o.exag;P.sunT=o.sunT;running=o.running;if(X.clMoon)X.clMoon.visible=false;X.sky.material.uniforms.night.value=0;X.sky.material.uniforms.clb.value=0;X.renderer.toneMappingExposure=1.05;CL.biv=null;$('clshade').classList.remove('on');updateSun();$('play').textContent=running?'一時停止':'再生';CL.alb=null;drone.keys={};climbUI(false);$('climbmsg').hidden=true;refreshUI();dirty=true}
+/* 毎フレーム：移動・接地・カメラ・影の枠 */
+/* ---------- 第2段階：街道・橋・トンネル・ダムの通行、川、滑落、体力 ----------
+   インフラはメートル単位の線分にして持つ（パッチ再生成のたびにプレイヤー周囲600 mだけ抜き出す）。
+   walkHeight(wx,wz,cy)：歩く面の高さ。橋のデッキ・トンネルの床・ダムの堤頂は、いまの高さ cy に近いときだけ地形より優先する
+   （橋の下の川を歩く・トンネルの上の山を歩くことも区別できる）。トンネルは坑口の外30 mまで切通しとして延ばす。それ以外は microHeight（描画と同じ地形） */
+const CLI={roads:[],bridges:[],tunnels:[],dams:[],near:{roads:[],bridges:[],tunnels:[],dams:[]}};
+function climbInfraPrep(){const toM=p=>[p[0]*DX,p[1]*DX];CLI.roads=[];CLI.bridges=[];CLI.tunnels=[];CLI.dams=[];
+  for(const r of roads){const p=r.pts;for(let i=1;i<p.length;i++)if(p[i][2]===1&&p[i-1][2]===1){const a=toM(p[i-1]),b=toM(p[i]);CLI.roads.push({ax:a[0],az:a[1],bx:b[0],bz:b[1],name:r.name})}
+    let i=0;while(i<p.length){const k=p[i][2];if(k!==2&&k!==3&&k!==4){i++;continue}const tun=k!==2;let j=i;while(j+1<p.length&&(tun?(p[j+1][2]===3||p[j+1][2]===4):p[j+1][2]===2))j++;
+      const A=p[Math.max(0,i-1)],B=p[Math.min(p.length-1,tun?j:j+1)],a=toM(A),b=toM(B),ya=triH(A[0],A[1]),yb=triH(B[0],B[1]);
+      const o={ax:a[0],az:a[1],bx:b[0],bz:b[1],ya,yb,name:placeName(p[i][0],p[i][1],tun?810:800)+(tun?'トンネル':'橋'),road:r.name};(tun?CLI.tunnels:CLI.bridges).push(o);i=j+1}}
+  for(const d of dams)if(d.e)CLI.dams.push({ax:d.e[0]*DX,az:d.e[1]*DX,bx:d.e[2]*DX,bz:d.e[3]*DX,y:d.crest,name:d.name})}
+function segT(o,wx,wz){const dx=o.bx-o.ax,dz=o.bz-o.az,l2=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((wx-o.ax)*dx+(wz-o.az)*dz)/l2));return{t,d:Math.hypot(o.ax+dx*t-wx,o.az+dz*t-wz)}}
+function climbNear(){const R=600,f=o=>Math.min(Math.hypot(o.ax-CL.x,o.az-CL.z),Math.hypot(o.bx-CL.x,o.bz-CL.z),segT(o,CL.x,CL.z).d)<R;
+  for(const k of ['roads','bridges','tunnels','dams'])CLI.near[k]=CLI[k].filter(f)}
+function roadDist(wx,wz){let m=1e9;for(const o of CLI.near.roads){const q=segT(o,wx,wz);if(q.d<m)m=q.d}return m}
+/* 橋（デッキ＝両岸の高さを結ぶ直線＋1.2 m、幅±3 m）・トンネル（床＝両坑口を結ぶ直線、幅±3.2 m、山の中のときだけ）・ダム（堤頂＋0.5 m、±5 m） */
+function infraAt2(wx,wz,cy){for(const o of CLI.near.bridges){const q=segT(o,wx,wz);if(q.d<3&&q.t>0&&q.t<1){const y=o.ya+(o.yb-o.ya)*q.t+1.2;if(cy===undefined||Math.abs(cy-y)<5)return{k:'bridge',y,o}}}
+  for(const o of CLI.near.tunnels){/* 坑口の外30 mまで取付道として延ばし、坑道内は地形が床より高い所を床の高さで歩く */
+    const dx=o.bx-o.ax,dz=o.bz-o.az,L=Math.hypot(dx,dz)||1,u=((wx-o.ax)*dx+(wz-o.az)*dz)/L,lat=Math.abs((wx-o.ax)*dz-(wz-o.az)*dx)/L;if(lat>=3.2||u<-30||u>L+30)continue;
+    const t=Math.max(0,Math.min(1,u/L)),mh=microHeight(wx,wz);let y=o.ya+(o.yb-o.ya)*t,ramp=false;
+    if(u<0||u>L){/* 坑口の前後30 mは、30 m先の地面から坑口の床まで一定勾配の取付道（切土・盛土） */const e=u<0?0:1,ex=e?o.bx:o.ax,ez=e?o.bz:o.az,ux=dx/L*(e?1:-1),uz=dz/L*(e?1:-1),g0=microHeight(ex+ux*30,ez+uz*30),k=(u<0?-u:u-L)/30;y=y+(g0-y)*k;ramp=true}
+    if((cy===undefined||Math.abs(cy-y)<4)&&(ramp||mh>y-.3))return{k:'tunnel',y,o,t,cov:mh>y+2.5}}
+  for(const o of CLI.near.dams){const q=segT(o,wx,wz);if(q.d<5&&q.t>=0&&q.t<=1){const y=o.y+.5;if(cy===undefined||Math.abs(cy-y)<6)return{k:'dam',y,o}}}return null}
+function walkHeight(wx,wz,cy){const f=infraAt2(wx,wz,cy);return f?f.y:microHeight(wx,wz)}
+/* 橋・トンネルの簡易メッシュ（パッチ再生成のたびに、プレイヤー周囲600 mのものを作り直す） */
+function climbInfraMesh(){const X=R3,T=X.T,s=2/(N*DX),hs=2/((N-1)*DX);if(X.clInfra){X.scene.remove(X.clInfra);X.clInfra.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
+  const g=new T.Group();X.clInfra=g;X.scene.add(g);if(!X.clMats)X.clMats={deck:new T.MeshStandardMaterial({color:0xb9b6ae,roughness:.8}),rail:new T.MeshStandardMaterial({color:0x6d7680,roughness:.6}),
+    tube:new T.MeshStandardMaterial({color:0x2a2826,roughness:1,side:T.DoubleSide}),portal:new T.MeshStandardMaterial({color:0xa8a49a,roughness:.9}),light:new T.MeshBasicMaterial({color:0xffe9a8})};
+  const M=X.clMats,W=(wx,y,wz)=>new T.Vector3(toWX(clGX(wx)),y*s,toWX(clGX(wz)));
+  const place=(geo,mat,a,b,ya,yb,dy,sc)=>{const p=W(a[0],ya,a[1]),q=W(b[0],yb,b[1]),m=new T.Mesh(geo,mat),mid=p.clone().add(q).multiplyScalar(.5);mid.y+=dy*s;m.position.copy(mid);
+    m.scale.set(hs,s,hs);m.lookAt(q.x,q.y+dy*s,q.z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m};
+  for(const o of CLI.near.bridges){const L=Math.hypot(o.bx-o.ax,o.bz-o.az),a=[o.ax,o.az],b=[o.bx,o.bz],ya=o.ya+1.2,yb=o.yb+1.2;
+    place(new T.BoxGeometry(5.4,.5,L),M.deck,a,b,ya,yb,-.25);for(const sd of [-2.6,2.6]){const r=place(new T.BoxGeometry(.12,1.1,L),M.rail,a,b,ya,yb,.55);r.translateX(sd)}
+    const n=Math.max(1,Math.floor(L/40));for(let i=1;i<n;i++){const t=i/n,x=o.ax+(o.bx-o.ax)*t,z=o.az+(o.bz-o.az)*t,y=ya+(yb-ya)*t,gnd=microHeight(x,z);if(y-gnd<2)continue;
+      const pr=new T.Mesh(new T.BoxGeometry(1.6,y-gnd,1.6),M.rail);pr.scale.set(hs,s,hs);const w=W(x,(y+gnd)/2-.5,z);pr.position.copy(w);pr.castShadow=true;g.add(pr)}}
+  for(const o of CLI.near.tunnels){const L=Math.hypot(o.bx-o.ax,o.bz-o.az),a=[o.ax,o.az],b=[o.bx,o.bz];
+    const arch=new T.CylinderGeometry(3.3,3.3,L,16,1,true,-Math.PI/2,Math.PI);arch.rotateX(-Math.PI/2);place(arch,M.tube,a,b,o.ya,o.yb,0);
+    place(new T.BoxGeometry(6.6,.3,L),M.tube,a,b,o.ya,o.yb,-.15);
+    const lamps=Math.max(1,Math.floor(L/25));for(let i=0;i<lamps;i++){const t=(i+.5)/lamps,x=o.ax+(o.bx-o.ax)*t,z=o.az+(o.bz-o.az)*t,y=o.ya+(o.yb-o.ya)*t+3.1,l=new T.Mesh(new T.BoxGeometry(.5,.12,.5),M.light);l.scale.set(hs,s,hs);l.position.copy(W(x,y,z));g.add(l)}
+    for(const[e,f]of [[a,b],[b,a]]){const fr=new T.Mesh(new T.TorusGeometry(3.6,.45,6,16,Math.PI),M.portal),p=W(e[0],(e===a?o.ya:o.yb),e[1]),q=W(f[0],(e===a?o.yb:o.ya),f[1]);
+      fr.position.copy(p);fr.scale.set(hs,s,hs);fr.lookAt(q.x,p.y,q.z);g.add(fr)}}}
+/* 体力（第2段階は危険による減少と安全な所での微回復のみ。第3段階で昼夜・ビバークに置き換える） */
+function climbRestSpot(){const x0=Math.round(CL.x/DX),z0=Math.round(CL.z/DX);for(let r=0;r<40;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;
+  const x=x0+dx,y=z0+dy;if(x<2||y<2||x>N-3||y>N-3)continue;const c=y*N+x;if(h[c]<=slNow||(on.water&&(lk[c]>.5||acc[c]/(AREA*P.rain)>200))||ice[c]>2)continue;
+  let sl=0;for(let j=0;j<8;j++)sl=Math.max(sl,Math.abs(h[c+NB[j]]-h[c])/rd[c]);if(sl<.3)return[x*DX,y*DX]}return[CL.x,CL.z]}
+function climbDamage(v,why){CL.hp=Math.max(0,CL.hp-v);if(why)CL.note=why;if(CL.hp<=0&&!CL.biv)climbBivouac()}
+/* ---------- 第3段階：時計・昼夜・体力・ビバーク・装備 ----------
+   ゲーム内時計は実時間1秒で4分進む（24時間＝実6分）。1日目6:00に出発し、100時間以内の登頂が目標。
+   体力0で強制ビバーク：水中・川・急斜面なら近くの安全な平地へ移り（＋1時間）、翌朝6:00（最低6時間後）まで休んで回復する */
+const CL_RATE=4/60;
+const clDay=gt=>Math.floor(gt/24)+1,clHM=hh=>{const m=Math.round(hh*60);return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`};
+const clBand=t=>{t=((t%24)+24)%24;return t>=5&&t<9?'朝':t>=9&&t<16?'昼':t>=16&&t<19?'夕':'夜'};
+/* 強制ビバークはその場で行う（登った高さを失わない）。水の中（川・湖）だけは、60 m以内の最寄りの乾いた地点へ上がってから休む */
+function climbBivouac(){const r=microRock(CL.x,CL.z);let extra=0,moved=0;
+  if(r.water&&!CL.inf){let best=null;for(let rr=2;rr<=60&&!best;rr+=2)for(let k=0;k<24;k++){const a=k/24*Math.PI*2,x=CL.x+Math.cos(a)*rr,z=CL.z+Math.sin(a)*rr;
+      if(x<DX||z<DX||x>(N-2)*DX||z>(N-2)*DX)continue;const q=microRock(x,z);if(!q.water&&q.riv<=300){const sl=microSlope(x,z).deg;if(!best||sl<best[2])best=[x,z,sl]}}
+    if(best){moved=Math.hypot(best[0]-CL.x,best[1]-CL.z);CL.x=best[0];CL.z=best[1];CL.y=walkHeight(CL.x,CL.z);climbPatch();extra=.25}}
+  const r2=microRock(CL.x,CL.z),sl=microSlope(CL.x,CL.z).deg,inf=infraAt2(CL.x,CL.z,CL.y),comfy=inf||roadDist(CL.x,CL.z)<3.2;
+  let rec,env;if(comfy){rec=100;env=inf&&inf.k==='tunnel'?'トンネル内（風雨をしのげて快適）':'街道沿い（平らで快適）'}
+  else if(r2.water){rec=60;env='水辺（濡れて冷え、疲労が残る）'}else if(r2.glacier||r2.snow){rec=sl>30?65:75;env=sl>30?'雪の急斜面（ツェルトで確保、眠れず疲労が残る）':'雪上・高所（低温のため疲労が残る）'}else if(sl>30){rec=70;env='急斜面（ツェルトで確保、眠れず疲労が残る）'}else if(sl>20){rec=85;env='露出した斜面（眠りが浅く疲労が残る）'}else{rec=100;env='平地（快適）'}
+  if(moved)env+=`／水から ${Math.round(moved)} m 上がった`
+  const t0=CL.gt+extra;let t6=Math.floor(t0/24)*24+6;while(t6<t0+6)t6+=24;
+  CL.biv={t:3,to:t6,rec,env};CL.slide=null;CL.bivN++;
+  const m=$('climbmsg');m.hidden=false;m.innerHTML=`<b>強制ビバーク</b><br>${clDay(CL.gt)}日目・一晩休息して回復中…<br>場所：${env}<br>翌 ${clDay(t6)}日目 ${clHM(t6%24)} まで休み、体力 ${rec}% まで回復`;$('clshade').classList.add('on')}
+function climbBivEnd(){const b=CL.biv;CL.gt=b.to;CL.hp=b.rec;CL.biv=null;$('climbmsg').hidden=true;$('clshade').classList.remove('on');CL.note=`朝になった（体力 ${b.rec}%）`}
+/* 装備：アイゼン・ピッケル（雪・氷で限界＋26°・滑りにくい／速さ×0.6、雪以外では×0.48・消耗×1.5）、
+   ロープ（雪・岩とも限界＋14°・滑落は6 mで確保／速さ×0.45・消耗×1.6） */
+/* 限界斜度：積雪26°（氷河22°）＋アイゼン・ピッケル26° ＝ 52°（48°）、さらにロープで＋14°（雪・岩とも）＝ 66°（62°）。岩場はロープで最大72° */
+function climbLim(r,inf,onRoad,slopeDeg){if(inf||onRoad)return 45;let l=r.lim;if(r.snow&&CL.eq.c)l+=26;if(CL.eq.r)l+=14;if(CL.hp<50)l-=(50-CL.hp)/50*6;return l}
+function climbSpeedMul(r){let m=1;if(CL.eq.c)m*=r.snow?.6:.48;if(CL.eq.r)m*=.45;return m}
+function climbDrainMul(r,inf,onRoad){let m=1;if(CL.night>.5)m*=CL.y>elaNow?2.5:2;if(r.snow)m*=1.3;if(inf&&inf.k==='tunnel'){m=.6}else if(inf||onRoad)m*=.65;if(CL.eq.c)m*=r.snow?1.3:1.5;if(CL.eq.r)m*=1.6;return m}
+function climbEqUI(){$('cleq').textContent=`アイゼン ${CL.eq.c?'装着':'外す'}`;$('cleq').classList.toggle('on',CL.eq.c);$('clrope').textContent=`ロープ ${CL.eq.r?'使用':'なし'}`;$('clrope').classList.toggle('on',CL.eq.r);
+  $('cllamp').textContent=`ライト ${CL.lampMode===null?'自動':CL.lampMode?'入':'切'}`;const C=R3&&R3.climber;if(C){C.axe.visible=C.spk.visible=CL.eq.c;C.rope.visible=CL.eq.r}}
+function climbSky(){const X=R3;P.sunT=((CL.gt%24)+24)%24;updateSun();const e=SUNE,nf=Math.max(0,Math.min(1,(4-e)/10));CL.night=nf;
+  /* 登山中の見え方：近くで見ると昼の直射光が強すぎて白っぽく飛ぶので弱め、地平線付近の空と霞を青くする */
+  X.sky.material.uniforms.clb.value=1;const w=SUNW;X.fogC.setRGB(.55+.43*w,.71-.06*w,.91-.46*w).convertSRGBToLinear();
+  /* 雲海の下（曇り）：雲に覆われた場所では直射光を弱め、霞を灰色にする */
+  let ov=0;if(P.cloud==='sea'&&CLD.cov&&CLD.zc>CL.y+5){const nc=CLD.nc,i=Math.round(clGX(CL.x)/(N-1)*(nc-1)),j=Math.round(clGX(CL.z)/(N-1)*(nc-1));ov=CLD.cov[Math.max(0,Math.min(nc-1,j))*nc+Math.max(0,Math.min(nc-1,i))]*sstep(5,40,CLD.zc-CL.y)}CL.ov=ov;
+  if(ov>0)X.fogC.lerp(new X.T.Color(.36,.38,.41),.7*ov);
+  X.sky.material.uniforms.night.value=nf;X.sun.intensity*=.62*(1-nf)*(1-.8*ov);X.hemi.intensity*=.9*(1-.96*nf)*(1-.25*ov);X.renderer.toneMappingExposure=1.05*(1-.45*nf);if(X.scene.fog)X.scene.fog.color.copy(X.fogC);
+  if(!X.clMoon){X.clMoon=new X.T.DirectionalLight(0x9bb8eb,0);X.clMoon.position.set(-.35,.8,.45);X.scene.add(X.clMoon,X.clMoon.target)}X.clMoon.intensity=.28*nf;X.clMoon.visible=nf>0;
+  if(nf>0){X.fogC.lerp(new X.T.Color(.012,.02,.05),nf);if(X.scene.fog)X.scene.fog.color.copy(X.fogC)}}
+function climbFrame(dt){const X=R3,cam=X.cam,k=drone.keys,s=2/(N*DX),hs=2/((N-1)*DX);
+  if(X.infra)for(const o of X.infra.children)o.visible=!!o.userData.dam;X.bld.visible=false;
+  const rot=((k.KeyE||k.ArrowRight)?1:0)-((k.KeyQ||k.ArrowLeft)?1:0);CL.camYaw+=rot*1.6*dt;
+  const f=((k.KeyW||k.ArrowUp)?1:0)-((k.KeyS||k.ArrowDown)?1:0),st=(k.KeyD?1:0)-(k.KeyA?1:0);CL.moving=false;CL.blocked='';
+  const here=microRock(CL.x,CL.z),inf=infraAt2(CL.x,CL.z,CL.y),onRoad=!inf&&roadDist(CL.x,CL.z)<3.2;CL.inf=inf;CL.onRoad=onRoad;
+  const A=here.riv,frozen=fz[here.c]>.3||here.snow,inRiver=!inf&&on.water&&A>300&&!frozen&&!here.water;CL.inRiver=inRiver;CL.flow=0;
+  if(!CL.biv)CL.gt+=dt*CL_RATE;climbSky();
+  const slD=microSlope(CL.x,CL.z).deg,LIM=climbLim(here,inf,onRoad,slD),dmul=climbDrainMul(here,inf,onRoad);
+  if(!CL.biv)climbDamage(dt*CL_RATE*.6*dmul);
+  if(CL.biv){CL.biv.t-=dt;if(CL.biv.t<=0)climbBivEnd()}
+  else if(CL.slide){/* 滑落：最急降下方向へ転げ落ち、緩斜面（19°未満）で止まる */
+    const sl=microSlope(CL.x,CL.z),g=Math.hypot(sl.gx,sl.gz)||1e-6,v=Math.min(14,4+CL.slide.t*6);CL.slide.t+=dt;
+    const nx=Math.max(DX,Math.min((N-2)*DX,CL.x-sl.gx/g*v*dt)),nz=Math.max(DX,Math.min((N-2)*DX,CL.z-sl.gz/g*v*dt));CL.dist+=Math.hypot(nx-CL.x,nz-CL.z);CL.x=nx;CL.z=nz;CL.y=walkHeight(CL.x,CL.z);
+    const belay=CL.eq.r&&CL.slide.y0-CL.y>6;
+    if((sl.deg<19&&CL.slide.t>.4)||CL.slide.t>12||belay){const dh=Math.max(0,CL.slide.y0-CL.y);CL.slide=null;climbDamage(Math.min(60,4+dh*.15),belay?`ロープで確保（${Math.round(dh)} m）`:`滑落 ${Math.round(dh)} m`)}}
+  else{
+    if(f||st){const fx=Math.sin(CL.camYaw),fz=-Math.cos(CL.camYaw),dx=fx*f+Math.cos(CL.camYaw)*st,dz=fz*f+Math.sin(CL.camYaw)*st,l=Math.hypot(dx,dz),ux=dx/l,uz=dz/l;
+      let v=6*CL.spd*climbSpeedMul(here);if(onRoad||inf)v*=1.3;if(here.water&&!inf)v*=.25;if(inRiver)v*=.5;
+      const look=1.2,g0=(walkHeight(CL.x+ux*look,CL.z+uz*look,CL.y)-CL.y)/look,lim=Math.tan(LIM*Math.PI/180);
+      /* トンネルの中では壁の外へ出られない */
+      const nxt=infraAt2(CL.x+ux*look,CL.z+uz*look,CL.y);
+      if(inf&&inf.k==='tunnel'&&inf.cov&&!nxt&&microHeight(CL.x+ux*look,CL.z+uz*look)>CL.y+2.5){CL.blocked='トンネルの壁'}
+      else if(g0>lim){const over=Math.atan(g0)*180/Math.PI-LIM;CL.blocked=`急すぎて登れない（${Math.round(Math.atan(g0)*180/Math.PI)}°＞限界${Math.round(LIM)}°）`;
+        if(Math.random()<dt*Math.min(1.5,.3+over/10)*(CL.eq.r?.2:1)){CL.slide={t:0,y0:CL.y};CL.slideN++;CL.note='足を滑らせた！'}}
+      else{v*=g0>0?1/(1+4*g0):g0<-.3?1/(1+2*(-g0-.3)):1;const step=v*dt,nx=Math.max(DX,Math.min((N-2)*DX,CL.x+ux*step)),nz=Math.max(DX,Math.min((N-2)*DX,CL.z+uz*step));
+        const ny=walkHeight(nx,nz,CL.y),dd=Math.hypot(nx-CL.x,nz-CL.z),dh=ny-CL.y;if(ny>CL.y)CL.gain+=ny-CL.y;climbDamage((dd/100*.6+Math.max(0,dh)/10+Math.max(0,-dh)/10*.15)*dmul);CL.dist+=dd;CL.x=nx;CL.z=nz;CL.y=ny;CL.moving=dd>0;CL.phase+=dd*2.2;
+        const tgt=Math.atan2(ux,-uz);let da=tgt-CL.face;da=Math.atan2(Math.sin(da),Math.cos(da));CL.face+=da*Math.min(1,dt*10);
+        /* 低グリップの斜面では、限界の8°手前から滑ることがある */
+        const sd=microSlope(CL.x,CL.z).deg;if(!inf&&!onRoad&&sd>LIM-8&&LIM<40&&Math.random()<dt*.12*(sd-LIM+8)/8*(CL.eq.r?.2:1)*(here.snow&&CL.eq.c?.1:1)){CL.slide={t:0,y0:CL.y};CL.slideN++;CL.note='ザレ場で足を取られた！'}}}
+    /* 川：流れに逆らうと遅く、体力を削り、本流（流域2,000セル超）では下流へ流される。滝では滝壺へ落ちる */
+    if(inRiver){CL.flow=Math.min(4,.6+A/2500);climbDamage(dt*(1+CL.flow*.6));
+      if(A>2000){const r=rec[here.c];if(r>=0){const tx=(r%N)*DX,tz=((r/N)|0)*DX,dx=tx-CL.x,dz=tz-CL.z,l=Math.hypot(dx,dz)||1;
+        if(!CL.swept){CL.swept=true;CL.rivN++;CL.note='川に流された！'}CL.x+=dx/l*CL.flow*dt;CL.z+=dz/l*CL.flow*dt;CL.y=walkHeight(CL.x,CL.z)}}else CL.swept=false;
+      if(FALL[here.c]){let c=here.c;for(let i=0;i<3&&rec[c]>=0;i++)c=rec[c];const dh=Math.max(0,CL.y-h[c]);CL.x=(c%N)*DX;CL.z=((c/N)|0)*DX;CL.y=walkHeight(CL.x,CL.z);climbDamage(20+dh*.1,`滝から転落 ${Math.round(dh)} m`);climbPatch()}}
+    else CL.swept=false;
+    if(here.water&&!inf)climbDamage(dt*3);
+    if(!CL.moving&&!inRiver&&!here.water&&slD<15&&CL.night<.5)CL.hp=Math.min(100,CL.hp+dt*CL_RATE*(3+.6*dmul));
+    if(!inf&&slD>LIM+6&&!CL.slide){CL.slide={t:0,y0:CL.y};CL.slideN++;CL.note='足場が急すぎて滑落した！'}}
+  if(!CL.slide&&!CL.biv)CL.y=walkHeight(CL.x,CL.z,CL.y);
+  const lt=CL.trail[CL.trail.length-1];if(Math.hypot(CL.x-lt[0],CL.z-lt[1])>10)CL.trail.push([CL.x,CL.z]);
+  if(Math.max(Math.abs(CL.x-CL.cx),Math.abs(CL.z-CL.cz))>14)climbPatch();
+  const gd=Math.hypot(CL.x-CL.goal.x,CL.z-CL.goal.z);if(!CL.done&&gd<28){CL.done=true;climbClear()}
+  /* 登山者（滑落中は転がる） */
+  const C=X.climber,px=toWX(clGX(CL.x)),pz=toWX(clGX(CL.z)),py=CL.y*s;C.g.position.set(px,py,pz);C.g.rotation.set(CL.slide?CL.slide.t*9:0,-CL.face,0,'YXZ');
+  const sw=CL.moving?Math.sin(CL.phase):CL.inRiver?Math.sin(performance.now()/120)*.4:0;C.lL.rotation.x=sw*.6;C.lR.rotation.x=-sw*.6;C.aL.rotation.x=-sw*.5;C.aR.rotation.x=sw*.5;
+  /* しぶき */
+  if(!X.clSplash){const cv=document.createElement('canvas');cv.width=cv.height=32;const x=cv.getContext('2d'),gr=x.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,'rgba(255,255,255,.9)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,32,32);
+    const tx=new X.T.CanvasTexture(cv);X.clSplash=[];for(let i=0;i<10;i++){const sp=new X.T.Sprite(new X.T.SpriteMaterial({map:tx,transparent:true,depthWrite:false}));X.scene.add(sp);X.clSplash.push(sp)}}
+  const tn=performance.now()/1000;/* visible は必ず true/false にする（here.water は文字列で、'' を入れると three.js は「非表示」と見なさず、原点に巨大な白いしぶきが描かれていた） */
+  X.clSplash.forEach((sp,i)=>{sp.visible=!!(CL.inRiver||(here.water&&!inf));if(!sp.visible)return;const a=i*2.4+tn*3,r=(.4+.5*((tn*2+i*.37)%1)),up=((tn*1.7+i*.21)%1);
+    sp.position.set(toWX(clGX(CL.x+Math.cos(a)*r)),(CL.y+.2+up*1.2)*s,toWX(clGX(CL.z+Math.sin(a)*r)));const sz=(.35+.4*up)*hs;sp.scale.set(sz,sz,1);sp.material.opacity=.8*(1-up)});
+  /* 頭灯：トンネル内で自動点灯（第3段階で夜も） */
+  if(!X.clLamp){const L=new X.T.SpotLight(0xfff2d2,2.2,45*hs,.62,.55,1);L.castShadow=false;X.scene.add(L,L.target);X.clLamp=L}
+  const lampAuto=CL.night>.5||(inf&&inf.k==='tunnel'&&inf.cov);CL.lampAuto=lampAuto;const lampOn=CL.lampMode===null?lampAuto:CL.lampMode;X.clLamp.visible=!!lampOn;C.lens.material.emissive.setHex(lampOn?0xfff2d2:0x333322);
+  if(lampOn){const fx=Math.sin(CL.face),fz=-Math.cos(CL.face);X.clLamp.position.set(toWX(clGX(CL.x+fx*.2)),(CL.y+1.72)*s,toWX(clGX(CL.z+fz*.2)));X.clLamp.target.position.set(toWX(clGX(CL.x+fx*12)),(CL.y-1)*s,toWX(clGX(CL.z+fz*12)));X.clLamp.target.updateMatrixWorld()}
+  const inTun=inf&&inf.k==='tunnel'&&inf.cov;if(inTun)X.hemi.intensity=.08;X.sun.visible=!inTun&&CL.night<.97;
+  /* 背後カメラ：地面に潜らないよう視線上の地面より上に保つ。トンネル内は背後近くに寄せ、床と天井の間に置く */
+  let dist=inTun?3.2:CL.camDist,pitch=inTun?.12:CL.camPitch;const cp=Math.cos(pitch),sp=Math.sin(pitch),bx=-Math.sin(CL.camYaw)*cp,bz=Math.cos(CL.camYaw)*cp,ty=CL.y+1.5;
+  if(!inTun){for(let i=1;i<=8;i++){const d=dist*i/8,gx2=CL.x+bx*d,gz2=CL.z+bz*d;if(walkHeight(gx2,gz2,ty+sp*d)+.6>ty+sp*d){dist=Math.max(1.5,d*.85);break}}}
+  let cx=CL.x+bx*dist,cz=CL.z+bz*dist,cy=ty+sp*dist;if(!inTun)cy=Math.max(cy,walkHeight(cx,cz,cy)+.6);else cy=Math.min(cy,CL.y+2.6);
+  cam.position.set(toWX(clGX(cx)),cy*s,toWX(clGX(cz)));cam.lookAt(px,ty*s,pz);
+  const sc=X.sun.shadow.camera,R=110*hs;if(sc.right!==R){Object.assign(sc,{left:-R,right:R,top:R,bottom:-R,near:0,far:1600*hs});sc.updateProjectionMatrix()}
+  X.sun.target.position.set(px,py,pz);X.sun.position.set(px+SUN[0]*800*hs,py+SUN[1]*800*hs,pz+SUN[2]*800*hs);X.sun.target.updateMatrixWorld();
+  if(X.scene.fog){X.scene.fog.near=500*hs;X.scene.fog.far=14000*hs}
+  if(X.summit.userData.beacon)X.summit.userData.beacon.material.opacity=.65+.35*Math.sin(performance.now()/300);
+  climbHUD(here,gd)}
+function climbHUD(r,gd){const fx=Math.sin(CL.face),fz=-Math.cos(CL.face),app=Math.atan((walkHeight(CL.x+fx,CL.z+fz,CL.y)-walkHeight(CL.x-fx,CL.z-fz,CL.y))/2)*180/Math.PI,inf=CL.inf,lim=climbLim(r,inf,CL.onRoad,microSlope(CL.x,CL.z).deg),
+  col=app>lim-3?'#ff5a4a':app>lim-12?'#ffae3a':'#6fe07a',el=Math.round((performance.now()-CL.t0)/1000),badges=[];
+  if(inf)badges.push(inf.k==='bridge'?`橋（${inf.o.name}）`:inf.k==='tunnel'?`トンネル（${inf.o.name}）`:`ダム堤頂（${inf.o.name}）`);else if(CL.onRoad)badges.push('街道');
+  if(r.glacier)badges.push('氷河');else if(r.snow)badges.push('積雪');if(!inf){if(r.water==='sea')badges.push('海');else if(r.water==='lake')badges.push('湖');else if(CL.inRiver)badges.push(`川（流速 ${CL.flow.toFixed(1)} m/s）`)}
+  if(CL.slide)badges.push('滑落中');if(CL.night>.5)badges.push('夜間');const grip=Math.round((lim-20)/38*100),hp=Math.round(CL.hp),dm=climbDrainMul(r,inf,CL.onRoad),hc=hp<25?'#ff5a4a':hp<50?'#ffae3a':'#6fe07a',hw=(CL.inRiver||r.water||dm>=1.9)?' <span style="color:#ff8a7a">⚠消耗大</span>':'';
+  const eh=CL.gt-6,over=eh>100;
+  $('climbhud').innerHTML=`<div><b>${clDay(CL.gt)}日目・${clBand(CL.gt)} ${clHM(((CL.gt%24)+24)%24)}</b>　経過 <b style="color:${over?'#ff8a7a':'#fff'}">${clHM(eh)}</b> / 100:00　${CL.eq.c?'<span class="clb">アイゼン</span>':''}${CL.eq.r?'<span class="clb">ロープ</span>':''}</div><div><b>標高 ${Math.round(CL.y).toLocaleString()} m</b>　山頂まで ${(gd/1000).toFixed(2)} km・あと ${Math.max(0,Math.round(h[CL.goal.c]-CL.y)).toLocaleString()} m</div>
+  <div>体力 <span class="clhp"><span style="width:${hp}%;background:${hc}"></span></span> ${hp}%${hw}　足元 <i style="background:${r.snow?'#f4f6fa':inf?'#b9b6ae':ROCKS[r.rk].c}"></i>${inf?(inf.k==='tunnel'?'トンネル床':'コンクリート'):CL.onRoad?'街道':r.name}　グリップ ${grip}%（限界 ${Math.round(lim)}°）　斜度 <b style="color:${col}">${Math.round(app)}°</b></div>
+  <div>歩行 ${(CL.dist/1000).toFixed(2)} km・獲得標高 ${Math.round(CL.gain).toLocaleString()} m・滑落 ${CL.slideN}・川流し ${CL.rivN}・ビバーク ${CL.bivN}　速度 ×${CL.spd}${badges.length?'　'+badges.map(b=>`<span class="clb">${b}</span>`).join(''):''}</div>
+  ${CL.biv?`<div class="clwarn">強制ビバーク中…</div>`:CL.blocked?`<div class="clwarn">${CL.blocked}</div>`:CL.note&&performance.now()-(CL.noteT||0)<1?'':''}${CL.note?`<div class="clnote">${CL.note}</div>`:''}`;
+  if(CL.note&&!CL.noteT)CL.noteT=performance.now();if(CL.noteT&&performance.now()-CL.noteT>3000){CL.note='';CL.noteT=0}}
+function climbClear(){const eh=CL.gt-6,ok=eh<=100,m=$('climbmsg');m.hidden=false;
+  m.innerHTML=`<b>登頂！</b><br>標高 ${Math.round(h[CL.goal.c]).toLocaleString()} m・${clDay(CL.gt)}日目 ${clHM(((CL.gt%24)+24)%24)}<br>経過 ${clHM(eh)}（目標100:00 ${ok?'<span style="color:#8ff09a">達成</span>':'<span style="color:#ff9a8a">超過</span>'}）<br>ビバーク ${CL.bivN}回・滑落 ${CL.slideN}回・川流し ${CL.rivN}回<br>総移動距離 ${(CL.dist/1000).toFixed(2)} km・獲得標高 ${Math.round(CL.gain).toLocaleString()} m<br><button type="button" id="clfree">散策を続ける</button> <button type="button" id="clend2">登山を終了</button>`;$('clend2').onclick=endClimb;$('clfree').onclick=()=>{m.hidden=true}}
+function climbMapClick(gx,gy){if(CL.dist>50){smsg('歩き始めた後はスタート地点を変えられません');return}const x=Math.max(1,Math.min(N-2,Math.floor(gx))),y=Math.max(1,Math.min(N-2,Math.floor(gy))),c=y*N+x;
+  if(h[c]<=slNow||(on.water&&lk[c]>.5)){smsg('スタート地点は陸地を選んでください');return}
+  CL.x=x*DX;CL.z=y*DX;CL.start={x:CL.x,z:CL.z};CL.trail=[[CL.x,CL.z]];CL.dist=0;CL.gain=0;CL.t0=performance.now();climbPatch();CL.y=microHeight(CL.x,CL.z);drawMap()}
+function drawClimb2D(ctx,s){const dp=devicePixelRatio,P2=(wx,wz)=>[(wx/DX+.5)*s,(wz/DX+.5)*s];ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+  if(CL.trail.length>1){ctx.beginPath();CL.trail.forEach(([x,z],i)=>{const[X,Y]=P2(x,z);i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});const[X,Y]=P2(CL.x,CL.z);ctx.lineTo(X,Y);
+    ctx.lineWidth=5*dp;ctx.strokeStyle='rgba(0,0,0,.5)';ctx.stroke();ctx.lineWidth=2.5*dp;ctx.strokeStyle='#ff9d2e';ctx.stroke()}
+  {const[X,Y]=P2(CL.start.x,CL.start.z);ctx.beginPath();ctx.arc(X,Y,5*dp,0,7);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=2*dp;ctx.strokeStyle='#333';ctx.stroke()}
+  {const[X,Y]=P2(CL.goal.x,CL.goal.z);ctx.beginPath();ctx.moveTo(X,Y);ctx.lineTo(X,Y-20*dp);ctx.lineWidth=2.5*dp;ctx.strokeStyle='#222';ctx.stroke();ctx.beginPath();ctx.moveTo(X,Y-20*dp);ctx.lineTo(X+13*dp,Y-15*dp);ctx.lineTo(X,Y-10*dp);ctx.closePath();ctx.fillStyle='#e02020';ctx.fill();
+    plabel(ctx,`山頂 ${Math.round(h[CL.goal.c]).toLocaleString()} m`,X,Y-26*dp,dp,'#ffd0d0')}
+  {const[X,Y]=P2(CL.x,CL.z),a=CL.face;ctx.translate(X,Y);ctx.rotate(a);ctx.beginPath();ctx.moveTo(0,-10*dp);ctx.lineTo(7*dp,8*dp);ctx.lineTo(0,4*dp);ctx.lineTo(-7*dp,8*dp);ctx.closePath();ctx.fillStyle='#ffe066';ctx.fill();ctx.lineWidth=2*dp;ctx.strokeStyle='#1a1a1a';ctx.stroke()}
+  ctx.restore()}
 let lastDroneMap=0;
 function frame(){
   const tn=performance.now(),fdt=Math.min(.25,(tn-lastFrame)/1000);lastFrame=tn;
-  if(running){const want=SPD[Math.max(0,Math.min(7,P.speed|0))];stepDebt=Math.min(stepDebt+want*fdt,Math.max(2,want*.25));let n=0;
-    while(stepDebt>=1){step();stepDebt-=1;n++;if(performance.now()-tn>45){stepDebt=Math.min(stepDebt,1);break}}
+  if(running&&!CL.on){const want=SPD[Math.max(0,Math.min(7,P.speed|0))];stepDebt=Math.min(stepDebt+want*fdt,Math.max(2,want*.25));let n=0;
+    try{while(stepDebt>=1){step();stepDebt-=1;n++;if(performance.now()-tn>45){stepDebt=Math.min(stepDebt,1);break}}}
+    catch(e){console.error(e);running=false;stepDebt=0;smsg('計算中にエラーが出たため一時停止しました：'+e.message);if(typeof refreshUI==='function')try{refreshUI()}catch(_){}}
     rateAcc.push([tn,n]);while(rateAcc.length&&tn-rateAcc[0][0]>3000)rateAcc.shift()}else{stepDebt=0;rateAcc.length=0}
-  const now=performance.now();if(dirty&&(!running||now-lastPaint>150)){paint();paintSection();update3D();stats();dirty=false;lastPaint=now}
-  render3D();if((drone.on||(P.view==='real'&&P.cloud!=='none'))&&!dirty&&now-lastDroneMap>(drone.on?120:180)){lastDroneMap=now;drawMap()}requestAnimationFrame(frame);
+  requestAnimationFrame(frame);/* 例外が出ても描画ループを止めない */
+  try{const now=performance.now();if(dirty&&(!running||now-lastPaint>150)){paint();paintSection();update3D();stats();dirty=false;lastPaint=now}
+  render3D();if((drone.on||CL.on||(P.view==='real'&&P.cloud!=='none'))&&!dirty&&now-lastDroneMap>(drone.on||CL.on?120:180)){lastDroneMap=now;drawMap()}}catch(e){console.error(e);dirty=false;if(!frame.err||performance.now()-frame.err>5000){frame.err=performance.now();smsg('描画中にエラーが出ました：'+e.message)}}
 }
 initGPU();init3D();init('hills');refreshUI();
 $('gpuinfo').textContent=GPU?'描画：GPU（WebGL2）':'描画：CPU';if(GPU)$('gpuinfo').title=GPU.name;
