@@ -175,7 +175,7 @@ button:disabled{opacity:.5;cursor:wait}
     <div class="row"><label>目標ペース（/km）</label><div class="inline"><input type="text" id="tgtPace" class="pace" inputmode="decimal" placeholder="4:50" style="width:80px;text-align:center"></div></div>
     <div class="hint" id="tgtInfo"></div>
     <button class="primary" id="btnOpt" style="width:100%;margin-top:8px">最適な練習計画を探索</button>
-    <div class="hint">年齢・体重・持ちタイムを踏まえ、週ごとの回数の組み合わせ（約700通り）・回復週の有無・ロング走距離を探索します。ペースは現在の走力の推奨値を使います。予測中央値が目標に届き、期間中の累積故障リスクが50%未満の計画のうち、故障リスクが最小のものを提案します。</div>
+    <div class="hint">年齢・体重・持ちタイムを踏まえ、週ごとの回数の組み合わせ・回復週の有無・ロング走距離（目標種目により約400〜500通り）を探索します。ペースは現在の走力の推奨値を使います。予測中央値が目標に届き、期間中の累積故障リスクが50%未満の計画のうち、故障リスクが最小のものを提案します。</div>
     <div class="prog" id="optProg"><div class="bar"><div id="optProgBar"></div></div><div class="t" id="optProgTxt"></div></div>
     <div id="optResult"></div>
   </section>
@@ -256,7 +256,9 @@ const SIM_CONFIG = {
     extrapolateMaxT: 1.25,                       // (age-20)/40 の上限（=70歳相当）
     floorDecline: { startAge: 35, perYear: 0.008 }, // 加齢による素地の年次低下率
     // 素地への定着（構造的適応）：適応リザーブが習慣レベルを上回る分が、この時定数で素地に移る。下回れば素地も緩やかに低下
-    consolidation: { a20: 90, a60: 170, axis: { spd: 0.6, lt: 1.0, end: 1.2 } }
+    // 素地への定着（構造的適応）：素地は「適応リザーブの習慣レベルからの偏差 × maxGain」を目標に、この時定数で1次遅れ収束する
+    //   （偏差がなくなれば元の素地に戻る＝無制限には増えない）。正方向の定着には疲労ペナルティを掛ける
+    consolidation: { a20: 90, a60: 170, maxGain: { spd: 0.6, lt: 1.0, end: 1.2 } }
   },
 
   // ---- 各練習メニュー（表示名・色・消費カロリー）。中身（距離・ペース・時間）はUIの「メニュー内容」で設定
@@ -272,8 +274,9 @@ const SIM_CONFIG = {
     warmupIF: 0.78, recoveryIF: 0.55,               // W-up/C-down・レストジョグの強度
     spd: { from:0.95, span:0.15, max:1.6, exp:1.5, coef:0.045 },  // 1分あたり ((IF-0.95)/0.15)^1.5
     lt:  { center:1.00, width:0.10, coef:0.037 },                  // 閾値付近でピークのガウス型
-    end: { hi:1.20, min:0.15, max:0.45, coef:0.0075, durFrom:60, durSpan:60, durGain:1.8, durMax:1.5 }, // 長時間で増幅
-    fatigue: { k:8, coef:0.017, durFrom:75, durSpan:60, durGain:1.2, durMax:1.5 },  // exp(8(IF-1))・長時間で増幅
+    end: { hi:1.20, min:0.15, max:0.45, coef:0.0085, durFrom:60, durSpan:60, durGain:0.8, durMax:1.5 }, // 有酸素区間（IF<0.90）の長時間で増幅
+    ampMaxIF: 0.90,        // 長時間増幅の対象とする区間の強度上限（W-up/C-down・レストは対象外）
+    fatigue: { k:8, maxIF:1.35, coef:0.017, durFrom:75, durSpan:60, durGain:0.7, durMax:1.5 },  // exp(8(min(IF,1.35)-1))・有酸素区間の長時間で増幅
     loadCoef: 2.0,         // ACWR用の負荷 = 分 × IF² × 係数
     hard: { from:0.97, base:0.5, gain:0.5, span:0.12, max:1.5, coef:0.044 }  // 高強度ストレス：閾値以上の時間 × 重み(0.5〜1.5)。標準インターバル1回≈1.0、閾値走1回≈0.55
   },
@@ -285,17 +288,19 @@ const SIM_CONFIG = {
   adaptation: {
     k:   { spd: 1.30, lt: 0.95, end: 0.55 },  // 刺激→適応ゲイン（VDOT50基準のポイント/負荷100）
     sat: { spd: 3.5,  lt: 4.5,  end: 10.0 },  // 収穫逓減: gain × exp(-G/sat)
-    ltToEnd: 0.30,                             // 閾値適応のうち有酸素ベースにも及ぶ割合（中枢性適応）
+    ltToEnd: 0.45,                             // 閾値適応のうち有酸素ベースにも及ぶ割合（中枢性適応）
     refVdot: 50,
+    // 獲得量のスケール：(refVdot / max(20,V))^exp を [min,max] でクランプ。高VDOTほど伸びにくい
+    gainScale: { exp: 0.25, min: 0.65, max: 1.25 },
     responderSD: 0.15                          // 個人の反応性ばらつき（試行ごと）
   },
   fatigue: {
-    k: 0.45,               // 負荷100あたりの疲労上昇
-    impairStart: 1.15,     // H がこれを超えると適応効率が低下
-    impairWidth: 0.6,
-    overreachStart: 1.4,   // 非機能的オーバーリーチング：H超過分に応じて適応が日々目減り
-    overreachDecay: 0.015,
-    perfK: 0.018,          // レース時残存疲労1単位あたりのタイム悪化率
+    k: 0.60,               // 負荷100あたりの疲労上昇
+    impairStart: 0.95,     // H がこれを超えると適応効率が低下
+    impairWidth: 0.5,
+    overreachStart: 1.25,  // 非機能的オーバーリーチング：H超過分に応じて適応が日々目減り
+    overreachDecay: 0.010,
+    perfK: 0.018,          // レース時残存疲労1単位あたりのタイム悪化率（疲労はその週の平均値を使う）
     raceRestDays: 2        // 予測は「2日間の調整後に走った」と仮定
   },
 
@@ -311,26 +316,26 @@ const SIM_CONFIG = {
   },
   riegel: {               // 動的リーゲル指数 b(t)
     bMin: 1.06, bMax: 1.12,
-    ratioGood: 0.945,      // F_end / F_spd がこれ以上なら bMin
+    ratioGood: 0.96,       // F_end / F_lt がこれ以上なら bMin（F_spd だけ伸びても悪化しない）
     ratioBad: 0.85,        // これ以下なら bMax
     halfShare: 0.45,       // ハーフは b の悪化分をこの割合だけ受ける
-    bmiAddPerPoint: 0.003  // 最適BMI上限を超える1ポイントごとに b に加算
+    bmiAddPerPoint: 0      // BMI の影響は bmiTimeFactor に集約（三重計上を避けるため 0）
   },
   wall: {                  // 30km以降の失速ペナルティ [秒/km]
     baseSecPerKm: 3,
-    ratioGood: 0.955,       // F_end / F_lt の基準
+    ratioGood: 0.945,       // F_end / F_lt の基準
     deficitSecPerKm: 350,   // 比の不足1.0あたり（0.05不足で約18秒/km）
-    bmiSecPerKmPerPoint: 5, // BMI 21超 1ポイントあたり
+    bmiSecPerKmPerPoint: 1.5, // BMI 21超 1ポイントあたり（主たる体重ペナルティは bmiTimeFactor 側）
     fatigueSecPerKmPerH: 3,
     shape: [0.45, 1.0, 1.35], // 30-35, 35-40, 40-42.2 区間への配分
-    noiseSD: 0.35,            // 失速量の対数正規ばらつき
+    noiseSD: 0.35,            // 失速量の対数正規ばらつき（中央値 = 1）
     warnSecPerKm: 15          // 35-40km区間で巡航比これ以上の失速で警告
   },
 
   // ---- 3-3 BMI
   bmi: {
     optLow: 20.0, optHigh: 21.0,
-    penaltyPerPctWeight: 0.8, // 最適上限体重から1%重いごとにタイム0.8%悪化
+    penaltyPerPctWeight: 0.65, // 最適上限体重から1%重いごとにタイム0.65%悪化（体重ペナルティの主軸）
     lowMildPerPoint: 0.004,   // 20.0未満〜18.5の緩いペナルティ
     lowLimit: 18.5,
     lowSteepPerPoint: 0.03,   // 18.5未満の急峻なペナルティ（エネルギー枯渇・筋量不足）
@@ -342,7 +347,9 @@ const SIM_CONFIG = {
     trainingCompensation: 0.5,  // 習慣週からの運動消費の増減のうち、食事で埋まらない割合
     maxWeeklyChange: 0.4,       // kg/週
     noiseSD: 0.07,
-    lowBmiAdaptation: 0.6       // BMI19未満では減量ペースが鈍化
+    lowBmiAdaptation: 0.6,      // BMI19未満では減量ペースが鈍化
+    minBmi: 16.8                // 体重の生理的下限（BMI換算）
+    // ※ diet='maintain' は「運動消費を食事で完全に相殺」と定義するため trainingCompensation を適用しない（仕様）
   },
 
   // ---- 目標ペースからの計画提案（探索）
@@ -364,7 +371,7 @@ const SIM_CONFIG = {
     acwrSoftFrom: 1.0, acwrSoftK: 0.03,       // ACWR 1.0超の緩い上昇
     acwrK: 0.45, acwrExp: 1.5,                // 年齢別閾値超過分の急上昇
     chronicFloorRatio: 0.3,                   // 慢性負荷の下限（習慣週比）
-    fatigueSafe: 1.05, fatigueK: 0.04,        // 週平均疲労Hによる上乗せ
+    fatigueSafe: 1.40, fatigueK: 0.04,        // 週平均疲労Hによる上乗せ
     kmRef: 50, kmPer10: 0.003,                // 週間走行距離による上乗せ
     lowBmiK: 0.012, highBmiFrom: 23, highBmiK: 0.002,
     // 高強度の頻度：週の高強度ストレス（インターバル1回≈1.0、閾値走1回≈0.55）が安全域を超えた分
@@ -373,7 +380,9 @@ const SIM_CONFIG = {
     maxWeekly: 0.5,
     minorBase: 0.02, minorMult: 2.0, minorMax: 0.6,
     injuryQueues: [[0, 0.4, 0.7], [0, 0, 0.4, 0.7]], // 故障後の週負荷倍率
-    injuryFitnessLoss: 0.88,  // 故障時、適応リザーブに乗算
+    injuryFitnessLoss: 0.80,  // 故障時、適応リザーブに乗算
+    injuryFloorLoss: 0.40,    // 故障時、素地の定着分（開始時からの上積み）のうち失う割合
+    returnPerfPenalty: 0.03,  // 復帰期間中（負荷倍率<1）の予測タイム悪化：1 + 0.03 × (1 − 倍率)
     injuryPerfPenalty: 0.06,  // 故障週の予測タイム悪化
     minorQueue: [0.6],
     minorPerfPenalty: 0.015
@@ -462,15 +471,14 @@ function predict(F, H, W, h, ap, mult, wallMult){
   const t5  = timeFrom(5000,  ws(P.w.d5000)) * m;
   const t10 = timeFrom(10000, ws(P.w.d10k))  * m;
   const t10c = timeFrom(10000, ws(P.w.cruise));
-  // 動的リーゲル指数：F_spd に対して F_end が不足すると悪化
-  const rS = F.end/F.spd;
-  const b = R.bMin + (R.bMax-R.bMin)*clamp((R.ratioGood - rS)/(R.ratioGood - R.ratioBad), 0, 1)
+  // 動的リーゲル指数：閾値（巡航ベース）に対して有酸素ベース F_end が不足すると悪化
+  const rL = F.end/F.lt;
+  const b = R.bMin + (R.bMax-R.bMin)*clamp((R.ratioGood - rL)/(R.ratioGood - R.ratioBad), 0, 1)
           + R.bmiAddPerPoint*Math.max(0, bmi - Bc.optHigh);
   const bh = R.bMin + R.halfShare*(b - R.bMin);
   const tH = t10c * Math.pow(21.0975/10, bh) * m;
   const p0 = t10c * Math.pow(42.195/10, b) * m / 42.195;     // 0-30km 巡航ペース[秒/km]
   // 30km以降の失速（持久ベース不足＋体重負荷＋残存疲労）
-  const rL = F.end/F.lt;
   const wall = (Wc.baseSecPerKm + Wc.deficitSecPerKm*Math.max(0, Wc.ratioGood - rL)
               + Wc.bmiSecPerKmPerPoint*Math.max(0, bmi - Bc.optHigh) + Wc.fatigueSecPerKmPerH*Hr) * wallMult;
   const paces = new Array(9); let tF = 0;
@@ -486,9 +494,12 @@ function predict(F, H, W, h, ap, mult, wallMult){
  * ===================================================================== */
 function vAtVo2(vo2){ const A=0.000104, B=0.182258, C=-(vo2+4.6); return (-B + Math.sqrt(B*B - 4*A*C))/(2*A); } // m/min
 function trainingPaces(V){ const P=SIM_CONFIG.intensity.paceVo2, out={}; for(const k in P) out[k] = 60000/vAtVo2(P[k]*V); return out; } // 秒/km
-function thresholdSpeed(Flt){ return vAtVo2(SIM_CONFIG.intensity.paceVo2.T*Flt); }   // m/min
-function defaultSessions(V){
-  const p = trainingPaces(V), r5 = (x) => Math.round(x/5)*5;
+function thresholdSpeed(Flt){ return vAtVo2(SIM_CONFIG.intensity.paceVo2.T*Math.max(12, Flt)); }   // m/min（極端な低値でも正の速度）
+// 基準タイムの安全な VDOT（0秒・極端値でも Infinity/NaN にしない）
+function safeRefSec(sec){ return Math.max(60, Number(sec) || 0); }
+function safeVdot(dMeters, sec){ return clamp(vdotFrom(dMeters, safeRefSec(sec)), 15, 90); }
+function defaultSessions(V, noRound){
+  const p = trainingPaces(V), r5 = noRound ? (x) => x : (x) => Math.round(x/5)*5;
   return { interval:{ repM:1000, reps:5, pace:r5(p.I), restSec:90, wuMin:30 },
            threshold:{ pace:r5(p.T), min:20, wuMin:25 },
            jog:{ pace:r5(p.E), min:50 },
@@ -501,27 +512,32 @@ function defaultSessions(V){
  * ===================================================================== */
 function buildSegments(key, d){
   const I = SIM_CONFIG.intensity;
-  if(key==='interval'){ const v=60000/d.pace; return [{min:d.reps*d.repM/v, v}, {min:Math.max(0,d.reps-1)*d.restSec/60, IF:I.recoveryIF}, {min:d.wuMin, IF:I.warmupIF}]; }
-  if(key==='threshold'){ return [{min:d.min, v:60000/d.pace}, {min:d.wuMin, IF:I.warmupIF}]; }
+  if(key==='interval'){ const v=60000/d.pace; return [{min:d.reps*d.repM/v, v}, {min:Math.max(0,d.reps-1)*d.restSec/60, IF:I.recoveryIF, aux:true}, {min:d.wuMin, IF:I.warmupIF, aux:true}]; }
+  if(key==='threshold'){ return [{min:d.min, v:60000/d.pace}, {min:d.wuMin, IF:I.warmupIF, aux:true}]; }
   if(key==='jog'){ return [{min:d.min, v:60000/d.pace}]; }
   if(key==='long'){ const v=60000/d.pace; return [{min:d.km*1000/v, v}]; }
   return [];
 }
 function sessionStim(segs, vT){
-  const I = SIM_CONFIG.intensity; let spd=0, lt=0, end=0, fat=0, load=0, min=0, km=0, hard=0;
+  const I = SIM_CONFIG.intensity;
+  let spd=0, lt=0, endA=0, endB=0, fatA=0, fatB=0, load=0, min=0, km=0, hard=0, ampMin=0;
   for(const g of segs){
     if(!(g.min > 0)) continue;
     const IF = g.IF !== undefined ? g.IF : g.v/vT;
     const v  = g.v  !== undefined ? g.v  : g.IF*vT;
+    const fatIF = Math.min(IF, I.fatigue.maxIF);            // 疲労の指数発散を防ぐ上限
+    // 長時間増幅の対象：W-up/C-down・レストを除く有酸素区間（IF < ampMaxIF）
+    const ampSeg = !g.aux && IF < I.ampMaxIF;
+    const e = g.min*clamp(I.end.hi - IF, I.end.min, I.end.max), f = g.min*Math.exp(I.fatigue.k*(fatIF - 1));
+    if(ampSeg){ endA += e; fatA += f; ampMin += g.min; } else { endB += e; fatB += f; }
     spd  += g.min*Math.pow(clamp((IF - I.spd.from)/I.spd.span, 0, I.spd.max), I.spd.exp);
     lt   += g.min*Math.exp(-Math.pow((IF - I.lt.center)/I.lt.width, 2));
-    end  += g.min*clamp(I.end.hi - IF, I.end.min, I.end.max);
-    fat  += g.min*Math.exp(I.fatigue.k*(IF - 1));
     if(IF >= I.hard.from) hard += g.min*Math.min(I.hard.max, I.hard.base + I.hard.gain*(IF - I.hard.from)/I.hard.span);
     load += g.min*IF*IF; min += g.min; km += g.min*v/1000;
   }
-  const amp = (c) => 1 + c.durGain*clamp((min - c.durFrom)/c.durSpan, 0, c.durMax);
-  return { spd:spd*I.spd.coef, lt:lt*I.lt.coef, end:end*amp(I.end)*I.end.coef, fat:fat*amp(I.fatigue)*I.fatigue.coef, load:load*I.loadCoef, hard:hard*I.hard.coef, min, km };
+  const amp = (c) => 1 + c.durGain*clamp((ampMin - c.durFrom)/c.durSpan, 0, c.durMax);
+  return { spd:spd*I.spd.coef, lt:lt*I.lt.coef, end:(endA*amp(I.end) + endB)*I.end.coef, fat:(fatA*amp(I.fatigue) + fatB)*I.fatigue.coef,
+           load:load*I.loadCoef, hard:hard*I.hard.coef, min, km };
 }
 function segsFor(defs){ const o={}; for(const k of MENU_KEYS) o[k] = buildSegments(k, defs[k]); return o; }
 function makeStims(segsByKey, vT){ const o={}; for(const k of MENU_KEYS) o[k] = sessionStim(segsByKey[k], vT); return o; }
@@ -529,24 +545,46 @@ function makeStims(segsByKey, vT){ const o={}; for(const k of MENU_KEYS) o[k] = 
 /* =====================================================================
  *  週間メニュー → 7日間スケジュール（完全休養 = 7 − 練習回数）
  * ===================================================================== */
+// 練習日の配置（週内で3連日以上をなるべく避ける均等配置）
+// 練習日の配置（D = 練習日数）。D=5 は週内で3連日にならない配置
+const SCHEDULE_POS = { 1:[0], 2:[1,4], 3:[0,2,4], 4:[0,2,4,6], 5:[0,1,3,4,6], 6:[0,1,2,3,4,5], 7:[0,1,2,3,4,5,6] };
 function sessionCount(c){ return MENU_KEYS.reduce((a,k) => a + (c[k]||0), 0); }
 function restDays(c){ return Math.max(0, 7 - sessionCount(c)); }
+// D 個の練習日から K 個を選ぶ組合せのうち、ポイント練習同士の隣接（週をまたぐ 日6→日0 も含む）が最少のもの
+const _keyDayCache = {};
+function bestKeyDays(D, K){
+  const ck = D + ':' + K; if(_keyDayCache[ck]) return _keyDayCache[ck];
+  if(K <= 0) return (_keyDayCache[ck] = []);
+  const pos = SCHEDULE_POS[D]; let best = null, bestScore = Infinity;
+  const rec = (start, pick) => {
+    if(pick.length === K){
+      const set = new Set(pick.map(i => pos[i])); let adj = 0;
+      for(const d of set) if(set.has((d + 1) % 7)) adj++;
+      const score = adj*100 - pos[pick[K-1]];          // 同点なら最後のポイント練習（ロング走）を週末側へ
+      if(score < bestScore){ bestScore = score; best = pick.slice(); }
+      return;
+    }
+    for(let i=start; i<pos.length; i++){ pick.push(i); rec(i+1, pick); pick.pop(); }
+  };
+  rec(0, []);
+  return (_keyDayCache[ck] = best.map(i => pos[i]));
+}
 function scheduleWeek(c){
   const days = Array.from({length:7}, () => []);
   const S = sessionCount(c);
   if(S <= 0) return days;
-  const D = Math.min(7, S);
-  const pos = []; for(let i=0;i<D;i++) pos.push(Math.min(6, Math.floor(i*7/D)));
+  const D = Math.min(7, S), pos = SCHEDULE_POS[D];
   const keys = [...Array(c.interval).fill('interval'), ...Array(c.threshold).fill('threshold'), ...Array(c.long).fill('long')];
   const jogs = Array(c.jog).fill('jog');
-  const seq = [];
-  // ポイント練習（インターバル・閾値走・ロング走）とジョグを交互に並べ、連日を避ける
-  while(keys.length || jogs.length){ if(keys.length) seq.push(keys.shift()); if(jogs.length) seq.push(jogs.shift()); }
+  // ポイント練習（インターバル・閾値走・ロング走）を隣接が最少になる日に置き、残りの練習日にジョグを置く
+  const K = Math.min(keys.length, D), keyDays = bestKeyDays(D, K);
+  keyDays.forEach((d, i) => days[d].push(keys[i]));
+  const free = pos.filter(d => !keyDays.includes(d));
+  const rest = [...keys.slice(K), ...jogs];          // 1日1回で収まらない分
+  let i = 0;
+  for(; i < Math.min(free.length, rest.length); i++) days[free[i]].push(rest[i]);
   // 7回超は二部練（後ろの日から重ねる）
-  for(let i=0;i<seq.length;i++){
-    const slot = i < D ? i : (D - 1 - ((i - D) % D));
-    days[pos[slot]].push(seq[i]);
-  }
+  for(let j = 0; i < rest.length; i++, j++) days[pos[pos.length - 1 - (j % pos.length)]].push(rest[i]);
   return days;
 }
 const KEY_SESSIONS = ['interval','threshold','long'];
@@ -566,9 +604,10 @@ function runDay(st, sessions, mult, ap, h, resp, stims){
     const x = Math.max(0, (st.H - Fc.impairStart)/Fc.impairWidth);
     const gm = resp*mult / (1 + x*x);       // 疲労が高いほど適応効率が低下
     const dEnd = A.k.end*s.end*gm*Math.exp(-st.g.end/A.sat.end);
-    const dSpd = A.k.spd*s.spd*gm*Math.exp(-st.g.spd/A.sat.spd) + ap.spill*dEnd;
-    const dLtOwn = A.k.lt*s.lt*gm*Math.exp(-st.g.lt/A.sat.lt);
-    const dLt  = dLtOwn + ap.spill*dEnd;
+    const satS = Math.exp(-st.g.spd/A.sat.spd), satL = Math.exp(-st.g.lt/A.sat.lt);
+    const dSpd = A.k.spd*s.spd*gm*satS + ap.spill*dEnd*satS;          // 波及にも飽和を掛ける
+    const dLtOwn = A.k.lt*s.lt*gm*satL;
+    const dLt  = dLtOwn + ap.spill*dEnd*satL;
     st.g.end += dEnd + A.ltToEnd*dLtOwn*Math.exp(-st.g.end/A.sat.end); st.g.spd += dSpd; st.g.lt += dLt;
     st.H += Fc.k*s.fat*mult*imp;
     load += s.load*mult; km += s.km*mult; kcal += s.km*mult*st.W*SIM_CONFIG.sessions[key].kcalPerKgKm;
@@ -579,7 +618,7 @@ function runDay(st, sessions, mult, ap, h, resp, stims){
   st.g.end *= Math.exp(-1/ap.tauEnd);
   st.H     *= Math.exp(-1/ap.tauH);
   if(st.H > Fc.overreachStart){
-    const f = 1 - Fc.overreachDecay*(st.H - Fc.overreachStart);
+    const f = Math.exp(-Fc.overreachDecay*(st.H - Fc.overreachStart));   // 指数減衰（負値にならない）
     st.g.spd *= f; st.g.lt *= f; st.g.end *= f;
   }
   return { load, km, kcal, hard, isKey };
@@ -592,10 +631,10 @@ function calibrate(p){
   const ap = ageParams(p.age);
   const h = p.height/100;
   const refIdx = DISTS.findIndex(d => d.key === p.refDist);
-  const refSec = p.refSec;
-  const V0 = vdotFrom(DISTS[refIdx].m, refSec);
-  // 習慣週は「その走力の標準ペースで行う標準内容のメニュー」とする
-  const habStims = makeStims(segsFor(defaultSessions(V0)), thresholdSpeed(V0));
+  const refSec = safeRefSec(p.refSec);
+  const V0 = safeVdot(DISTS[refIdx].m, refSec);
+  // 習慣週は「その走力の標準ペース（丸めなし）で行う標準内容のメニュー」とする
+  const habStims = makeStims(segsFor(defaultSessions(V0, true)), thresholdSpeed(V0));
   const days = scheduleWeek(SIM_CONFIG.habitualWeek);
   const st = { g:{spd:0,lt:0,end:0}, H:0, W:p.weight };
   const loads = []; let Hsum=0, weekLoad=0, kcalKg=0;
@@ -607,10 +646,11 @@ function calibrate(p){
   let lo=12, hi=95;
   for(let i=0;i<50;i++){
     const mid=(lo+hi)/2;
-    const t = predict({spd:mid,lt:mid,end:mid}, st.H, p.weight, h, ap, 1, 1).t[refIdx];
+    const t = predict({spd:mid,lt:mid,end:mid}, Hsum/7, p.weight, h, ap, 1, 1).t[refIdx];   // 予測時と同じ週平均疲労
     if(t > refSec) lo = mid; else hi = mid;
   }
-  const V = (lo+hi)/2, scale = V/SIM_CONFIG.adaptation.refVdot;
+  const GS = SIM_CONFIG.adaptation.gainScale;
+  const V = (lo+hi)/2, scale = clamp(Math.pow(SIM_CONFIG.adaptation.refVdot/Math.max(20, V), GS.exp), GS.min, GS.max);
   return {
     ap, h, V, scale, habStims,
     gEq: { ...st.g }, Heq: st.H, HeqMean: Hsum/7,
@@ -648,7 +688,7 @@ function simulate(s, opt){
   const chronicFloor = I.chronicFloorRatio*cal.habWeekLoad;
 
   const record = (wk, tr, st, F, Hmean, evMult, inj, minor, acwr, km) => {
-    const pr = predict(F, st.H, st.W, h, ap, Math.exp(PF.raceNoiseSD*rng.n())*evMult, Math.exp(WL.noiseSD*rng.n() - WL.noiseSD*WL.noiseSD/2));
+    const pr = predict(F, Hmean, st.W, h, ap, Math.exp(PF.raceNoiseSD*rng.n())*evMult, Math.exp(WL.noiseSD*rng.n()));   // 疲労は週平均、失速ノイズは中央値1
     const k = wk*T + tr;
     for(let i=0;i<5;i++) M.t[i][k] = pr.t[i];
     for(let i=0;i<9;i++) M.paces[i][k] = pr.paces[i];
@@ -662,7 +702,7 @@ function simulate(s, opt){
     const hist = cal.loadHist.slice();
     let queue = [], injured = false, prevKey = false;
     const floor = { ...cal.floor };
-    const CA = SIM_CONFIG.age.consolidation.axis;
+    const CG = SIM_CONFIG.age.consolidation.maxGain, Fc = SIM_CONFIG.fatigue, BC = SIM_CONFIG.bmi;
     const Fnow = (wk) => {
       const fd = p.age > FD.startAge ? (1 - FD.perYear*wk/52) : 1;
       return { spd: floor.spd*fd + st.g.spd*scale, lt: floor.lt*fd + st.g.lt*scale, end: floor.end*fd + st.g.end*scale };
@@ -682,8 +722,6 @@ function simulate(s, opt){
         if(r.isKey && prevKey) b2b++; prevKey = r.isKey;
       }
       if(hist.length > 56) hist.splice(0, hist.length-56);
-      // 素地への定着（週次）
-      for(const x of ['spd','lt','end']) floor[x] += (7/ap.tauCons)*CA[x]*(st.g[x] - cal.gEq[x])*scale;
       // ACWR = 直近1週 ÷ 過去4週平均
       let acute=0, chronic=0;
       for(let i=hist.length-28; i<hist.length; i++){ chronic += hist[i]; if(i >= hist.length-7) acute += hist[i]; }
@@ -695,6 +733,7 @@ function simulate(s, opt){
       if(p.diet !== 'maintain') bal -= Wc.trainingCompensation*(kcal - cal.habKcalPerKg*st.W);
       if(bal < 0 && st.W/(h*h) < 19) bal *= Wc.lowBmiAdaptation;
       st.W += clamp(bal/Wc.kcalPerKg + Wc.noiseSD*rng.n(), -Wc.maxWeeklyChange, Wc.maxWeeklyChange);
+      st.W = Math.max(st.W, Wc.minBmi*h*h);                       // 生理的下限
       const bmi = st.W/(h*h);
 
       // 故障・不調の確率
@@ -715,10 +754,19 @@ function simulate(s, opt){
         inj=1; injured=true; evMult = 1 + I.injuryPerfPenalty;
         queue = I.injuryQueues[Math.floor(rng.u()*I.injuryQueues.length)].slice();
         st.g.spd *= I.injuryFitnessLoss; st.g.lt *= I.injuryFitnessLoss; st.g.end *= I.injuryFitnessLoss;
+        for(const x of ['spd','lt','end']) floor[x] -= I.injuryFloorLoss*Math.max(0, floor[x] - cal.floor[x]);   // 定着分の一部も失う
       } else if(u < pInj + pMinor){
         minor=1; evMult = 1 + I.minorPerfPenalty;
         if(!queue.length) queue = I.minorQueue.slice();
       }
+      if(mult < 1) evMult *= 1 + I.returnPerfPenalty*(1 - mult);   // 離脱・復帰期間中の鈍り
+      // 素地への定着（週次・故障判定の後）：目標値への1次遅れ。正方向は疲労ペナルティ付き
+      { const xh = Math.max(0, (Hmean - Fc.impairStart)/Fc.impairWidth), fpen = 1/(1 + xh*xh);
+        for(const x of ['spd','lt','end']){
+          const target = cal.floor[x] + CG[x]*(st.g[x] - cal.gEq[x])*scale;
+          const step = (7/ap.tauCons)*(target - floor[x]);
+          floor[x] += step > 0 ? step*fpen : step;
+        } }
       record(w+1, tr, st, Fnow(w+1), Hmean, evMult, inj, minor, acwr, km);
     }
     if(injured) everInjured++;
@@ -771,7 +819,9 @@ const PRESETS = {
 };
 
 function refSecOf(pr){ return pr.refTime.h*3600 + pr.refTime.m*60 + pr.refTime.s; }
-function refVdotOf(pr){ const d = DISTS.find(x => x.key === pr.refDist) || DISTS[2]; return clamp(vdotFrom(d.m, Math.max(60, refSecOf(pr))), 15, 90); }
+function refVdotOf(pr){ const d = DISTS.find(x => x.key === pr.refDist) || DISTS[2]; return safeVdot(d.m, refSecOf(pr)); }
+// 基準タイムが 60 秒未満（0:00:00 など）のときは 0:01:00 に補正する
+function fixRefTime(rt){ return (rt.h*3600 + rt.m*60 + rt.s) < 60 ? { h:0, m:1, s:0 } : rt; }
 
 function defaultState(){
   const profile = { age:55, height:170, weight:62, refDist:'10k', refTime:{h:0,m:50,s:0} };
@@ -823,7 +873,7 @@ function sanitizeState(o){
       height: num(pr.height, 140, 200, d.profile.height),
       weight: num(pr.weight, 40, 110, d.profile.weight),
       refDist: DISTS.some(x => x.key === pr.refDist) ? pr.refDist : d.profile.refDist,
-      refTime: { h: Math.round(num(pr.refTime?.h, 0, 7, 0)), m: Math.round(num(pr.refTime?.m, 0, 59, 50)), s: Math.round(num(pr.refTime?.s, 0, 59, 0)) }
+      refTime: fixRefTime({ h: Math.round(num(pr.refTime?.h, 0, 7, 0)), m: Math.round(num(pr.refTime?.m, 0, 59, 50)), s: Math.round(num(pr.refTime?.s, 0, 59, 0)) })
     },
     diet: ['maintain','lose','gain'].includes(o.diet) ? o.diet : d.diet,
     cycleLen: Number(o.cycleLen) === 3 ? 3 : 4,
@@ -862,6 +912,7 @@ function bmiInfo(){
 
 function writeForm(){
   const p = state.profile;
+  Object.keys(PROFILE_FIELDS).forEach(id => $(id).classList.remove('bad')); $('tgtPace').classList.remove('bad');
   $('age').value = p.age; $('ageRange').value = p.age;
   $('height').value = p.height; $('weight').value = p.weight;
   $('refDist').value = p.refDist; $('refH').value = p.refTime.h; $('refM').value = p.refTime.m; $('refS').value = p.refTime.s;
@@ -875,9 +926,31 @@ function readForm(){
   state.profile.height = clamp(n('height',170),140,200);
   state.profile.weight = clamp(n('weight',62),40,110);
   state.profile.refDist = $('refDist').value;
-  state.profile.refTime = { h:Math.round(clamp(n('refH',0),0,7)), m:Math.round(clamp(n('refM',0),0,59)), s:Math.round(clamp(n('refS',0),0,59)) };
+  state.profile.refTime = fixRefTime({ h:Math.round(clamp(n('refH',0),0,7)), m:Math.round(clamp(n('refM',0),0,59)), s:Math.round(clamp(n('refS',0),0,59)) });
   state.diet = $('diet').value;
   state.seed = Math.round(clamp(n('seed', SIM_CONFIG.monteCarlo.defaultSeed), 1, 999999999));
+}
+// 数値入力の検証：入力中は範囲外を赤枠にし、確定（blur）時に補正後の値を書き戻す
+function isValidNum(inp){
+  const v = Number(inp.value);
+  if(inp.value.trim() === '' || !isFinite(v)) return false;
+  if(inp.min !== '' && v < Number(inp.min)) return false;
+  if(inp.max !== '' && v > Number(inp.max)) return false;
+  return true;
+}
+function guardNumeric(inp, getValue){
+  inp.addEventListener('input', () => inp.classList.toggle('bad', !isValidNum(inp)));
+  inp.addEventListener('blur', () => { const wasBad = inp.classList.contains('bad'); inp.value = getValue(); inp.classList.remove('bad'); if(wasBad){ updateBmi(); scheduleRun(); } });
+}
+const PROFILE_FIELDS = { age:() => state.profile.age, height:() => state.profile.height, weight:() => state.profile.weight,
+  refH:() => state.profile.refTime.h, refM:() => state.profile.refTime.m, refS:() => state.profile.refTime.s, seed:() => state.seed };
+function badInputs(){ return [...document.querySelectorAll('aside.panel input.bad, aside.panel select.bad')]; }
+// 赤枠が残っている間は実行・保存・探索を止める
+function guardBad(action){
+  const bad = badInputs(); if(!bad.length) return true;
+  setStatus(`⚠️ 赤枠の入力欄（${bad.length}件）を修正してから${action}してください`, true);
+  if(action !== '再計算') bad[0].focus();
+  return false;
 }
 function updateBmi(){
   const b = bmiInfo(); const el = $('bmiPill');
@@ -913,11 +986,16 @@ function buildMenuTable(){
   for(let w=0; w<L; w++) html += `<td id="hs${w}"></td>`;
   html += '</tr></tfoot>';
   t.innerHTML = html;
-  t.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => {
+  t.querySelectorAll('input').forEach(inp => {
     const w = +inp.dataset.w, k = inp.dataset.k;
-    state.cycleWeeks[w][k] = Math.round(clamp(Number(inp.value)||0, 0, 7));
-    updateMenuTotals(); scheduleRun();
-  }));
+    inp.addEventListener('input', () => {
+      const ok = isValidNum(inp); inp.classList.toggle('bad', !ok);
+      if(!ok) return;
+      state.cycleWeeks[w][k] = Math.round(clamp(Number(inp.value), 0, 7));
+      updateMenuTotals(); scheduleRun();
+    });
+    inp.addEventListener('blur', () => { inp.value = state.cycleWeeks[w][k]; if(inp.classList.contains('bad')){ inp.classList.remove('bad'); scheduleRun(); } });
+  });
   updateMenuTotals();
 }
 // 現在（入力中の持ちタイム）の閾値速度で評価したメニュー刺激
@@ -989,7 +1067,12 @@ function buildSessionEditor(){
       updateSessionInfo(); updateMenuTotals(); scheduleRun();
     };
     inp.addEventListener('input', handler);
-    if(inp.classList.contains('pace')) inp.addEventListener('blur', () => { if(!inp.classList.contains('bad')) inp.value = fmtPace(state.sessions[inp.dataset.sk][inp.dataset.f]); });
+    // 確定時：不正値なら直前の有効値に戻し、有効値は補正後の表記で書き戻す
+    inp.addEventListener('blur', () => {
+      const v = state.sessions[inp.dataset.sk][inp.dataset.f], wasBad = inp.classList.contains('bad');
+      inp.value = inp.classList.contains('pace') ? fmtPace(v) : v; inp.classList.remove('bad');
+      if(wasBad) scheduleRun();
+    });
   });
   updateSessionInfo();
 }
@@ -1075,12 +1158,22 @@ function evalCand(s, distIdx, targetSec, trials){
   const st = makeStims(segsFor(s.sessions), thresholdSpeed(refVdotOf(s.profile)));
   const plan = expandPlan(s);
   const mins = plan.reduce((a,c) => a + MENU_KEYS.reduce((b,k) => b + c[k]*st[k].min, 0), 0) / plan.length;
-  const km = plan.reduce((a,c) => a + weekKm(c, st), 0) / plan.length;
+  // 週平均距離は simulate の実績（故障・不調による減少込み）
+  let kmSum = 0; for(let i=T; i<(N+1)*T; i++) kmSum += r.M.km[i];
   return { med: percentileSorted(v, 0.5), p10: percentileSorted(v, 0.1), p90: percentileSorted(v, 0.9),
-           reach: reach/T, inj: r.everInjured/T, hours: mins/60, km, weeks: N,
-           t0: percentileSorted(Array.from(r.M.t[distIdx].subarray(0, T)).sort((a,b) => a - b), 0.5) };
+           reach: reach/T, inj: r.everInjured/T, hours: mins/60, km: kmSum/(N*T), weeks: N };
 }
 const tick = () => new Promise(r => setTimeout(r, 0));
+// 探索中は左パネルの入力・ボタンをロック（探索条件と state の不一致を防ぐ）
+let _locked = [];
+function lockPanel(on){
+  if(on){ _locked = [...document.querySelectorAll('aside.panel input, aside.panel select, aside.panel button')].filter(e => !e.disabled);
+          _locked.forEach(e => e.disabled = true); setStatus('計画を探索中…（入力はロックされています）'); }
+  else { _locked.forEach(e => e.disabled = false); _locked = []; setStatus('計画の探索が完了しました'); }
+}
+// 探索時の条件（計画で上書きされない項目）が現在の設定と同じか
+function optConditionKey(st){ const ss = JSON.parse(JSON.stringify(st.sessions)); for(const k of MENU_KEYS) delete ss[k].pace; delete ss.long.km;
+  return JSON.stringify([st.profile, st.diet, st.seed, st.cycleLen, st.cycles, ss]); }
 
 async function runOptimizer(){
   if(optRunning) return;
@@ -1088,7 +1181,8 @@ async function runOptimizer(){
   const C = SIM_CONFIG.optimizer, base = JSON.parse(JSON.stringify(state));
   const distIdx = DIST_IDX(state.target.dist), targetSec = targetSecOf(state.target);
   const N = base.cycleLen * base.cycles;
-  optRunning = true; $('btnOpt').disabled = true;
+  if(!guardBad('探索')) return;
+  optRunning = true; lockPanel(true);
   const prog = (t, f) => { $('optProg').style.display = 'block'; $('optProgBar').style.width = (f*100).toFixed(0) + '%'; $('optProgTxt').textContent = t; };
   try {
     // --- Stage 1: 全候補を少数試行で粗く評価
@@ -1136,7 +1230,7 @@ async function runOptimizer(){
     }
     optLast = res; renderOptimizer(res);
     prog(`探索完了（${cands.length}通りを評価）`, 1);
-  } finally { optRunning = false; $('btnOpt').disabled = false; }
+  } finally { optRunning = false; lockPanel(false); }
 }
 
 function planTable(c, base){
@@ -1153,7 +1247,7 @@ function sessText(base, c){
 function metricText(e, res){
   const d = DISTS[res.distIdx], pk = (t) => fmtPace(t/(d.m/1000));
   return `予測 <b>${fmtTime(e.med)}</b>（${pk(e.med)}/km、好調 ${fmtTime(e.p10)}〜不調 ${fmtTime(e.p90)}）<br>` +
-         `目標到達確率 <b>${(e.reach*100).toFixed(0)}%</b>　累積故障リスク <b style="color:${e.inj >= 0.35 ? 'var(--warn)' : 'var(--good)'}">${(e.inj*100).toFixed(0)}%</b>　週平均 <b>${e.hours.toFixed(1)}h / ${Math.round(e.km)}km</b>`;
+         `目標到達確率 <b>${(e.reach*100).toFixed(0)}%</b>　累積故障リスク <b style="color:${e.inj >= 0.35 ? 'var(--warn)' : 'var(--good)'}">${(e.inj*100).toFixed(0)}%</b>　週平均 <b>${e.hours.toFixed(1)}h</b>（計画）・<b>${Math.round(e.km)}km</b>（離脱込み実績）`;
 }
 function optCard(title, x, res, key){
   return `<div class="sess" style="--c:var(--accent);margin-top:8px"><h4>${title}</h4>
@@ -1164,7 +1258,7 @@ function optCard(title, x, res, key){
 }
 function renderOptimizer(res){
   const box = $('optResult'), d = DISTS[res.distIdx], C = SIM_CONFIG.optimizer;
-  const tgt = `${d.label} ${fmtTime(res.targetSec)}（${fmtPace(state.target.pace)}/km）`;
+  const tgt = `${d.label} ${fmtTime(res.targetSec)}（${fmtPace(res.base.target.pace)}/km）`;
   let h = '';
   if(res.best){
     h += `<div class="badge ok" style="display:block">✓ ${res.N}週後に ${tgt} 到達見込みのプランがあります（故障リスク${(C.injuryLimit*100).toFixed(0)}%未満）</div>`;
@@ -1186,8 +1280,11 @@ function renderOptimizer(res){
 }
 function applyOpt(key){
   const res = optLast; if(!res) return;
-  const x = res[key]; if(!x) return;
-  const target = state.target;
+  const x = res[key]; if(!x || optRunning) return;
+  readForm();
+  if(optConditionKey(state) !== optConditionKey(res.base) &&
+     !confirm('探索後にプロフィール・期間・メニュー構成などの設定が変更されています。\n探索したときの条件で計画を適用しますか？')) return;
+  const target = res.base.target;
   state = sanitizeState(candState(x.c, res.base, x.cycles));
   state.target = target;
   writeForm(); runNow();
@@ -1209,14 +1306,17 @@ function updateTargetInfo(){
   $('tgtInfo').innerHTML = `目標タイム <b style="color:var(--text)">${fmtTime(ts)}</b>${cur}<br>期間：現在のサイクル設定（${state.cycleLen}週×${state.cycles} = ${state.cycleLen*state.cycles}週）`;
 }
 
-let runTimer = null;
-function scheduleRun(){ if(!$('autoRun').checked) return; clearTimeout(runTimer); runTimer = setTimeout(runNow, 350); }
-function setStatus(t){ $('status').textContent = t; }
+let runTimer = null, runExecTimer = null;
+function scheduleRun(){ if(!$('autoRun').checked) return; clearTimeout(runTimer); runTimer = setTimeout(() => runNow(true), 350); }
+function setStatus(t, warn){ const el = $('status'); el.textContent = t; el.style.color = warn ? 'var(--bad)' : ''; }
 
-function runNow(){
+function runNow(auto){
+  if(!guardBad(auto === true ? '再計算' : '実行')) return;
+  if(optRunning) return;
   readForm();
-  setStatus('計算中…（500試行 × ' + state.cycleLen*state.cycles + '週）');
-  setTimeout(() => {
+  setStatus(`計算中…（${SIM_CONFIG.monteCarlo.trials}試行 × ${state.cycleLen*state.cycles}週）`);
+  clearTimeout(runExecTimer);
+  runExecTimer = setTimeout(() => {
     const t0 = performance.now();
     lastRes = simulate(state);
     lastAgg = aggregate(lastRes);
@@ -1245,6 +1345,7 @@ function refreshSaveList(sel){
   if(sel) list.value = sel;
 }
 function doSave(){
+  if(!guardBad('保存')) return;
   readForm();
   const name = $('saveName').value.trim() || $('saveList').value;
   if(!name){ saveMsg('保存名を入力してください', true); return; }
@@ -1265,6 +1366,7 @@ function doDelete(){
   const o = lsGet(); delete o[name]; if(lsSet(o)){ refreshSaveList(); saveMsg(`「${name}」を削除しました`); }
 }
 function doExport(){
+  if(!guardBad('書き出し')) return;
   readForm();
   const name = ($('saveName').value.trim() || 'runsim_config').replace(/[\\/:*?"<>|]/g, '_');
   const payload = { app:'running-training-simulator', exportedAt:new Date().toISOString(), name, state };
@@ -1328,7 +1430,11 @@ function initCharts(){
 
   ch2b = new Chart($('chart2b'), { type:'bar', data:{ labels:[], datasets:[] }, plugins:[weekLinePlugin],
     options:{ ...base, plugins:{ legend:{ labels:{ boxWidth:12, filter:(it) => !it.text.startsWith('_') } },
-        tooltip:{ callbacks:{ label:(c) => c.dataset.yAxisID === 'yR' ? `${c.dataset.label}: ${c.parsed.y.toFixed(1)}%` : `${c.dataset.label.replace(/^_/,'')}: ${c.parsed.y.toFixed(1)}kg` } } },
+        tooltip:{ callbacks:{ label:(c) => {
+          if(c.dataset.yAxisID === 'yR') return `${c.dataset.label}: ${c.parsed.y.toFixed(1)}%`;
+          if(c.dataset.label === '_w90') return null;                       // 帯の上端（補助系列）は非表示
+          if(c.dataset.label.startsWith('_体重')){ const hi = lastAgg ? lastAgg.W.p90[c.dataIndex] : NaN; return `体重 10〜90%帯: ${c.parsed.y.toFixed(1)}〜${hi.toFixed(1)}kg`; }
+          return `${c.dataset.label}: ${c.parsed.y.toFixed(1)}kg`; } } } },
       scales:{ x:{}, yW:{ position:'left', title:{ display:true, text:'体重 kg' } },
                yR:{ position:'right', min:0, title:{ display:true, text:'週間発生確率 %' }, grid:{ drawOnChartArea:false } } } } });
 
@@ -1513,13 +1619,13 @@ function bindEvents(){
   $('btnOpt').addEventListener('click', runOptimizer);
   $('tgtDist').addEventListener('change', updateTargetInfo);
   $('tgtPace').addEventListener('input', updateTargetInfo);
-  $('tgtPace').addEventListener('blur', () => { if(!$('tgtPace').classList.contains('bad')) $('tgtPace').value = fmtPace(state.target.pace); });
-  $('cycles').addEventListener('change', updateTargetInfo);
-  $('cycleLen').addEventListener('change', updateTargetInfo);
-  $('cycleLen').addEventListener('change', () => { state.cycleLen = +$('cycleLen').value; buildCycleOptions(); buildMenuTable(); scheduleRun(); });
-  $('cycles').addEventListener('change', () => { state.cycles = +$('cycles').value; scheduleRun(); });
+  $('tgtPace').addEventListener('blur', () => { $('tgtPace').value = fmtPace(state.target.pace); $('tgtPace').classList.remove('bad'); updateTargetInfo(); });
+  Object.entries(PROFILE_FIELDS).forEach(([id, get]) => guardNumeric($(id), get));
+  // state 更新・選択肢再構築の後に期間表示を更新する（自動再計算OFFでも即反映）
+  $('cycleLen').addEventListener('change', () => { state.cycleLen = +$('cycleLen').value; buildCycleOptions(); buildMenuTable(); updateTargetInfo(); scheduleRun(); });
+  $('cycles').addEventListener('change', () => { state.cycles = +$('cycles').value; updateTargetInfo(); scheduleRun(); });
   document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => applyPreset(b.dataset.preset)));
-  $('btnRun').addEventListener('click', runNow);
+  $('btnRun').addEventListener('click', () => runNow());
   $('weekSel').addEventListener('input', () => setWeek(+$('weekSel').value));
   $('btnSave').addEventListener('click', doSave);
   $('btnLoad').addEventListener('click', doLoad);
@@ -1532,6 +1638,7 @@ function bindEvents(){
 }
 
 window.addEventListener('DOMContentLoaded', () => {
+  $('btnRun').textContent = `シミュレーション実行（${SIM_CONFIG.monteCarlo.trials}試行 / 週）`;
   initCharts();
   writeForm();
   bindEvents();

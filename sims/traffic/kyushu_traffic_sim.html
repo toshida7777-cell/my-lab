@@ -176,7 +176,7 @@ select{background:var(--panel2);color:var(--text);border:1px solid var(--line);b
       <div class="sl"><label>小郡鳥栖南SIC 流出率（熊本方面の車のうち）<output id="o_sicOut"></output></label><input type="range" id="sicOut" min="0" max="15" step="1"></div>
       <div class="sl"><label>鳥栖JCTで長崎・大分方面へ分岐（熊本方面の車のうち）<output id="o_jctOut"></output></label><input type="range" id="jctOut" min="0" max="30" step="1"></div>
       <div class="sl"><label>太宰府IC流出率<output id="o_exit"></output></label><input type="range" id="exit" min="20" max="80" step="1"></div>
-      <div class="sl"><label>筑紫野IC 流入<output id="o_chikuIn"></output></label><input type="range" id="chikuIn" min="0" max="800" step="10"></div>
+      <div class="sl"><label>筑紫野IC 流入<output id="o_chikuIn"></output></label><input type="range" id="chikuIn" min="0" max="800" step="10"><div class="eff" id="e_chiku"></div></div>
       <div class="sl"><label>基山PA 立ち寄り率<output id="o_paShare"></output></label><input type="range" id="paShare" min="0" max="25" step="1"></div>
       <div class="sl"><label>プロ大型（大型車）比率<output id="o_truck"></output></label><input type="range" id="truck" min="0" max="40" step="1"></div>
       <div class="sl"><label>サンデードライバー比率<output id="o_sun"></output></label><input type="range" id="sun" min="0" max="60" step="1"><div class="eff">残りは通勤・営業と一般ドライバー（シナリオの比で配分）</div></div>
@@ -198,7 +198,7 @@ select{background:var(--panel2);color:var(--text);border:1px solid var(--line);b
         ・道路構造：久留米IC合流部から太宰府ICまで片側3車線。小郡鳥栖南SIC（約5.3km出口・約6.0km入口）、鳥栖JCTは約7.9kmで長崎・大分方面へ分岐した後、大分道（約8.9km）→長崎道（約9.3km）の順に合流。<b>合流プレッシャー</b>：鳥栖JCTの合流を意識して、久留米IC合流後から徐々に、小郡鳥栖南SICを過ぎると多くの車（一般・サンデーは9割以上）が第2・第3車線に寄り、第1車線が速く見えても戻りません。第2・第3車線の車は合流に備えて車間を空け気味になるため、交通量が多いと第2・第3車線から先に渋滞が伸び、第1車線は合流直前まで空いています（極端に多いと第1車線も詰まる）。長崎道ランプは2車線で来て途中で1車線に減り、本線合流後約300mで加速車線が終わります。<br>
         ・赤いブレーキランプ＝減速中（−0.8m/s²超）。大型車は第3車線を走りません（3車線区間の通行区分）。<br>
         ・ドライバー属性：<b>プロ大型</b>（2〜3台先の減速を見て穏やかに減速、合流前に95%が第2車線へ）、<b>通勤・営業</b>（車間短め・出口を3〜4km手前から意識・65%がジッパー合流に応じる）、<b>一般</b>（前車のブレーキを見て強めに減速→減速波を増幅）、<b>サンデー</b>（追越車線に居座る・低速で合流・出口に400〜900m手前で気づく）。<br>
-        ・<b>焦り</b>：希望速度より25km/h以上遅い状態が続くと上昇。焦った一般・サンデーは狭い車間に割り込み、無駄な車線変更が連鎖します（オレンジ枠）。<br>
+        ・<b>焦り</b>（一般・サンデーのみ）：希望速度より25km/h以上遅い状態が続くと上昇。焦った一般・サンデーは狭い車間に割り込み、無駄な車線変更が連鎖します（オレンジ枠）。<br>
         ・★推奨には所要時間のほか、急ブレーキの多さ（＋5〜15秒換算）を加味しています。
       </div>
     </div>
@@ -262,9 +262,9 @@ const SCENARIOS = [
   {id:'sun', name:'日曜日夕方', tag:'サンデー25%・追越車線逆転', kuma:2800, naga:900, oita:700, sicIn:150, sicOut:3, jctOut:10, chikuIn:250, paShare:10, exit:48, cap:2700,
    mix:{pro:8,com:12,nor:55,sun:25}, prof:[0.90,1.08,1.15,1.05],
    desc:'サンデードライバーが多く、「左は怖い・追越車線が楽」という心理で第3車線に入り低速で居座る。後続が詰まって追越車線が最も遅くなる逆転現象が起きやすい。鳥栖JCT手前では第2・第3車線から渋滞が伸び、第1車線は空きがち。'},
-  {id:'renkyu', name:'三連休最終日', tag:'日曜の1.2倍', kuma:2850, naga:1200, oita:900, sicIn:150, sicOut:3, jctOut:10, chikuIn:250, paShare:12, exit:46, cap:2700,
+  {id:'renkyu', name:'三連休最終日', tag:'日曜の約1.1倍', kuma:2850, naga:1200, oita:900, sicIn:150, sicOut:3, jctOut:10, chikuIn:250, paShare:12, exit:46, cap:2700,
    mix:{pro:7,com:10,nor:48,sun:35}, prof:[0.92,1.10,1.15,1.08],
-   desc:'日曜の約1.2倍の交通量。鳥栖JCTの合流と、基山PA・筑紫野ICの合流が重なるサグ部で渋滞が発生し、上流へ伸びていく。'},
+   desc:'日曜の約1.1倍の交通量（時間帯係数も高め）。鳥栖JCTの合流と、基山PA・筑紫野ICの合流が重なるサグ部で渋滞が発生し、上流へ伸びていく。'},
   {id:'gw', name:'GW夕方', tag:'鳥栖JCT織り込み渋滞', kuma:2500, naga:1450, oita:1100, sicIn:150, sicOut:3, jctOut:10, chikuIn:350, paShare:12, exit:44, cap:2700,
    mix:{pro:5,com:8,nor:47,sun:40}, prof:[0.95,1.10,1.12,1.00],
    desc:'熊本・大分・長崎からの行楽帰りが集中。大分道・長崎道からの合流が約400m間隔で続き、鳥栖JCTで合流と車線変更が入り組む「織り込み渋滞」が目立つ。'},
@@ -309,6 +309,8 @@ function idm(v,v0,s,vl,aF,TF){
   return acc<-9?-9:acc;
 }
 const aFx=x=>x<R.GORE?1-0.45*sagW(x):1, TFx=x=>x<R.GORE?1+0.35*sagW(x):1;
+// すべての追従計算で同じ係数（サグ・合流前の警戒）を使うための共通ヘルパー
+function calcIDM(sim,v,l,x,s,vl){ return idm(v,sim.v0eff(v,l,x),s,vl,aFx(x),TFx(x)*mergeCaution(l,x)); }
 
 const CAR_COLORS=['#f3f6f9','#e3e9f0','#cfd9e4','#a9c8ff','#6fa3f7','#3b78e0','#2b5cb5','#b9c4d0'];
 const TRUCK_COLORS=['#f2c94c','#e7b52f','#f0d36b','#6fcf97','#3fae6b','#8bd9a8'];
@@ -397,9 +399,10 @@ class Sim{
   }
   // 途中出口へ向かう車の先行車（分岐点より先の第1車線の車は先行車にしない）
   exitLeader(d){ const a=this.lists[EXITS[d].lane]; return a.length ? {x:a[0].x-a[0].len, v:a[0].v} : null; }
-  cost(v,l,x){
+  cost(v,l,x,noSunPen){
     let c=0;
-    if(l<0){ const a=ACC[l], f=a.urgFrom!==undefined?a.urgFrom:a.nose; return (a.base!==undefined?a.base:1) + (v.kind==='sunday'&&!a.target?2.5:0) + 6*clamp((x-f)/(a.end-f),0,1); }
+    // サンデーの「早めに本線へ入りたい」ペナルティは本線へ合流する加速車線（行き先が第1車線）だけに掛ける
+    if(l<0){ const a=ACC[l], f=a.urgFrom!==undefined?a.urgFrom:a.nose; return (a.base!==undefined?a.base:1) + (v.kind==='sunday'&&a.target===undefined&&accTarget(l)===0&&!noSunPen?2.5:0) + 6*clamp((x-f)/(a.end-f),0,1); }
     if(x<R.GORE){
       const ex=EXITS[v.dest];
       if(ex){
@@ -461,22 +464,22 @@ class Sim{
       const gmin = v.wait>20 ? 0.3 : crawl ? 0.6 : hot ? 1.0 : 1.5;
       if(sNew<gmin) continue;
       if(flw && (x-v.len-flw.x)<gmin) continue;
-      const aNew = idm(v,this.v0eff(v,T,x),sNew,ldr?ldr.v:0,aFx(x),TFx(x));
-      const cT=this.cost(v,T,x);
+      const aNew = calcIDM(this,v,T,x,sNew,ldr?ldr.v:0);
+      const cT=this.cost(v,T,x,L<0&&T<0);   // 長崎道ランプ2車線目→1車線目の移動では、1車線目の本線合流ペナルティを含めない
       const urg=Math.max(0,cL-cT);
       let bsafe=2.0+Math.min(urg,6)*1.1;
       if(v.v<11 && ldr && ldr.v>v.v+8) bsafe=Math.max(bsafe,3.5);   // 渋滞列から隣の流れている車線へ割り込む
       if(hot) bsafe+=2.5*v.fr;   // 焦り：狭い車間へ割り込む
       let dF=0;
       if(flw){
-        const aFn=idm(flw,this.v0eff(flw,T,flw.x),x-v.len-flw.x,v.v,aFx(flw.x),TFx(flw.x));
+        const aFn=calcIDM(this,flw,T,flw.x,x-v.len-flw.x,v.v);
         if(aFn<-bsafe && !crawl) continue;
         dF=Math.max(aFn,-3)-flw.a;
       }
       let dO=0; const of = i>0 ? arrL[i-1] : null;
       if(of){
         const ol = i+1<arrL.length ? {x:arrL[i+1].x-arrL[i+1].len, v:arrL[i+1].v} : this.endLeader(L,of.dest);
-        const aOn = idm(of,this.v0eff(of,L,of.x), ol?ol.x-of.x:Infinity, ol?ol.v:0,aFx(of.x),TFx(of.x));
+        const aOn = calcIDM(this,of,L,of.x, ol?ol.x-of.x:Infinity, ol?ol.v:0);
         dO=aOn-of.a;
       }
       let gain = aNew - v.a;
@@ -485,12 +488,12 @@ class Sim{
       const inc = gain + v.p*(dF+dO) + (cL-cT) + (hot?0.1*v.fr:0);
       if(inc>thr && inc>bestInc){bestInc=inc; best=T;}
     }
-    if(best===null){ if(cL>2.5) v.wait=(v.wait||0)+0.75; return false; }
+    if(best===null){ if(cL>2.5) v.wait=(v.wait||0)+(v.lcIv||0.75); return false; }   // 前回の試行からの実経過時間を加算
     v.wait=0;
     arrL.splice(i,1);
     const arrB=this.lists[best];
     arrB.splice(upperBound(arrB,x),0,v);
-    v.lat=clamp(v.lat+(L<0?-1:L-best),-1.5,1.5); v.lane=best; v.cool = cL>2 ? 1.2 : hot ? 3.0 : 4.0;
+    v.lat=clamp(v.lat+(L<0?-1:L-best),-1.5,1.5); v.lane=best; v.lcStep=this.stepN; v.cool = cL>2 ? 1.2 : hot ? 3.0 : 4.0;
     if(hot && !this.warm) this.hotLC=(this.hotLC||0)+1;
     if(!this.warm) this.lcCount++;
     return true;
@@ -568,7 +571,7 @@ class Sim{
     }
   }
   step(dt){
-    this.t+=dt;
+    this.t+=dt; this.stepN=(this.stepN||0)+1;
     this.tokens=Math.min(2,this.tokens+this.prm.cap/3600*dt);
     this.spawn(dt);
     const Ls=this.lists;
@@ -582,7 +585,7 @@ class Sim{
           const e=this.exitLeader(v.dest); if(e){ s=e.x-v.x; vl=e.v; }
         } else if(q){ s=q.x-q.len-v.x; vl=q.v; }
         else { const e=this.endLeader(l,v.dest); if(e){ s=e.x-v.x; vl=e.v; } }
-        v.a=idm(v,this.v0eff(v,l,v.x),s,vl,aFx(v.x),TFx(v.x)*mergeCaution(l,v.x));
+        v.a=calcIDM(this,v,l,v.x,s,vl);
         if(v.kind==='pro_truck'){
           // 複数台先読み：2〜3台先の減速を見て早めにアクセルを緩める
           for(let k=2;k<=3;k++){ const w=arr[i+k]; if(w && w.x-v.x<220 && w.a<-1.0){ v.a=Math.min(v.a,-0.5); break; } }
@@ -604,7 +607,7 @@ class Sim{
         if(g<1 && v.v>0.5 && f.x>v.x-v.len-f.len){ v.a=Math.min(v.a,-1.0); continue; }   // 横並び：自分が少し下がって後ろへ入る
         if(g<1 || g>45) continue;
         if(((f.id*7919+v.id*31)%100)>=f.yieldP*100+20) continue;   // 譲るかどうかは属性次第
-        const ay=idm(f,this.v0eff(f,T,f.x),Math.max(0.3,g-4),v.v,aFx(f.x),TFx(f.x));
+        const ay=calcIDM(this,f,T,f.x,Math.max(0.3,g-4),v.v);
         if(ay<f.a) f.a=Math.max(ay,-2.5);
       }
     }
@@ -617,7 +620,7 @@ class Sim{
         const f=a1[j-1], g=v.x-v.len-f.x;
         if(g<3 || g>60 || f.v<v.v+3) continue;
         if(((f.id*7919+v.id)%100)>=f.yieldP*100) continue;   // 属性ごとの譲る確率（通勤・営業は65%、プロ大型は80%）
-        const ay=idm(f,this.v0eff(f,1,f.x),Math.max(0.3,g-4),v.v,1,1);
+        const ay=calcIDM(this,f,1,f.x,Math.max(0.3,g-4),v.v);
         if(ay<f.a) f.a=Math.max(ay,-2.0);
       } }
     // 2) 車線変更
@@ -625,9 +628,10 @@ class Sim{
       const arr=Ls[l];
       for(let i=arr.length-1;i>=0;i--){
         const v=arr[i]; if(!v||v.lane!==l) continue;
+        if(v.lcStep===this.stepN) continue;   // このステップで車線を移った車は、移動先で二重に処理しない
         v.cool-=dt; v.lcT-=dt;
         if(v.lcT>0) continue;
-        v.lcT=0.5+this.rng()*0.5;
+        v.lcIv=0.5+this.rng()*0.5; v.lcT=v.lcIv;
         if(v.cool>0) continue;
         this.tryLC(v,i);
       }
@@ -643,8 +647,8 @@ class Sim{
         else v.x += (v.v+vn)*0.5*dt;
         v.v=vn;
         if(v.lat!==0){ const st=dt*0.55; v.lat = Math.abs(v.lat)<=st ? 0 : v.lat-Math.sign(v.lat)*st; }
-        if(v.kind!=='pro_truck' && l>=0 && l<=2){   // 焦り：希望速度より25km/h以上遅い状態が続くと上昇
-          if(v.v0*sagFv(v,v.x)-v.v>25*KMH) v.fr=Math.min(1,v.fr+dt/(v.kind==='commuter'?120:60)); else v.fr=Math.max(0,v.fr-dt/30);
+        if((v.kind==='normal'||v.kind==='sunday') && l>=0 && l<=2){   // 焦り（一般・サンデーのみ）：希望速度より25km/h以上遅い状態が続くと上昇
+          if(v.v0*sagFv(v,v.x)-v.v>25*KMH) v.fr=Math.min(1,v.fr+dt/60); else v.fr=Math.max(0,v.fr-dt/30);
         }
         const ex=EXITS[v.dest];
         if(ex && x0<ex.div && v.x>=ex.div){
@@ -665,12 +669,6 @@ class Sim{
       for(const v of toSic){ const el=EXITS[v.dest].lane, ae=Ls[el]; a0.splice(a0.indexOf(v),1); v.lane=el; v.lat=0; ae.splice(upperBound(ae,v.x),0,v);
         if(!this.warm){ if(v.dest===2) this.cntSic++; else if(v.dest===3) this.cntJct++; else this.cntPa=(this.cntPa||0)+1; } }
     }
-    { const arr=Ls[0];
-      for(let i=arr.length-2;i>=0;i--){
-        const a=arr[i], b=arr[i+1];
-        const ea=EXITS[a.dest]; if(ea && a.x<ea.div && b.x-b.len>=ea.div) continue;
-        const lim=b.x-b.len-0.3; if(a.x>lim){ a.x=lim; if(a.v>b.v) a.v=b.v; }
-      } }
     // 4) 合流加速車線の終端（強制合流）
     for(const l of ACC_IDS){
       const arr=Ls[l], end=ACC[l].end, t=accTarget(l);
@@ -678,6 +676,8 @@ class Sim{
         const v=arr.pop(); v.lane=t; v.lat=-1; const a0=Ls[t]; a0.splice(upperBound(a0,v.x),0,v);
       }
     }
+    // 移管（途中出口ランプ）・強制合流の後に、重なり防止のクランプをかける
+    for(const l of [0,-3,7,8,9]) this.clampLane(l);
     // 5) 太宰府IC分岐
     for(const l of MAIN){
       const arr=Ls[l];
@@ -691,7 +691,9 @@ class Sim{
       }
     }
     // 6) 退出
-    for(const l of [3,4]){
+    // 2レーンでトークンを共有するため、毎ステップ確認順を入れ替えて片方だけが優先されないようにする
+    this.exitTurn=!this.exitTurn;
+    for(const l of (this.exitTurn?[3,4]:[4,3])){
       const arr=Ls[l];
       if(arr.length){ const v=arr[arr.length-1]; if(v.x>=R.END-4 && this.tokens>=1){ arr.pop(); this.tokens-=1; } }
     }
@@ -700,6 +702,15 @@ class Sim{
     // 7) 計測
     this.measAcc+=dt;
     if(this.measAcc>=1){ this.measure(this.measAcc); this.measAcc=0; }
+  }
+  // 同一車線内で前の車に重ならないよう補正（第1車線は途中出口へ分かれる車の組を除く）
+  clampLane(l){
+    const arr=this.lists[l];
+    for(let i=arr.length-2;i>=0;i--){
+      const a=arr[i], b=arr[i+1];
+      if(l===0){ const ea=EXITS[a.dest]; if(ea && a.x<ea.div && b.x-b.len>=ea.div) continue; }
+      const lim=b.x-b.len-0.3; if(a.x>lim){ a.x=lim; if(a.v>b.v) a.v=b.v; }
+    }
   }
   segOf(x){ for(let s=SEGS.length-1;s>=0;s--) if(x>=SEGS[s].a) return s; return 0; }
   measure(dtm){
@@ -728,7 +739,7 @@ class Sim{
       if(v.x<0||v.x>=R.GORE) continue; const si=this.segOf(v.x);
       nb[si][l]++; if(v.a<-2.0) hb[si][l]++;
       if(l===2 && v.x>R.NAGA_END){ n2++; if(v.kind==='sunday') s2++; }
-      if(v.kind!=='pro_truck'){ nf++; if(v.fr>0.7) fr++; }
+      if(v.kind==='normal'||v.kind==='sunday'){ nf++; if(v.fr>0.7) fr++; }
     }
     for(let si=0;si<SEGS.length;si++) for(const l of MAIN){ const r=nb[si][l]?hb[si][l]/nb[si][l]:0; this.brk[si][l]+=bal*(r-this.brk[si][l]); }
     this.diag.sun2+=bal*((n2?s2/n2:0)-this.diag.sun2); this.diag.frus+=bal*((nf?fr/nf:0)-this.diag.frus);
@@ -886,9 +897,9 @@ function drawOverview(){
   for(let k=0;k<=24;k++){ const px=ovX(k*1000,w); ctx.fillRect(px,yb,1,k%5===0?6:3); if(k%(narrow?4:2)===0) ctx.fillText(k+'km',px,yb+16); }
   SEGS.forEach(s=>{ ctx.fillStyle='#c8d3e0'; ctx.font='bold 11px sans-serif'; ctx.fillText(narrow?s.short.slice(0,1):s.short,(ovX(s.a,w)+ovX(s.b,w))/2,yb+30); });
   // 表示範囲
-  const a=state.viewX-state.viewLen*0.5, b=state.viewX+state.viewLen*0.5;
+  const a=clamp(state.viewX-state.viewLen*0.5,0,R.GORE), b=clamp(state.viewX+state.viewLen*0.5,0,R.GORE);
   ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.setLineDash([4,3]);
-  ctx.strokeRect(ovX(clamp(a,-300,R.MAIN_END),w),top-2,Math.max(3,ovX(b,w)-ovX(a,w)),rh*3+4); ctx.setLineDash([]);
+  ctx.strokeRect(ovX(a,w),top-2,Math.max(3,ovX(b,w)-ovX(a,w)),rh*3+4); ctx.setLineDash([]);
 }
 let ovDrag=false;
 ov.addEventListener('pointerdown',e=>{ ovDrag=true; ov.setPointerCapture(e.pointerId); ovPick(e); });
@@ -910,7 +921,7 @@ function laneY(l,x){
   switch(l){ case 0:return 0; case 1:return 1; case 2:return 2;
     case 3:return -c3(x); case 4:return 1-c3(x); case 5:return 1; case 6:return 2; case 7:return -1-cOff(x); case 8:return -1-cOffJ(x); case 9:return -1-cOffP(x); }
 }
-const DRAW_RANGE={'-5':[R.PA_RAMP0+40,R.PA_END],'-6':[R.CHIKU_RAMP0-60,R.CHIKU_END],'9':[R.PA_DIV-180,R.PA_OFF_END-20],'-1':[R.SIC_RAMP0-20,R.SIC_END],'-2':[R.OITA_RAMP0-60,R.OITA_END],'-3':[R.NAGA_RAMP0-60,R.NAGA_END],'-4':[R.NAGA_RAMP0-60,R.NAGA_R2END],
+const DRAW_RANGE={'-5':[R.PA_RAMP0-20,R.PA_END],'-6':[R.CHIKU_RAMP0-60,R.CHIKU_END],'9':[R.PA_DIV-180,R.PA_OFF_END+20],'-1':[R.SIC_RAMP0-20,R.SIC_END],'-2':[R.OITA_RAMP0-60,R.OITA_END],'-3':[R.NAGA_RAMP0-60,R.NAGA_END],'-4':[R.NAGA_RAMP0-60,R.NAGA_R2END],
   '0':[-400,R.GORE],'1':[-400,R.GORE],'2':[-400,R.GORE],'3':[R.GORE,R.END+60],'4':[R.GORE,R.END+60],'5':[R.GORE,R.MAIN_END],'6':[R.GORE,R.MAIN_END],
   '7':[R.SIC_DIV-150,R.SIC_OFF_END+150], '8':[R.JCT_DIV-150,R.JCT_OFF_END]};
 
@@ -1070,7 +1081,6 @@ function updateDash(){
     html+=`<div class="card seg"><h3>${seg.name}</h3><div class="meta">${meta}</div>${warn}`;
     const order=[0,1,2];
     for(const l of order){
-      if(l===null){ html+=`<div class="lrow na"><div class="nm">第3車線<i>鳥栖JCTから</i></div><div class="sp">—</div><div class="sub">2車線区間（鳥栖JCTで左側に1車線追加）</div></div>`; continue; }
       const m=lanes[l]; const [nm,role]=laneLabel(si,l);
       const cand=candidates(si,d);
       let extra='', na=!cand.includes(l);
@@ -1085,11 +1095,20 @@ function updateDash(){
     // 推奨理由
     const r=recs[si], others=candidates(si,d).filter(l=>l!==r);
     let why='';
-    if(others.length){ const o=others.reduce((a,b)=>lanes[a].tt<lanes[b].tt?a:b); const diff=lanes[o].tt-lanes[r].tt;
-      why = diff>2 ? `${laneLabel(si,r)[0]}は${laneLabel(si,o)[0]}より約${Math.round(diff)}秒早い` : diff<-2 ? `${laneLabel(si,r)[0]}は所要時間はやや長いが、加減速が少なく安定` : '車線間の差は小さい（どれでもほぼ同じ）'; }
+    if(others.length){
+      // 評価値（所要時間＋車線変更ペナルティ＋ブレーキペナルティ）が次点の車線と比べて、どの要素で差がついたかを表示
+      const sc=l=>lanes[l].tt+penalty(si,l,d)+brakePen(lanes[l]);
+      const o=others.reduce((a,b)=>sc(a)<sc(b)?a:b);
+      const dT=lanes[o].tt-lanes[r].tt, dP=penalty(si,o,d)-penalty(si,r,d), dB=brakePen(lanes[o])-brakePen(lanes[r]);
+      const R1=laneLabel(si,r)[0], O1=laneLabel(si,o)[0], parts=[];
+      if(dT>2) parts.push(`${O1}より約${Math.round(dT)}秒早い`);
+      if(dB>0.5) parts.push('加減速が少なく安定');
+      if(dP>0) parts.push('出口手前の車線変更が不要');
+      if(parts.length) why=`${R1}は${parts.join('・')}`+(dT<-2?`（所要時間は約${Math.round(-dT)}秒長い）`:'');
+      else why='車線間の差は小さい（どれでもほぼ同じ）';
+    }
     if(si===3 && d===0) why+='。第3車線からは流出できません';
     if(si===3 && d===1) why+='。第1車線は太宰府IC流出専用です';
-    if(si===2 && d===0 && r!==2) why+='';
     html+=`<div class="note">${why}</div></div>`;
   });
   $('dash').innerHTML=html;
@@ -1122,7 +1141,7 @@ function updateDash(){
     k('焦り状態の車',Math.round(sim.diag.frus*100)+' %')+
     k('焦りによる車線変更',(sim.hotLC||0).toLocaleString()+'回')+
     k('基山PA 立ち寄り',(sim.cntPa||0)+'台');
-  for(const s of ['kuma','naga','oita','sic']){ const k=s==='sic'?'sicIn':s; $('e_'+s).textContent=`現在の実流入 ${Math.round(sim.prm[k]*m).toLocaleString()} 台/時`+(sim.pending[s]>5?`　⚠ 入り口手前に${sim.pending[s]}台の列`:''); }
+  for(const s of ['kuma','naga','oita','sic','chiku']){ const k=s==='sic'?'sicIn':s==='chiku'?'chikuIn':s; $('e_'+s).textContent=`現在の実流入 ${Math.round(sim.prm[k]*m).toLocaleString()} 台/時`+(sim.pending[s]>5?`　⚠ 入り口手前に${sim.pending[s]}台の列`:''); }
 }
 
 /* ---------- 渋滞パターン診断 ---------- */
