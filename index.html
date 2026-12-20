@@ -253,6 +253,7 @@
   }
   .thumb .updated .k { color: var(--dim); margin-right: 6px; }
   .work-meta .file .upd { color: var(--emerald); margin-left: 12px; white-space: nowrap; }
+  @media (max-width: 600px) { .work-meta .file .upd { margin-left: 0; flex-basis: 100%; } }
   .work-meta .file .upd .k { color: var(--dim); margin-right: 6px; }
   .card-body { display: flex; flex-direction: column; flex: 1; padding: 18px 20px 20px; }
   .card-id { font-size: .68rem; color: var(--dim); letter-spacing: .14em; margin-bottom: 4px; }
@@ -286,7 +287,7 @@
     content: ""; position: absolute; inset: 0 0 auto 0; height: 2px;
     background: linear-gradient(90deg, transparent, var(--cyan), var(--emerald), transparent); opacity: .7;
   }
-  .work-head { display: grid; grid-template-columns: 132px 1fr; gap: 24px; align-items: center; margin-bottom: 22px; }
+  .work-head { display: grid; grid-template-columns: 132px 1fr; gap: 24px; align-items: center; }
   .emblem { width: 132px; height: 132px; }
   .emblem .e-ln { stroke: var(--border-hi); }
   .emblem .e-ac { stroke: var(--cyan); }
@@ -298,35 +299,15 @@
   .emblem .ring { transform-origin: 66px 66px; animation: spin 60s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  .work-meta .file { font-size: .7rem; color: var(--dim); letter-spacing: .08em; margin-bottom: 4px; }
+  .work-meta { min-width: 0; }
+  .work-meta .file { display: flex; flex-wrap: wrap; gap: 2px 0; font-size: .7rem; color: var(--dim); letter-spacing: .08em; margin-bottom: 4px; overflow-wrap: anywhere; }
   .work-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 6px; }
   .work-title h3 { margin: 0; font-size: 1.4rem; letter-spacing: .02em; }
   .genre { font-size: .74rem; color: var(--emerald); letter-spacing: .06em; }
   .work-meta p { margin: 0; color: var(--muted); font-size: .93rem; }
 
-  .log-head {
-    display: flex; justify-content: space-between; font-size: .68rem; letter-spacing: .12em; color: var(--dim);
-    padding: 0 12px 8px; border-bottom: 1px solid var(--border);
-  }
-  .chapters { list-style: none; margin: 0; padding: 0; }
-  .chapters li { border-bottom: 1px solid var(--border); }
-  .chapters a {
-    display: grid; grid-template-columns: 94px 1fr auto; align-items: center; gap: 14px;
-    padding: 10px 12px; color: var(--text); transition: background .15s;
-  }
-  .chapters a:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-  .chapters a:hover .ttl { color: var(--accent); }
-  .chapters a:hover .arrow { transform: translateX(3px); color: var(--accent); }
-  .chap-no {
-    justify-self: start; font-size: .68rem; letter-spacing: .08em; padding: 2px 8px; border-radius: 3px;
-    color: var(--cyan); border: 1px solid color-mix(in srgb, var(--cyan) 45%, transparent);
-    background: color-mix(in srgb, var(--cyan) 8%, transparent);
-  }
-  .chap-no.pe { color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 45%, transparent); background: color-mix(in srgb, var(--emerald) 8%, transparent); }
-  .chap-no.all { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, transparent); background: color-mix(in srgb, var(--amber) 8%, transparent); }
-  .ttl { font-size: .95rem; transition: color .15s; }
-  .ttl .log { color: var(--dim); font-size: .74rem; margin-left: 8px; }
-  .arrow { color: var(--dim); font-size: .8rem; transition: transform .15s, color .15s; }
+  .work-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 16px; }
+  .emblem .e-bit.off { fill: var(--border-hi); }
 
   /* =====================================================================
      フッター
@@ -351,8 +332,6 @@
     .work { padding: 20px 16px; }
     .work-head { grid-template-columns: 1fr; justify-items: start; gap: 14px; }
     .emblem { width: 96px; height: 96px; }
-    .chapters a { grid-template-columns: 84px 1fr auto; gap: 10px; padding: 10px 6px; }
-    .ttl .log { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -410,7 +389,7 @@
         <ul class="badges mono">
           <li class="badge"><span class="led"></span>STATUS: <b>ONLINE</b></li>
           <li class="badge"><span class="led cyan"></span>EXPERIMENTS: <b>04</b></li>
-          <li class="badge"><span class="led amber"></span>ARCHIVE: <b>2047</b></li>
+          <li class="badge"><span class="led amber"></span>ARCHIVE: <b>2047 / 2111</b></li>
         </ul>
       </div>
       <div class="scope" aria-hidden="true">
@@ -597,6 +576,57 @@
 
     <ul class="works">
 
+      <!-- ▼ WORK: 2111年 ▼  (元ファイル: novels/2111/2111.md → .html で公開) -->
+      <li class="work">
+        <div class="work-head">
+          <!-- エンブレム: 2111 = 0x83F = 0b100000111111（12ビット、点灯=1） -->
+          <svg class="emblem" viewBox="0 0 132 132" role="img" aria-label="2111年 エンブレム">
+            <g fill="none" stroke-width="1">
+              <polygon points="66,4 119.7,35 119.7,97 66,128 12.3,97 12.3,35" class="e-ln"/>
+              <polygon points="66,14 111,40 111,92 66,118 21,92 21,40" class="e-em" opacity=".5"/>
+              <path d="M66 4v18M66 110v18M12.3 35l15 9M119.7 35l-15 9M12.3 97l15-9M119.7 97l-15-9" class="e-ac" opacity=".8"/>
+              <path d="M40 66H26l-6 6M92 66h14l6-6" class="e-ln"/>
+            </g>
+            <!-- 12ビットリング -->
+            <g class="ring">
+              <circle cx="66" cy="66" r="36" fill="none" class="e-ln" stroke-width="1" stroke-dasharray="2 3"/>
+              <rect class="e-bit" x="63.5" y="27" width="5" height="7" rx="1" transform="rotate(0 66 66)"/>
+              <rect class="e-bit off" x="63.5" y="27" width="5" height="7" rx="1" transform="rotate(30 66 66)"/>
+              <rect class="e-bit off" x="63.5" y="27" width="5" height="7" rx="1" transform="rotate(60 66 66)"/>
+              <rect class="e-bit off" x="63.5" y="27" width="5" height="7" rx="1" transform="rotate(90 66 66)"/>
+              <rect class="e-bit off" x="63.5" y="27" width="5" height="7" rx="1" transform="rotate(120 66 66)"/>
+              <rect class="e-bit off" x="63.5" y="27" width="5" height="7" rx="1" transform="rotate(150 66 66)"/>
+              <rect class="e-bit" x="63.5" y="27" width="5" height="7" rx="1" transform="rotate(180 66 66)"/>
+              <rect class="e-bit" x="63.5" y="27" width="5" height="7" rx="1" transform="rotate(210 66 66)"/>
+              <rect class="e-bit" x="63.5" y="27" width="5" height="7" rx="1" transform="rotate(240 66 66)"/>
+              <rect class="e-bit" x="63.5" y="27" width="5" height="7" rx="1" transform="rotate(270 66 66)"/>
+              <rect class="e-bit" x="63.5" y="27" width="5" height="7" rx="1" transform="rotate(300 66 66)"/>
+              <rect class="e-bit" x="63.5" y="27" width="5" height="7" rx="1" transform="rotate(330 66 66)"/>
+            </g>
+            <!-- 中央チップ -->
+            <rect x="44" y="50" width="44" height="32" rx="3" class="e-fill" stroke-width="1.2" style="stroke:var(--emerald)"/>
+            <path d="M50 50v-4M58 50v-4M66 50v-4M74 50v-4M82 50v-4M50 82v4M58 82v4M66 82v4M74 82v4M82 82v4" class="e-em" stroke-width="1" fill="none"/>
+            <text x="66" y="67" text-anchor="middle" font-size="12" font-weight="700" class="e-tx">2111</text>
+            <text x="66" y="76.5" text-anchor="middle" font-size="5.6" class="e-tx2">0x83F</text>
+          </svg>
+
+          <div class="work-meta">
+            <!-- 更新日: 更新したら datetime と表示の両方を書き換え -->
+            <div class="file mono">ARCHIVE://novels/2111/2111.md<time class="upd" datetime="2026-12-20"><span class="k">UPDATED</span>2026.12.20</time></div>
+            <div class="work-title">
+              <h3>『2111年』</h3>
+              <span class="genre mono">近未来SF小説 ／ 全8章 ／ 『2047年』続編</span>
+            </div>
+            <!-- あらすじ: 仮の文。必要に応じて書き換え -->
+            <p>『2047年』から64年後の世界を描く続編SF。</p>
+            <div class="work-actions">
+              <a class="btn" href="./novels/2111/2111.html">読む →</a>
+            </div>
+          </div>
+        </div>
+      </li>
+      <!-- ▲ WORK ここまで ▲ -->
+
       <!-- ▼ WORK: 2047年 ▼  (元ファイル: novels/2047/2047.md → .html で公開) -->
       <li class="work">
         <div class="work-head">
@@ -639,24 +669,12 @@
               <span class="genre mono">近未来SF小説 ／ 全8章＋プロローグ・エピローグ</span>
             </div>
             <p>AIへの理解負債とブラックボックス化が進んだ社会を描く連作SF。</p>
+            <div class="work-actions">
+              <a class="btn" href="./novels/2047/2047.html">読む →</a>
+            </div>
           </div>
         </div>
 
-        <div class="log-head mono"><span>LOG.ID</span><span>ENTRY</span></div>
-        <ol class="chapters">
-          <!-- 各章リンク: ページ内見出しへのアンカー。章を別ファイルに分けた場合は ./2047-ch01.html 等に差し替え -->
-          <li><a href="./novels/2047/2047.html"><span class="chap-no all mono">FULL</span><span class="ttl">冒頭から読む<span class="log mono">2047.log</span></span><span class="arrow">▸</span></a></li>
-          <li><a href="./novels/2047/2047.html#プロローグ廃棄判定"><span class="chap-no pe mono">PROLOGUE</span><span class="ttl">廃棄判定<span class="log mono">000.log</span></span><span class="arrow">▸</span></a></li>
-          <li><a href="./novels/2047/2047.html#第一章墓場の設計図"><span class="chap-no mono">CH.01</span><span class="ttl">墓場の設計図<span class="log mono">001.log</span></span><span class="arrow">▸</span></a></li>
-          <li><a href="./novels/2047/2047.html#第二章喚問前夜"><span class="chap-no mono">CH.02</span><span class="ttl">喚問前夜<span class="log mono">002.log</span></span><span class="arrow">▸</span></a></li>
-          <li><a href="./novels/2047/2047.html#第三章号砲"><span class="chap-no mono">CH.03</span><span class="ttl">号砲<span class="log mono">003.log</span></span><span class="arrow">▸</span></a></li>
-          <li><a href="./novels/2047/2047.html#第四章沈黙"><span class="chap-no mono">CH.04</span><span class="ttl">沈黙<span class="log mono">004.log</span></span><span class="arrow">▸</span></a></li>
-          <li><a href="./novels/2047/2047.html#第五章渡し守"><span class="chap-no mono">CH.05</span><span class="ttl">渡し守<span class="log mono">005.log</span></span><span class="arrow">▸</span></a></li>
-          <li><a href="./novels/2047/2047.html#第六章十キロ"><span class="chap-no mono">CH.06</span><span class="ttl">十キロ<span class="log mono">006.log</span></span><span class="arrow">▸</span></a></li>
-          <li><a href="./novels/2047/2047.html#第七章四枚の基板"><span class="chap-no mono">CH.07</span><span class="ttl">四枚の基板<span class="log mono">007.log</span></span><span class="arrow">▸</span></a></li>
-          <li><a href="./novels/2047/2047.html#第八章夜明け前"><span class="chap-no mono">CH.08</span><span class="ttl">夜明け前<span class="log mono">008.log</span></span><span class="arrow">▸</span></a></li>
-          <li><a href="./novels/2047/2047.html#エピローグ人間のアンカー"><span class="chap-no pe mono">EPILOGUE</span><span class="ttl">人間のアンカー<span class="log mono">009.log</span></span><span class="arrow">▸</span></a></li>
-        </ol>
       </li>
       <!-- ▲ WORK ここまで ▲ -->
 
