@@ -1052,7 +1052,7 @@ void main(){
  else if(lu==3){vec2 q=w/46.;vec2 e2=fract(q);float hv=hs(floor(q));vec3 rf=hv<.4?vec3(168,162,156):hv<.7?vec3(122,116,114):vec3(146,96,80);
    col=min(min(e2.x,e2.y),min(1.-e2.x,1.-e2.y))<.13?vec3(88,88,90):rf*(.9+.15*n3);}
  vec3 alp=mix(vec3(122,122,82),vec3(140,132,104),n2),scree=mix(vec3(142,137,128),vec3(122,118,112),n5)*(.86+.26*n3);
- if(lu==0)col=mix(col,mix(alp,forest*1.1,smoothstep(.56,.7,n2)*(1.-smoothstep(tl+80.,tl+330.,he))),smoothstep(tl-60.,tl+90.,he)*(1.-fo));col=mix(col,scree,smoothstep(tl+230.,tl+700.,he+(n2-.5)*260.)*.88);
+ if(lu==0)col=mix(col,mix(alp,forest*1.1,smoothstep(.56,.7,n2)*(1.-smoothstep(tl+80.,tl+330.,he))),smoothstep(tl-60.,tl+90.,he)*(1.-fo));col=mix(col,scree,max(smoothstep(tl+230.,tl+700.,he+(n2-.5)*260.)*.88,smoothstep(ela-220.,ela-20.,h0)));/* 雪線より上は草地の色を残さない */
  vec3 rock=mix(mix(vec3(128,120,110),vec3(96,92,88),n5),vec3(108,96,84),n4*.6)*(.86+.28*n3);
  float ab=smoothstep(tl-150.,tl+250.,he);
  if(lu!=3)col=mix(col,rock,smoothstep(mix(40.,32.,ab),mix(54.,46.,ab),slope+(n2-.5)*22.+(n3-.5)*6.));
@@ -1151,6 +1151,7 @@ function paint(){
       if(he<tl*.45){col[0]=86;col[1]=128;col[2]=62}else if(he<tl){const f=(he-tl*.45)/(tl*.55);col[0]=86-30*f;col[1]=128-30*f;col[2]=62-10*f}
       else{const f=Math.min(1,(he-tl)/350);col[0]=56+92*f;col[1]=98+42*f;col[2]=52+56*f}
       if(sed[c]>1.5&&slope<20&&(on.wind||acc[c]/(AREA*P.rain)>40||sed[c]>8))mix(col,[208,192,148],Math.min(1,(sed[c]-1.5)/4)*(on.wind?1:.6));
+      mix(col,[134,128,120],Math.max(0,Math.min(1,(h0-elaNow+220)/200)));
       mix(col,[124,98,76],Math.max(0,Math.min(1,(slope-36)/14)));
       if(he>elaNow){const lim=50+(he-elaNow)*.07;mix(col,[246,248,252],Math.max(0,Math.min(1,(lim-slope)/16))*Math.min(1,(he-elaNow)/80))}
       const sl2=Math.hypot(SUN[0],SUN[2])||1e-6,lx=SUN[0],ly=SUN[2],lz=SUN[1],nz=1/Math.hypot(gx,gy,1);let hs=Math.max(0,(-gx*lx-gy*ly+lz)*nz),shd=0;
@@ -1303,7 +1304,7 @@ function updateSun(){const{e,az}=sunState(P.sunT),er=e*Math.PI/180,ar=az*Math.PI
   X.sun.color.setRGB(1,.94-.42*w,.85-.62*w);X.sun.intensity=2.7*(.42+.58*lit);X.hemi.intensity=.85*(.62+.38*lit);X.hemi.color.setRGB(.66+.12*w,.78-.03*w,1-.22*w);X.hemi.groundColor.setRGB(.33,.30,.24);
   X.fogC.setRGB(.74+.24*w,.85-.2*w,.95-.5*w).convertSRGBToLinear();if(X.scene.fog)X.scene.fog.color.copy(X.fogC)}
 function init3D(){
-  if(window.THREE){const T=THREE;ENV.eSun.value=new T.Vector3(...SUN).normalize();ENV.eLk.value=new T.Vector4(9,9,9,9);CLU.rect.value=new T.Vector4(9,9,9,9)}
+  if(window.THREE){const T=THREE;ENV.eSun.value=new T.Vector3(...SUN).normalize();ENV.eLk.value=new T.Vector4(9,9,9,9);ENV.eLp.value=Array.from({length:8},()=>new T.Vector4(0,0,0,0));CLU.rect.value=new T.Vector4(9,9,9,9)}
   if(!window.THREE){document.getElementById('msg3').style.display='grid';return}
   try{
     const T=THREE,renderer=new T.WebGLRenderer({canvas:c3,antialias:true,alpha:true,logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));
@@ -1336,8 +1337,8 @@ function init3D(){
    空・大気遠近・地面の細部・水面・樹木/草/岩を1か所にまとめる。見た目だけの処理で、地形の計算には影響しない。
    ENV：全素材で共有する uniform。seaLevel などの長さはワールド座標（水平 1 m＝1/eMH、鉛直 1 m＝1/eMV） */
 const ENV={eSun:{value:null},eWarm:{value:0},eNight:{value:0},eClb:{value:0},eOv:{value:0},eCir:{value:0},eDens:{value:.05},eHs:{value:.13},eMH:{value:(N-1)*DX/2},eMV:{value:N*DX/2},
-  eT:{value:0},eHQ:{value:1},eShd:{value:0},eN:{value:N},tN:{value:null},eMask:{value:null},eLk:{value:null},eCam:{value:0}};
-const ENV_G=`uniform vec3 eSun;uniform float eWarm,eNight,eClb,eOv,eCir,eDens,eHs,eMH,eMV,eT,eHQ,eShd,eN,eCam;uniform sampler2D tN,eMask;uniform vec4 eLk;
+  eT:{value:0},eHQ:{value:1},eShd:{value:0},eN:{value:N},tN:{value:null},eMask:{value:null},eLk:{value:null},eCam:{value:0},eLit:{value:0},eLp:{value:null}};
+const ENV_G=`uniform vec3 eSun;uniform float eWarm,eNight,eClb,eOv,eCir,eDens,eHs,eMH,eMV,eT,eHQ,eShd,eN,eCam;uniform sampler2D tN,eMask;uniform vec4 eLk;uniform float eLit;uniform vec4 eLp[8];
 /* 空の色（表示色）。disk=1 で太陽・星・巻雲も描く。遠景のかすみと水面の映り込みも同じ関数を使うので、空と地平線の色が一致する */
 vec3 skyC(vec3 d,float disk){float y=max(d.y,0.),s=max(dot(d,eSun),0.);vec2 hd=normalize(d.xz+1e-5),hs=normalize(eSun.xz+1e-5);float az=.5+.5*dot(hd,hs);
  vec3 zen=mix(vec3(.15,.33,.64),vec3(.12,.19,.38),eWarm*.8),mid=mix(vec3(.38,.58,.84),vec3(.42,.42,.58),eWarm),hor=mix(vec3(.74,.83,.90),mix(vec3(.72,.60,.62),vec3(1.,.66,.40),az*az),eWarm);
@@ -1354,6 +1355,11 @@ vec3 skyC(vec3 d,float disk){float y=max(d.y,0.),s=max(dot(d,eSun),0.);vec2 hd=n
 /* 大気遠近：高さとともに薄くなる空気（スケールハイト eHs）を視線に沿って積分する */
 vec3 aerial(vec3 rgb,vec3 wp){vec3 V=wp-cameraPosition;float L=length(V);vec3 dv=V/max(L,1e-7);float a=clamp(V.y/eHs,-12.,12.),k=exp(-max(cameraPosition.y,0.)/eHs)*(abs(a)>1e-3?(1.-exp(-a))/a:1.),f=1.-exp(-L*eDens*k);
  vec3 fc=skyC(normalize(vec3(dv.x,max(dv.y,0.)+.015,dv.z)),0.);fc=mix(fc*mix(vec3(.72,.87,1.06),vec3(.95,.9,.98),eWarm),fc,f);return mix(rgb,fc,f);}
+/* 夜の明かり：近くの街灯8本の光だまりと、遠くの町・街道の地面のうす明かり（eMask の A＝255−明るさ） */
+vec3 lampL(vec3 p,vec3 n){vec3 c=vec3(0.);if(eLit<.01)return c;for(int i=0;i<8;i++){float w=eLp[i].w;if(w==0.)continue;vec3 d=(eLp[i].xyz-p)*vec3(eMH,eMV,eMH);float r=length(d);if(r>30.)continue;
+  c+=(w>0.?vec3(1.,.80,.52):vec3(1.,.58,.24))*abs(w)*(.3+.7*max(dot(n,d/max(r,.01)),0.))*(1.-smoothstep(8.,30.,r))/(1.+r*r/34.);}return c*eLit;}
+vec3 glowL(vec3 p){if(eLit<.01)return vec3(0.);float a=1.-texture2D(eMask,((p.xz+1.)*.5*(eN-1.)+.5)/eN).a;if(a<.004)return vec3(0.);vec2 q=(p.xz+1.)*eMH;
+ return vec3(1.,.68,.36)*a*eLit*(.35+1.3*smoothstep(.42,.7,texture2D(tN,q/75.).r))*smoothstep(25.,140.,distance(p,cameraPosition)*eMH);}
 `;
 /* 繰り返し模様（512×512、継ぎ目なし）：R=雲状の濃淡、G・A=その傾き（法線の細部）、B=樹冠のつぶつぶ */
 function noiseTex(T){const M=512,H=new Float32Array(M*M),D=new Uint8Array(M*M*4);let per=4,amp=1,sum=0;
@@ -1397,7 +1403,7 @@ function realize(m,kind,opt){opt=opt||{};m.onBeforeCompile=sh=>{for(const k in E
     let head='varying vec3 vWp,vWn;uniform float tSpec,eWv,eCk;uniform vec4 clR;uniform float clOn;\n'+(wat||riv?'varying float vWa;\n':'')+(riv?'varying vec2 vRv;\n':'')+ENV_G;
     if(opt.clip)F=F.replace('void main() {','void main() {\nif(clOn>.5&&vWp.x>clR.x&&vWp.x<clR.z&&vWp.z>clR.y&&vWp.z<clR.w)discard;');
     if(opt.lkclip)F=F.replace('void main() {','void main() {\nif(clOn>.5&&vWp.x>eLk.x&&vWp.x<eLk.z&&vWp.z>eLk.y&&vWp.z<eLk.w)discard;');
-    const shd='reflectedLight.directDiffuse*=mix(1.,texture2D(eMask,((vWp.xz+1.)*.5*(eN-1.)+.5)/eN).r,eShd);';
+    const shd='reflectedLight.directDiffuse*=mix(1.,texture2D(eMask,((vWp.xz+1.)*.5*(eN-1.)+.5)/eN).r,eShd);reflectedLight.indirectDiffuse+=diffuseColor.rgb*(lampL(vWp,normalize(vWn))*1.7'+(terr?'+glowL(vWp)*.8':'')+');';
     if(terr){F=F.replace('#include <color_fragment>','#include <color_fragment>\n'+DET_COL).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+DET_NRM)
       .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=tSpec;'+shd)}
     else if(tree){F=F.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 geometryNormal=normal;')
@@ -1422,7 +1428,7 @@ function forestGrid(){if(!fnzOk){fnzOk=true;for(let y=0;y<N;y++)for(let x=0;x<N;
     let f=sstep(.62,1.05,P.rain*RF[c]+n*.32+Math.min(sl,25)*.006)*(1-sstep(tl-90,tl+70,h[c]+n*110))*(1-sstep(43,56,sl+n*8));
     if(f>0&&sed[c]>1.5&&sl<18&&(on.wind||acc[c]/ar>40||sed[c]>8))f*=1-.75*Math.min(1,(sed[c]-1.5)/4);if(on.water&&acc[c]/ar>2500)f*=.3;FOR[c]=f}}
 /* 共有マスク（50 m格子、RGBA）：R=日当たり（登山中の山影）、G=海の深さ（128＋6×m）、B=森の濃さ */
-const MASK=new Uint8Array(NN*4);for(let i=0;i<NN;i++){MASK[i*4]=255;MASK[i*4+3]=255}
+/* A＝255−夜の地面の明るさ（登山中の町・街道） */const MASK=new Uint8Array(NN*4);for(let i=0;i<NN;i++){MASK[i*4]=255;MASK[i*4+3]=255}
 const SHB=new Uint8Array(NN).fill(255);let shRow=0,shSun=null;
 /* 山影（登山中）：影の描画範囲は登山者の周り±110 mだけなので、遠くの山が落とす影は50 m格子で光線をたどって求める。毎フレーム一部の行だけ計算し、1周したら反映する */
 function sunShade(all){const X=R3;if(!X)return;if(!shSun||shRow===0)shSun=[SUN[0],SUN[1],SUN[2]];const sl=Math.hypot(shSun[0],shSun[2])||1e-6,ux=shSun[0]/sl,uz=shSun[2]/sl,tE=shSun[1]/sl,rows=all?N:Math.ceil(N/24),r1=Math.min(N,shRow+rows);
@@ -1492,7 +1498,7 @@ function plantRing(ms,cx,cz,r0,r1,sp,sd){let n0=0,n1=0;const cap=ms[0].instanceM
 /* 登山者の周り：草（〜42 m）と岩（〜120 m）。草は緑の所、岩は急斜面・森林限界の上・川沿い・ザレ場に多い */
 function plantGround(cx,cz){let n=0;const G=VEG.gx,K=VEG.rk,tl=elaNow-450,sp=TOUCH?1.1:.72,Rg=(TOUCH?30:38)*(.4+.6*VEG.q),cap=G.instanceMatrix.count;
   for(let j=Math.floor((cz-Rg)/sp);j<=(cz+Rg)/sp;j++)for(let i=Math.floor((cx-Rg)/sp);i<=(cx+Rg)/sp;i++){if(n>=cap)break;const wx=(i+hash(i,j,71))*sp,wz=(j+hash(i,j,72))*sp,d=Math.hypot(wx-cx,wz-cz);if(d>Rg||wx<DX||wz<DX||wx>(N-2)*DX||wz>(N-2)*DX)continue;
-    const a=albAt(clGX(wx),clGX(wz)),gn=sstep(0,.05,a[1]-Math.max(a[0]*.97,a[2])),f=forAt(wx/DX,wz/DX),p=Math.max(gn*(1-.45*f),.05*sstep(.7,.4,a[2]))*(perlin(wx/6,wz/6,331)*.8+.62);if(hash(i,j,73)>p)continue;
+    const a=albAt(clGX(wx),clGX(wz)),gn=sstep(0,.05,a[1]-Math.max(a[0]*.97,a[2])),f=forAt(wx/DX,wz/DX),gc=Math.round(wz/DX)*N+Math.round(wx/DX);/* 草は雪線の200 m下から減り、雪線より上・雪や氷の上には生えない */const hg=triH(wx/DX,wz/DX);if(hg>=elaNow||ice[gc]>2||h[gc]>elaNow)continue;const p=Math.max(gn*(1-.45*f),.05*sstep(.7,.4,a[2]))*(perlin(wx/6,wz/6,331)*.8+.62)*(1-sstep(elaNow-200,elaNow-10,hg));if(hash(i,j,73)>p)continue;
     if(CLRS){const q=rivNear(wx,wz);if(q&&q.d<q.w/2+.6)continue}if(CLI.near.roads.length&&roadDist(wx,wz)<2.7)continue;if(infraAt2(wx,wz))continue;const y=microHeight(wx,wz),L=lakeAt(wx,wz);if(L&&y<L.lvl+.1)continue;if(Math.hypot(microHeight(wx+.8,wz)-y,microHeight(wx,wz+.8)-y)>.85)continue;
     const sc=(.2+.36*hash(i,j,74))*(1-.5*sstep(tl-100,tl+300,y))*(d>Rg*.75?(Rg-d)/(Rg*.25):1),l=.95,dry=hash(i,j,75);putInst(G,n++,wx,y-.04,wz,sc*(1.1+hash(i,j,76)*.6),sc,hash(i,j,77)*6,l*(.30+a[0]*(1.05+.5*dry)),l*(.30+a[1]*1.05),l*(.30+a[2]*.8))}
   instDone(G,n);n=0;const sr=3.6,Rk=120;
@@ -1515,7 +1521,7 @@ function vegFrame(){const X=R3,act=!!(X.real&&P.hq&&(CL.on||drone.on));if(!act){
 function envFrame(t){const X=R3,s=2/(N*DX)*P.exag;ENV.eMV.value=1/s;ENV.eHs.value=1700*s;ENV.eT.value=t%3600;ENV.eHQ.value=P.hq?1:0;ENV.eWarm.value=SUNW;ENV.eNight.value=CL.on?(CL.night||0):0;ENV.eOv.value=CL.on?(CL.ov||0):0;
   ENV.eCir.value=P.cloud==='none'?.35:.35+.6*P.cq;ENV.eSun.value.set(SUN[0],SUN[1],SUN[2]).normalize();
   /* かすみの濃さ：登山・ドローンは見通し距離およそ30 km、俯瞰では模型の大きさに合わせてごく薄く */
-  ENV.eDens.value=CL.on||drone.on?1/(26000*2/((N-1)*DX)):.16/orb.r;ENV.eShd.value=CL.on?1-(CL.night||0):0;if(CL.on)sunShade(false)}
+  ENV.eDens.value=CL.on||drone.on?1/(26000*2/((N-1)*DX)):.16/orb.r;ENV.eShd.value=CL.on?1-(CL.night||0):0;if(CL.on){sunShade(false);nightFrame()}}
 /* ---------- 雲（リアル表示） ----------
    雲海：陸の標高の10〜90パーセンタイルの間に、水蒸気量に応じた高さの雲頂を置き、それより低い所を雲で埋める（峰は突き出す）。
    上昇気流：周囲より高い尾根・峰や日なたの斜面を熱上昇の起点に選び、積雲が湧き上がって消える周期を繰り返す。
@@ -2171,7 +2177,7 @@ function climbStart(g){const gx=g.x/DX,gy=g.z/DX,R0=5000/DX,R1=4000/DX,R2=6000/D
 /* 地面の鏡面反射を弱める：逆光で地面すれすれを見ると GGX のフレネル反射が白いもやのように光るため（岩・土はほぼ拡散反射） */
 const TSPEC={value:.12};
 function specDamp(sh){sh.uniforms.tSpec=TSPEC;sh.fragmentShader='uniform float tSpec;\n'+sh.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=tSpec;')}
-function makeClimber(T){const g=new T.Group(),M=(c,e)=>new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),roughness:.8,emissive:e||0}),B=(w,hh,d,m)=>{const o=new T.Mesh(new T.BoxGeometry(w,hh,d),m);o.castShadow=true;return o};
+function makeClimber(T){const g=new T.Group(),M=(c,e)=>realize(new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),roughness:.8,emissive:e||0}),'plain'),B=(w,hh,d,m)=>{const o=new T.Mesh(new T.BoxGeometry(w,hh,d),m);o.castShadow=true;return o};
   const jacket=M(0xb8322a),dark=M(0x23262d),pants=M(0x2d3442),boot=M(0x3a2a1e),skin=M(0xd9a582),pack=M(0xc87a22),helm=M(0xe6c42a);
   const mesh=(q,m)=>{const o=new T.Mesh(q,m);o.castShadow=true;return o},cyl=(a,b,L,m)=>mesh(new T.CylinderGeometry(a,b,L,14),m),ball=(r,m,sx,sy,sz)=>{const o=mesh(new T.SphereGeometry(r,16,12),m);o.scale.set(sx||1,sy||1,sz||1);return o},at=(o,x,y,z)=>{o.position.set(x,y,z);return o};
   /* 手足は先細りの円柱と関節の球、胴・ザックは回転体をつぶした形（以前は箱の組み合わせ） */
@@ -2228,7 +2234,7 @@ function climbPatch(){const X=R3,T=X.T,s=2/(N*DX)*P.exag;CL.cx=Math.round(CL.x);
     let q=0;const put=(k,dy,c)=>{sp[q]=p[k*3];sp[q+1]=p[k*3+1]-dy;sp[q+2]=p[k*3+2];sc[q]=c[0];sc[q+1]=c[1];sc[q+2]=c[2];q+=3};
     for(let i=0;i<per.length-1;i++){const a=per[i],b=per[i+1],ca=mc[i],cb=mc[i+1];put(a,-.15*s,ca);put(a,drop,ca);put(b,-.15*s,cb);put(a,drop,ca);put(b,drop,cb);put(b,-.15*s,cb)}
     X.clSkirt.geometry.attributes.position.needsUpdate=true;X.clSkirt.geometry.attributes.color.needsUpdate=true}
-  climbInfraMesh();climbRivers();/* 近くの詳細地形に合わせるため、パッチを作り直すたびに水面も作り直す */const m=.5;CLU.rect.value.set(toWX(clGX(CL.cx-CLH+m)),toWX(clGX(CL.cz-CLH+m)),toWX(clGX(CL.cx+CLH-m)),toWX(clGX(CL.cz+CLH-m)));if(P.hq){if(!VEG.ok)vegInit();plantGround(CL.cx,CL.cz)}}
+  climbInfraMesh();nightNear();climbRivers();/* 近くの詳細地形に合わせるため、パッチを作り直すたびに水面も作り直す */const m=.5;CLU.rect.value.set(toWX(clGX(CL.cx-CLH+m)),toWX(clGX(CL.cz-CLH+m)),toWX(clGX(CL.cx+CLH-m)),toWX(clGX(CL.cz+CLH-m)));if(P.hq){if(!VEG.ok)vegInit();plantGround(CL.cx,CL.cz)}}
 function climbUI(v){$('climbbtn').classList.toggle('on',v);$('climbbtn').textContent=v?'登山を終了':'登山ゲーム';$('climbhud').hidden=!v;$('clpad').hidden=!v;$('dpad').hidden=!(v&&TOUCH);
   for(const b of document.querySelectorAll('#dpad .dp-alt'))b.hidden=v;$('dronebtn').disabled=v;$('play').disabled=v;$('saveb').disabled=v;$('saveb').title=v?'登山中はセーブできません。登山を終了してからセーブしてください':'';
   for(const id of ['stepb','reset','sunT'])if($(id))$(id).disabled=v;
@@ -2241,7 +2247,7 @@ function startClimb(){if(!R3||CL.on)return;if(drone.on)setDrone(false);const X=R
   running=false;$('play').textContent='再生';P.view='real';P.exag=1;CL.prep=true;paint();CL.prep=false;dirty=false;update3D();climbAlbedo();
   if(PEND){PEND=null;updPendUI()}CL.spd=1;$('clspd').textContent='早送り ×1';CL.pause=false;$('clpause').textContent='一時停止';CL.wps=[];CL.wpMode=false;CL.wpStat=null;CL.sprT={};CL.prof=null;CL.fp=false;$('clview').textContent='視点 3人称';$('clwp').classList.remove('on');$('clcomp').hidden=false;{const m=$('climbmsg');delete m.dataset.ask;delete m.dataset.prev}/* 未発動のイベント・速度・確認状態を初期化 */
   climbInfraPrep();CL.goal=climbGoal();CL.start=climbStart(CL.goal);Object.assign(CL,{on:true,x:CL.start.x,z:CL.start.z,trail:[[CL.start.x,CL.start.z]],dist:0,gain:0,t0:performance.now(),done:false,blocked:'',hp:100,slide:null,biv:null,slideN:0,rivN:0,bivN:0,bivM:0,doneAt:null,swept:false,note:'',noteT:0,hemiI:X.hemi.intensity,gt:6,night:0,eq:{c:false,r:false},lampMode:null});climbEqUI();
-  shRow=0;P.sunT=6;updateSun();sunShade(true);CL.face=Math.atan2(CL.goal.x-CL.x,-(CL.goal.z-CL.z));CL.camYaw=CL.face;CL.camPitch=.32;CL.camDist=9;CLU.on.value=1;
+  nightPrep();shRow=0;P.sunT=6;updateSun();sunShade(true);CL.face=Math.atan2(CL.goal.x-CL.x,-(CL.goal.z-CL.z));CL.camYaw=CL.face;CL.camPitch=.32;CL.camDist=9;CLU.on.value=1;
   climbPatch();CL.y=microHeight(CL.x,CL.z);
   if(!X.climber){X.climber=makeClimber(T);X.scene.add(X.climber.g)}X.climber.g.visible=true;
   if(!X.summit){X.summit=makeSummit(T);X.scene.add(X.summit)}X.summit.visible=true;
@@ -2249,7 +2255,7 @@ function startClimb(){if(!R3||CL.on)return;if(drone.on)setDrone(false);const X=R
   X.summit.position.set(toWX(clGX(CL.goal.x)),microHeight(CL.goal.x,CL.goal.z)*s,toWX(clGX(CL.goal.z)));
   X.cam.near=.00002;X.cam.fov=60;X.cam.updateProjectionMatrix();X.sun.shadow.bias=-.0005;X.sun.shadow.normalBias=.04*hs;
   if(X.infra){X.infra.visible=true;for(const o of X.infra.children)o.visible=false}X.bld.visible=false;$('plabels').hidden=true;drone.keys={};climbUI(true);drawMap()}
-function endClimb(){if(!CL.on)return;const X=R3,o=CL.save;CL.on=false;CLU.on.value=0;
+function endClimb(){if(!CL.on)return;const X=R3,o=CL.save;CL.on=false;CLU.on.value=0;nightClear();
   if(X.clPatch){X.scene.remove(X.clPatch);X.clPatch.geometry.dispose();X.clPatch=null}if(X.clSkirt){X.scene.remove(X.clSkirt);X.clSkirt.geometry.dispose();X.clSkirt=null}if(X.climber)X.climber.g.visible=false;if(X.summit)X.summit.visible=false;
   X.cam.near=o.near;X.cam.fov=o.fov;X.cam.updateProjectionMatrix();Object.assign(X.sun.shadow.camera,o.sc);X.sun.shadow.camera.updateProjectionMatrix();X.sun.shadow.bias=o.bias;X.sun.shadow.normalBias=o.nb;
   X.sun.target.position.set(0,0,0);X.sun.position.set(SUN[0]*5,SUN[1]*5,SUN[2]*5);if(X.infra){X.infra.visible=true;for(const o of X.infra.children)o.visible=true}X.bld.visible=true;X.hemi.intensity=CL.hemiI;X.sun.visible=true;
@@ -2268,6 +2274,58 @@ function climbInfraPrep(){const toM=p=>[p[0]*DX,p[1]*DX];CLI.roads=[];CLI.bridge
       const A=p[Math.max(0,i-1)],B=p[Math.min(p.length-1,j+1)],/* 橋・トンネルとも前後の点を端点にする（対称） */a=toM(A),b=toM(B),ya=triH(A[0],A[1]),yb=triH(B[0],B[1]);
       const o={ax:a[0],az:a[1],bx:b[0],bz:b[1],ya,yb,name:placeName(p[i][0],p[i][1],tun?810:800)+(tun?'トンネル':'橋'),road:r.name};(tun?CLI.tunnels:CLI.bridges).push(o);i=j+1}}
   for(const d of dams)if(d.e)CLI.dams.push({ax:d.e[0]*DX,az:d.e[1]*DX,bx:d.e[2]*DX,bz:d.e[3]*DX,y:d.crest,H0:d.H0||40,name:d.name})}
+/* ---------- 夜の街明かり・街道の明かり（登山中、「文明」ONのとき） ----------
+   町（土地利用＝都市）は1マスに2〜4灯、農地はまばらな農家の1灯、街道は約50 mごと・橋は約30 mごと・坑口に街灯を置く。位置は格子の乱数で決まり、いつも同じ場所にある。
+   遠くまで見えるように光は点（THREE.Points、明るいほうを残す合成＝灯が重なっても白く飛ばない）で描き、近く（220 m以内）には街灯の柱、いちばん近い8本には地面を照らす光だまりを付ける。
+   日没ごろ（太陽高度が約2°を下回るころ）から1灯ずつ点き、夜明けに消える */
+const NL={on:false,n:0,x:null,z:null,y0:null,y:null,k:null,b:null,lx:1e9,lz:1e9,cov:null};
+function nightPrep(){const X=R3,T=X.T;nightClear();if(!RW.civ)return;const L=[],add=(x,z,hh,k,b,yb)=>{if(L.length<40000&&x>DX&&z>DX&&x<(N-2)*DX&&z<(N-2)*DX)L.push([x,z,hh,k,b,yb])},lit=new Uint8Array(NN);
+  const cityR=(x,y)=>{let q=0;for(const o of civSites){const d=Math.hypot(o.x-x,o.y-y)/o.r;if(d<1)q=Math.max(q,1-d)}return q};
+  for(let c=0;c<NN;c++){const u=LU[c];if(u!==3&&u!==1||ice[c]>2||(on.water&&(lk[c]>.3||acc[c]/(AREA*P.rain)>300)))continue;const x=c%N,y=(c/N)|0;
+    if(u===1){if(hash(x,y,901)<.035){add((x+hash(x,y,902)-.5)*DX,(y+hash(x,y,903)-.5)*DX,4.5,0,.55);lit[c]=26}continue}
+    const cen=cityR(x,y),m=2+(hash(x,y,904)<.35+cen?1:0)+(cen>.45?1:0);for(let i=0;i<m;i++){const wx=(x+(i%2?.25:-.25)+(hash(x,y,905+i)-.5)*.4)*DX,wz=(y+(i>1?.25:-.25)+(hash(x,y,911+i)-.5)*.4)*DX;add(wx,wz,6,hash(x,y,917+i)<.28?2:hash(x,y,917+i)<.72?0:1,.7+.5*hash(x,y,921+i)+.5*cen)}
+    lit[c]=Math.min(255,120+130*cen)}
+  let i=0;for(const o of CLI.roads){i++;const dx=o.bx-o.ax,dz=o.bz-o.az,l=Math.hypot(dx,dz)||1,sd=i%2?3.4:-3.4,mx=(o.ax+o.bx)/2,mz=(o.az+o.bz)/2,c=Math.round(mz/DX)*N+Math.round(mx/DX);add(mx-dz/l*sd,mz+dx/l*sd,6,1,.95);if(lit[c]<90)lit[c]=90}
+  for(const o of CLI.bridges){const dx=o.bx-o.ax,dz=o.bz-o.az,l=Math.hypot(dx,dz)||1,n=Math.max(1,Math.round(l/30));for(let k=0;k<n;k++){const t=(k+.5)/n,sd=k%2?2.6:-2.6;add(o.ax+dx*t-dz/l*sd,o.az+dz*t+dx/l*sd,5,1,1,o.ya+(o.yb-o.ya)*t+1.2)}}
+  for(const o of CLI.tunnels){const dx=o.bx-o.ax,dz=o.bz-o.az,l=Math.hypot(dx,dz)||1;for(const e of [0,1])for(const sd of [-3.7,3.7]){const g=e?1:-1;add((e?o.bx:o.ax)+dx/l*g*1.5-dz/l*sd,(e?o.bz:o.az)+dz/l*g*1.5+dx/l*sd,5,1,1.1,e?o.yb:o.ya)}}
+  const n=L.length;if(!n)return;NL.n=n;for(const k of ['x','z','y0','y','hh','b'])NL[k]=new Float32Array(n);NL.k=new Uint8Array(n);NL.fix=new Uint8Array(n);
+  const P3=new Float32Array(n*3),C=new Float32Array(n*3),A=new Float32Array(n*3),col=[[1,.80,.52],[1,.58,.24],[.88,.93,1]];
+  L.forEach((o,q)=>{NL.x[q]=o[0];NL.z[q]=o[1];NL.hh[q]=o[2];NL.k[q]=o[3];NL.b[q]=o[4];NL.fix[q]=o[5]===undefined?0:1;NL.y0[q]=NL.fix[q]?o[5]:triH(o[0]/DX,o[1]/DX);C.set(col[o[3]],q*3);A[q*3]=o[4];A[q*3+1]=hash(q,7,931);P3[q*3]=toWX(clGX(o[0]));P3[q*3+2]=toWX(clGX(o[1]))});
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P3,3));g.setAttribute('color',new T.BufferAttribute(C,3));g.setAttribute('la',new T.BufferAttribute(A,3));/* la：明るさ・点く順番・上の雲の厚さ */
+  if(!X.nlMat)X.nlMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendEquation:T.MaxEquation,blendSrc:T.OneFactor,blendDst:T.OneFactor,uniforms:{eMH:ENV.eMH,eMV:ENV.eMV,eHs:ENV.eHs,eDens:ENV.eDens,eNight:ENV.eNight,eT:ENV.eT,vh:{value:800},dpr:{value:1},ct:{value:0}},
+    vertexShader:`#include <common>
+#include <logdepthbuf_pars_vertex>
+attribute vec3 color,la;uniform float eMH,eMV,eHs,eDens,eNight,eT,vh,dpr,ct;varying vec4 vC;varying float vS;
+void main(){vec4 mvPosition=viewMatrix*modelMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;
+ #include <logdepthbuf_vertex>
+ float d=length(mvPosition.xyz),m=d*eMH,on=smoothstep(.18+.34*la.y,.26+.34*la.y,eNight);
+ float px=5.2/eMH*projectionMatrix[1][1]*vh*.5/max(gl_Position.w,1e-7),mn=(2.4+.8*min(la.x,1.5))*dpr;gl_PointSize=clamp(max(px,mn),1.,110.*dpr);vS=smoothstep(4.*dpr,16.*dpr,gl_PointSize);
+ float a=clamp((position.y-cameraPosition.y)/eHs,-12.,12.),k=exp(-max(cameraPosition.y,0.)/eHs)*(abs(a)>1e-3?(1.-exp(-a))/a:1.);
+ float far=mix(1.,.62,smoothstep(1500.,16000.,m))*exp(-d*eDens*k*.7),tw=1.-.22*smoothstep(800.,5000.,m)*(.5+.5*sin(eT*(3.+5.*la.y)+la.y*90.));
+ vC=vec4(color,on*la.x*far*tw*(cameraPosition.y>ct?1.-.94*la.z:1.));if(on<=0.)gl_Position=vec4(9.,9.,9.,1.);}`,
+    fragmentShader:`#include <common>
+#include <logdepthbuf_pars_fragment>
+varying vec4 vC;varying float vS;
+void main(){
+ #include <logdepthbuf_fragment>
+ float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;float hal=pow(1.-r,3.)*.55+smoothstep(.16,.05,r)*1.3,dotp=1.-r*r;float k=mix(dotp,hal,vS)*vC.a;gl_FragColor=vec4(mix(vC.rgb,vec3(1.,.96,.88),clamp(smoothstep(.2,.04,r)*vS,0.,1.))*k,1.);}`});
+  X.nlPts=new T.Points(g,X.nlMat);X.nlPts.frustumCulled=false;X.nlPts.renderOrder=4;X.scene.add(X.nlPts);
+  /* 街灯の柱（高さ1に正規化）と灯具 */
+  if(!X.nlPole){X.nlPole=new T.CylinderGeometry(.045,.075,1,6).translate(0,.5,0);X.nlHead=new T.SphereGeometry(.2,10,6).scale(1,.55,1);X.nlPM=realize(new T.MeshStandardMaterial({color:new T.Color(0x59616a).convertSRGBToLinear(),roughness:.6}),'plain');X.nlHM=new T.MeshBasicMaterial({color:0xffffff})}
+  X.nlP=new T.InstancedMesh(X.nlPole,X.nlPM,300);X.nlH=new T.InstancedMesh(X.nlHead,X.nlHM,300);for(const o of [X.nlP,X.nlH]){o.count=0;o.frustumCulled=false;X.scene.add(o)}X.nlP.castShadow=true;
+  for(let c=0;c<NN;c++)MASK[c*4+3]=255-lit[c];X.maskT.needsUpdate=true;NL.on=true;NL.cov=null;nightNear()}
+/* 詳細地形を作り直すたびに：近くの灯の高さを詳細地形に合わせ、柱を並べ直す */
+function nightNear(){if(!NL.on)return;const X=R3,s=2/(N*DX),hs=2/((N-1)*DX),p=X.nlPts.geometry.attributes.position,a=p.array,pm=X.nlP.instanceMatrix.array,hm=X.nlH.instanceMatrix.array;let k=0;
+  for(let i=0;i<NL.n;i++){const x=NL.x[i],z=NL.z[i],dx=Math.abs(x-CL.cx),dz=Math.abs(z-CL.cz);let y=NL.y0[i];if(!NL.fix[i]&&dx<70&&dz<70)y=microHeight(x,z);NL.y[i]=y;a[i*3+1]=(y+NL.hh[i])*s;
+    if(dx<220&&dz<220&&k<300){const q=k*16;for(const [m,sy,yy] of [[pm,NL.hh[i],y-.1],[hm,1,y+NL.hh[i]]]){m.fill(0,q,q+16);m[q]=m[q+10]=hs;m[q+5]=sy*s;m[q+12]=a[i*3];m[q+13]=yy*s;m[q+14]=a[i*3+2];m[q+15]=1}k++}}
+  X.nlP.count=X.nlH.count=k;X.nlP.instanceMatrix.needsUpdate=X.nlH.instanceMatrix.needsUpdate=true;p.needsUpdate=true;NL.lx=1e9}
+function nightFrame(){const X=R3;if(!NL.on){ENV.eLit.value=0;return}const nf=CL.night||0,s=2/(N*DX),lit=sstep(.2,.55,nf);ENV.eLit.value=lit;X.nlPts.visible=nf>.18;X.nlHM.color.setRGB(.30+.70*lit,.32+.58*lit,.34+.30*lit);if(nf<=.18)return;
+  const u=X.nlMat.uniforms;u.vh.value=X.renderer.domElement.height;u.dpr.value=X.renderer.getPixelRatio();
+  /* 雲海の上から見るとき、雲の下の灯はにじむ程度に弱める */
+  const cv=P.cloud==='sea'?CLD.cov:null;u.ct.value=cv?CLD.zc*s:1e9;const ck=cv?CLD.zc+'|'+P.cq:null;if(cv&&NL.cov!==ck){NL.cov=ck;const a=X.nlPts.geometry.attributes.la,nc=CLD.nc;for(let i=0;i<NL.n;i++)a.array[i*3+2]=NL.y0[i]<CLD.zc?cv[Math.round(NL.z[i]/DX/(N-1)*(nc-1))*nc+Math.round(NL.x[i]/DX/(N-1)*(nc-1))]:0;a.needsUpdate=true}
+  if(Math.hypot(CL.x-NL.lx,CL.z-NL.lz)>3){NL.lx=CL.x;NL.lz=CL.z;const b=[];for(let i=0;i<NL.n;i++){const dx=NL.x[i]-CL.x,dz=NL.z[i]-CL.z,d=dx*dx+dz*dz;if(d<32400)b.push([d,i])}b.sort((p,q)=>p[0]-q[0]);
+    for(let j=0;j<8;j++){const v=ENV.eLp.value[j],q=b[j];if(!q){v.set(0,0,0,0);continue}const i=q[1];v.set(toWX(clGX(NL.x[i])),(NL.y[i]+NL.hh[i])*s,toWX(clGX(NL.z[i])),(NL.k[i]===1?-1:1)*Math.min(1.3,NL.b[i]))}}}
+function nightClear(){const X=R3;NL.on=false;NL.n=0;NL.lx=1e9;ENV.eLit.value=0;if(X.nlPts){X.scene.remove(X.nlPts);X.nlPts.geometry.dispose();X.nlPts=null}for(const k of ['nlP','nlH'])if(X[k]){X.scene.remove(X[k]);X[k].dispose();X[k]=null}for(const v of ENV.eLp.value)v.set(0,0,0,0);for(let c=0;c<NN;c++)MASK[c*4+3]=255;X.maskT.needsUpdate=true}
 function segT(o,wx,wz){const dx=o.bx-o.ax,dz=o.bz-o.az,l2=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((wx-o.ax)*dx+(wz-o.az)*dz)/l2));return{t,d:Math.hypot(o.ax+dx*t-wx,o.az+dz*t-wz)}}
 function climbNear(){const R=600,f=o=>Math.min(Math.hypot(o.ax-CL.x,o.az-CL.z),Math.hypot(o.bx-CL.x,o.bz-CL.z),segT(o,CL.x,CL.z).d)<R;
   for(const k of ['roads','bridges','tunnels','dams'])CLI.near[k]=CLI[k].filter(f)}
@@ -2315,8 +2373,8 @@ function climbRivers(){const X=R3,T=X.T,s=2/(N*DX);
     const m=new T.Mesh(g,X.clLakeMat);m.receiveShadow=true;m.frustumCulled=false;m.renderOrder=3;grp.add(m)}
   X.clRiv=grp;X.scene.add(grp)}
 function climbInfraMesh(){const X=R3,T=X.T,s=2/(N*DX),hs=2/((N-1)*DX);if(X.clInfra){X.scene.remove(X.clInfra);X.clInfra.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
-  const g=new T.Group();X.clInfra=g;X.scene.add(g);if(!X.clMats)X.clMats={deck:new T.MeshStandardMaterial({color:0xb9b6ae,roughness:.8}),rail:new T.MeshStandardMaterial({color:0x6d7680,roughness:.6}),
-    tube:new T.MeshStandardMaterial({color:0x2a2826,roughness:1,side:T.DoubleSide}),dam:new T.MeshStandardMaterial({color:new T.Color(0xd2cfc6).convertSRGBToLinear(),roughness:.85}),portal:new T.MeshStandardMaterial({color:0xa8a49a,roughness:.9}),light:new T.MeshBasicMaterial({color:0xffe9a8})};
+  const g=new T.Group();X.clInfra=g;X.scene.add(g);if(!X.clMats){X.clMats={deck:new T.MeshStandardMaterial({color:0xb9b6ae,roughness:.8}),rail:new T.MeshStandardMaterial({color:0x6d7680,roughness:.6}),
+    tube:new T.MeshStandardMaterial({color:0x2a2826,roughness:1,side:T.DoubleSide}),dam:new T.MeshStandardMaterial({color:new T.Color(0xd2cfc6).convertSRGBToLinear(),roughness:.85}),portal:new T.MeshStandardMaterial({color:0xa8a49a,roughness:.9}),light:new T.MeshBasicMaterial({color:0xffe9a8})};['deck','rail','dam','portal'].forEach(k=>realize(X.clMats[k],'plain'))}
   const M=X.clMats,W=(wx,y,wz)=>new T.Vector3(toWX(clGX(wx)),y*s,toWX(clGX(wz)));
   const place=(geo,mat,a,b,ya,yb,dy,sc)=>{const p=W(a[0],ya,a[1]),q=W(b[0],yb,b[1]),m=new T.Mesh(geo,mat),mid=p.clone().add(q).multiplyScalar(.5);mid.y+=dy*s;m.position.copy(mid);
     m.scale.set(hs,s,hs);m.lookAt(q.x,q.y+dy*s,q.z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m};
@@ -2340,7 +2398,7 @@ function climbInfraMesh(){const X=R3,T=X.T,s=2/(N*DX),hs=2/((N-1)*DX);if(X.clInf
         for(const [qx,qz,qy] of [[px+nx*wl,pz+nz*wl,hl-.3],[px+nx*3.2,pz+nz*3.2,yr],[px-nx*3.2,pz-nz*3.2,yr],[px-nx*wr,pz-nz*wr,hr-.3]])P.push(toWX(clGX(qx)),qy*s,toWX(clGX(qz)));
         if(i>0)for(let k=0;k<3;k++){const a=b-4+k,c=b+k;I.push(a,c,a+1,a+1,c,c+1)}}}
     const gg=new T.BufferGeometry();gg.setAttribute('position',new T.Float32BufferAttribute(P,3));gg.setIndex(I);gg.computeVertexNormals();
-    if(!M.ramp)M.ramp=new T.MeshStandardMaterial({color:new T.Color(0x8d8778).convertSRGBToLinear(),roughness:1,side:T.DoubleSide});const m=new T.Mesh(gg,M.ramp);m.receiveShadow=true;g.add(m)}
+    if(!M.ramp)M.ramp=new T.MeshStandardMaterial({color:new T.Color(0x8d8778).convertSRGBToLinear(),roughness:1,side:T.DoubleSide});if(!M.rampR){M.rampR=true;realize(M.ramp,'plain')}const m=new T.Mesh(gg,M.ramp);m.receiveShadow=true;g.add(m)}
   for(const o of CLI.near.tunnels){const L=Math.hypot(o.bx-o.ax,o.bz-o.az),a=[o.ax,o.az],b=[o.bx,o.bz];
     const arch=new T.CylinderGeometry(3.3,3.3,L,16,1,true,-Math.PI/2,Math.PI);arch.rotateX(-Math.PI/2);place(arch,M.tube,a,b,o.ya,o.yb,0);
     place(new T.BoxGeometry(6.6,.3,L),M.tube,a,b,o.ya,o.yb,-.15);
