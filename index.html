@@ -307,6 +307,9 @@
   .work-meta p { margin: 0; color: var(--muted); font-size: .93rem; }
 
   .work-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 16px; }
+  /* らいさま: 札がゆらゆら揺れる */
+  .emblem .sway { transform-origin: 66px 78px; animation: sway 4.5s ease-in-out infinite alternate; }
+  @keyframes sway { from { transform: rotate(-5deg); } to { transform: rotate(4deg); } }
   .emblem .e-bit.off { fill: var(--border-hi); }
 
   /* =====================================================================
@@ -389,7 +392,7 @@
         <ul class="badges mono">
           <li class="badge"><span class="led"></span>STATUS: <b>ONLINE</b></li>
           <li class="badge"><span class="led cyan"></span>EXPERIMENTS: <b>04</b></li>
-          <li class="badge"><span class="led amber"></span>ARCHIVE: <b>2047 / 2111 / 2175</b></li>
+          <li class="badge"><span class="led amber"></span>ARCHIVE: <b>1985 / 2047 / 2111 / 2175</b></li>
         </ul>
       </div>
       <div class="scope" aria-hidden="true">
@@ -507,7 +510,7 @@
           <img src="./assets/thumb-mountain.png" alt="隆起と浸食シミュレーターの画面" loading="lazy" onerror="this.style.display='none'">
           <span class="chip mono">EXP-03</span>
           <!-- 更新日: 更新したら datetime と表示の両方を書き換え -->
-          <time class="updated mono" datetime="2026-12-24"><span class="k">UPDATED</span>2026.12.24</time>
+          <time class="updated mono" datetime="2026-12-27"><span class="k">UPDATED</span>2026.12.27</time>
         </div>
         <div class="card-body">
           <div class="card-id mono">UPLIFT / EROSION / RELIEF MAP</div>
@@ -575,6 +578,58 @@
     </div>
 
     <ul class="works">
+
+      <!-- ▼ WORK: らいさまが鳴ったら、閉店です ▼  (元ファイル: novels/raisama/raisama.md → .html で公開) -->
+      <li class="work">
+        <div class="work-head">
+          <!-- マーク: 居眠り中の雷雲と「閉店」の札 -->
+          <svg class="emblem" viewBox="0 0 132 132" role="img" aria-label="居眠りする雷雲と閉店の札">
+            <!-- いびき -->
+            <g fill="none" stroke="#e8a35c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M106 25h7l-7 8h7"/>
+              <path d="M117 11h5l-5 6h5"/>
+            </g>
+            <!-- ゆるい稲妻 -->
+            <g fill="#ffd257" stroke="#8a5f3c" stroke-width="2" stroke-linejoin="round">
+              <path d="M27 82l-8 14h7l-4 13 14-17h-7l6-10z"/>
+              <path d="M105 82l-7 10h7l-3 13 13-16h-7l5-7z"/>
+            </g>
+            <!-- 閉店の札 -->
+            <g class="sway">
+              <path d="M54 76l-6 18M78 76l6 18" fill="none" stroke="#b08a63" stroke-width="2" stroke-linecap="round"/>
+              <rect x="40" y="93" width="52" height="27" rx="6" fill="#e2725b" stroke="#8a5f3c" stroke-width="2.4"/>
+              <text x="66" y="112.5" text-anchor="middle" font-size="17" font-weight="700" letter-spacing="2" fill="#fff6e3">閉店</text>
+            </g>
+            <!-- つの・雲 -->
+            <g stroke="#8a5f3c" stroke-width="2.6" stroke-linejoin="round">
+              <path d="M42 36q-1-12 3-18q8 5 10 14z" fill="#ffd257"/>
+              <path d="M78 31q3-10 10-15q4 7 2 18z" fill="#ffd257"/>
+              <path d="M34 80C14 80 10 55 30 51C28 31 52 23 64 35C75 21 103 27 101 49C122 52 119 80 99 80Z" fill="#fbeed6"/>
+            </g>
+            <!-- 寝顔 -->
+            <g fill="none" stroke="#6b4a30" stroke-width="2.6" stroke-linecap="round">
+              <path d="M46 56q5 5 10 0M76 56q5 5 10 0"/>
+            </g>
+            <ellipse cx="66" cy="66" rx="3.6" ry="4.2" fill="#c9654f"/>
+            <ellipse cx="43" cy="65" rx="5" ry="3" fill="#f4a896" opacity=".8"/>
+            <ellipse cx="89" cy="65" rx="5" ry="3" fill="#f4a896" opacity=".8"/>
+          </svg>
+
+          <div class="work-meta">
+            <!-- 更新日: 更新したら datetime と表示の両方を書き換え -->
+            <div class="file mono">ARCHIVE://novels/raisama/raisama.md<time class="upd" datetime="2026-12-28"><span class="k">UPDATED</span>2026.12.28</time></div>
+            <div class="work-title">
+              <h3>『らいさまが鳴ったら、<span style="display:inline-block">閉店です』</span></h3>
+              <span class="genre mono">全13話＋エピローグ</span>
+            </div>
+            <p>昭和の緩いコメディ小説です</p>
+            <div class="work-actions">
+              <a class="btn" href="./novels/raisama/raisama.html">読む →</a>
+            </div>
+          </div>
+        </div>
+      </li>
+      <!-- ▲ WORK ここまで ▲ -->
 
       <!-- ▼ WORK: 2047年 ▼  (元ファイル: novels/2047/2047.md → .html で公開) -->
       <li class="work">
