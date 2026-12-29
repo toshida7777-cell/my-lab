@@ -153,14 +153,93 @@ select{font:inherit;padding:7px 8px;border-radius:7px;border:1px solid #9c8f6a;b
 @media(max-width:560px){.fin th:nth-child(n+5),.fin td:nth-child(n+5){display:none}}
 .rk{font:700 24px/1 var(--mincho)}
 .rules{font-size:14px;line-height:1.75;padding-left:1.3em;margin:10px 0}
+
+/* ===== スマホ専用レイアウト（短辺520px未満） ===== */
+#safe{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#mob,#bMenu{display:none}
+.mob #sq,.mob #menu,.mob .card{display:none}
+.mob #bMenu{display:block}
+.mob #mob{display:grid;position:absolute;left:4px;right:4px;top:3px;height:var(--th);gap:2px 6px}
+.mob.ml #mob{grid-template-columns:var(--sw) 1fr var(--sw);grid-template-rows:auto auto 1fr;grid-template-areas:"l t r" "l i r" "l o r"}
+.mob.mp #mob{grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr auto;grid-template-areas:"t t" "l r" "i i" "o o"}
+#m3{grid-area:l}#m2{grid-area:t}#m1{grid-area:r}#mi{grid-area:i}#mr{grid-area:o}
+.mb{min-width:0;display:flex;flex-direction:column;gap:2px}
+.mb .top{display:flex;gap:5px;align-items:center;justify-content:space-between}
+.mb .melds{flex-wrap:wrap;gap:3px 5px}
+.mb.on .mc,#m0.on{box-shadow:inset 0 0 0 2px var(--brass)}
+.mc{flex:none;height:32px;display:grid;grid-template-columns:28px auto;column-gap:4px;align-items:center;padding:0 7px 0 2px;border-radius:8px;background:#0a2a20d8;white-space:nowrap;line-height:1.15}
+.mc .ava{width:27px;height:27px;font-size:16px;box-shadow:none}
+.mc .a{font-size:11px;font-weight:700;color:#fff}.mc .tag{font-size:10px;padding:0 4px}
+.mc .b{font-size:14px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}.mc .wd{font-size:13px}
+.mc .badge{font-size:10px;padding:0 4px}
+.mriv .row{display:flex;align-items:flex-start}
+.mriv .side>.tile{bottom:0}.mriv .side{height:calc(var(--w)*1.34)}
+.mob .tile{border-radius:calc(var(--w)*.1)}
+.mob.ml #m2 .mriv,.mob.ml #mr{align-self:center}
+#mi{display:flex;align-items:center;justify-content:center;gap:3px 9px;flex-wrap:wrap;align-self:center;background:#0a261de0;border-radius:8px;padding:3px 8px;font-size:12px;line-height:1.2;white-space:nowrap;box-shadow:0 0 0 1px var(--brass-d)}
+#mi b{font:700 16px/1.1 var(--mincho);color:#fff3d2}#mi strong{font-size:15px;color:#fff}
+#mi .dr{display:flex;gap:2px;align-items:center}#mi .dr .tile{--w:20px}
+.mob #m0{position:absolute;left:0;bottom:0}
+.mob.mp #m0{bottom:-35px}
+.mob #hand,.mob.mp #hand{left:4px;top:auto;bottom:6px;display:block}
+.mob #hand .hr{display:flex}.mob #hand .hr+.hr{margin-top:5px}
+.mob #hand .tile{--w:var(--hw)}
+.mob #hand .gap{margin-left:calc(var(--hw)*.2)}
+.mob #hand button.tile:not(:disabled):hover{transform:none}
+.mob #hand .tile.up,.mob #hand button.tile.up:hover{transform:translateY(-9px);outline:3px solid #ffdf6e;z-index:3}
+.mob #hand .tile.wait::after{top:2px;left:auto;right:3px;width:9px;height:9px;box-shadow:0 0 0 1.5px #7a5a10}
+.mob #hand .hr>.gap:first-child{margin-left:0}
+.mob .melds .side>.tile.up{bottom:calc(var(--w)*.42)}
+.mob #mymeld{right:4px;bottom:8px;gap:4px}
+.mob #mymeld .tile,.mob #mymeld .side{--w:var(--mw)}
+.mob #tog{left:auto;right:4px;top:auto;bottom:var(--hb);gap:4px}
+.mob .sm{height:32px;padding:0 9px;font-size:12px}
+.mob #acts{top:auto;right:4px;bottom:var(--ab);max-width:calc(100% - 8px);gap:6px;flex-wrap:wrap;z-index:12}
+.mob .act{min-width:66px;height:46px;padding:0 12px;font-size:18px}
+.mob .act .tile{--w:25px}
+.mob #hint{left:4px;top:auto;bottom:calc(var(--hb) + 35px);min-height:0;gap:4px;font-size:12px;border-radius:7px;background:#08231bee;padding:3px 7px;z-index:11;max-width:calc(100% - 8px);flex-wrap:wrap}
+.mob #hint:empty{display:none}.mob #hint .tile{--w:21px}
+.mob.mp #hint{left:auto;right:4px;bottom:var(--hb);max-width:calc(100% - 132px);min-height:32px}
+.mob .shout{font-size:32px;padding:7px 16px 8px 20px}
+.shout,.say{pointer-events:none}
+.mob .say{font-size:11px;line-height:26px;height:28px;padding:1px 8px;max-width:none;white-space:nowrap;border-radius:7px}
+.mob .say::before{left:-5px;top:9px;border:5px solid transparent;border-left:0;border-right-color:#fffaf0}
+.target{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;background:#08231be8;border-radius:8px;padding:4px 9px;height:46px;white-space:nowrap}
+.target .tile{--w:27px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin-top:14px}
+.mgrid button{height:48px;border-radius:9px;border:1px solid #9c8f6a;background:#fff;font-weight:700;color:var(--ink)}
+.mgrid button[aria-pressed=true]{background:var(--felt);color:#fff}
+@media(max-width:519px),(max-height:519px){
+  dialog{width:calc(100vw - 12px);max-height:calc(100dvh - 10px)}
+  .dlg{padding:12px 14px 0}
+  .foot{position:sticky;bottom:0;margin:8px -14px 0;padding:8px 14px 10px;background:#f7f1e0;z-index:5}
+  .go{height:46px;padding:0 16px;font-size:16px;white-space:nowrap}.lnk{padding:6px}
+  .wh{margin:8px 0 6px}.st{margin-top:8px;font-size:14px}.st td,.st th{padding:4px 5px}
+  .yk{font-size:14px}.yk li{padding:3px 2px}.total .p{font-size:34px}.total .l{font-size:20px}
+  .whead .ava{width:38px;height:38px;font-size:22px}.dlg h2{font-size:21px}.whead .q{margin:0;font-size:12px}
+  .roster{margin:8px 0}.opts{padding-top:9px}
+}
+@media(max-height:519px) and (min-width:560px){
+  .wg{display:grid;grid-template-columns:1fr auto 1.35fr;gap:4px 16px;align-items:start;margin-top:6px}
+  .wg .res{display:contents}.wg .st{margin-top:0;font-size:13px}.wg .total{align-self:start}
+  .wh .tile,.wh .side{--w:clamp(20px,4.6vw,34px)}
+  .roster{grid-template-columns:repeat(3,1fr)!important}
+  .dlg:has(.opts) .roster small,.dlg:has(.opts)>p{display:none}
+  .dlg:has(.wg){padding-top:7px}.whead .ava{width:28px;height:28px;font-size:16px}.whead>div:last-child{display:flex;gap:12px;align-items:baseline}
+  .wh{margin:5px 0 4px}.wg .st tr:first-child{display:none}.wg .st td{padding:2px 5px}
+  .total .p{font-size:28px}.total .l{font-size:17px}.total .f{font-size:13px}.total .d{margin:0;font-size:12px}
+  .dlg:has(.wg) .foot{margin-top:4px;padding:5px 14px 6px}.dlg:has(.wg) .go{height:38px}
+}
 </style>
 </head>
 <body>
+<div id="safe"></div>
 <div id="view"><div id="stage">
+  <div id="mob"><div id="m3" class="mb"></div><div id="m2" class="mb"></div><div id="m1" class="mb"></div><div id="mi"></div><div id="mr" class="mriv"></div><div id="m0" class="mc"></div></div>
   <div id="menu"><h1>六雀荘</h1><div class="bs"><button class="sm" id="bRule">ルール・役</button><button class="sm" id="bSnd" aria-pressed="true">音</button><button class="sm" id="bNew">最初から</button></div></div>
   <div id="sq"><div class="seat s2"></div><div class="seat s3"></div><div class="seat s1"></div><div class="seat s0"></div><div id="mid"></div></div>
   <div id="c0" class="card"></div><div id="c1" class="card"></div><div id="c2" class="card"></div><div id="c3" class="card"></div>
-  <div id="tog"><button class="sm" id="bNoCall" aria-pressed="false">鳴きなし</button><button class="sm" id="bAuto" aria-pressed="false">自動和了</button></div>
+  <div id="tog"><button class="sm" id="bNoCall" aria-pressed="false">鳴きなし</button><button class="sm" id="bAuto" aria-pressed="false">自動和了</button><button class="sm" id="bMenu" aria-label="メニュー">☰</button></div>
   <div id="hint" aria-live="polite"></div><div id="acts"></div>
   <div id="hand"></div><div id="mymeld" class="melds"></div>
 </div></div>
@@ -1179,9 +1258,10 @@ const Snd = {
    9. 画面
    ============================================================ */
 let G = null;
-const conf = { red: true, uma: '10-20', speed: 1 };
+const conf = { red: true, uma: '10-20', speed: 1, tap2: true };
+const canFull = !!document.documentElement.requestFullscreen;
 const UI = {
-  extra: 0, mode: null, turnOpt: null, resolve: null, armed: null, sayT: {},
+  extra: 0, mob: false, L: null, taught: 0, mode: null, turnOpt: null, resolve: null, armed: null, sayT: {},
   /* --- 部品 --- */
   tile(id, cls = '', tag = 'div', attr = '') {
     if (id === null) return `<${tag} class="tile back ${cls}" ${attr}></${tag}>`;
@@ -1204,6 +1284,7 @@ const UI = {
   render(ev) {
     if (!G) return;
     if (ev === 'discard') Snd.play('discard'); else if (ev === 'call') Snd.play('call'); else if (ev === 'win') Snd.play('win'); else if (ev === 'draw') Snd.play('draw');
+    if (this.mob) { this.renderMob(); this.renderHand(); this.hint(); return; }
     for (const p of G.P) this.renderSeat(p);
     const mid = G.P.map(p => `<div class="edge e${p.seat} ${p.seat === G.turn ? 'on' : ''} ${p.seat === G.dealer ? 'oya' : ''}"><div class="sc"><i>${WINDS[G.seatWind(p.seat) - 27]}</i>${fmt(p.score)}</div>${p.stick ? '<div class="stick"></div>' : ''}</div>`).join('');
     $('#mid').innerHTML = mid + `<div id="info"><b>${G.roundName()}</b><div class="sub">${G.honba}本場・供託 ${G.sticks}</div><div class="dr" title="ドラ表示牌">${[0, 1, 2, 3, 4].map(i => this.tile(i <= G.kans ? G.dead14[4 + i] : null)).join('')}</div><div class="rem">残り <strong>${G.remaining()}</strong> 枚</div></div>`;
@@ -1223,13 +1304,65 @@ const UI = {
     c.className = 'card' + (p.seat === G.turn ? ' on' : ''); c.style.setProperty('--c', p.ch.color);
     c.innerHTML = `<div class="ava">${p.ch.icon}</div><div><div class="nm">${esc(p.name)} ${p.riichi ? '<span class="badge">リーチ</span>' : ''}</div><div class="mt"><span class="wd ${oya ? 'oya' : ''}">${w}${oya ? '・親' : ''}</span>${p.human ? '' : `<span class="tag">${p.ch.tag}</span>`}<span class="pt">${fmt(p.score)}</span></div></div>`;
   },
+  /* --- スマホ用: 全員の河を正立で並べ、手牌に幅を使い切る --- */
+  river(p, width, cols, rows, w) {
+    const a = p.river.filter(r => !r.gone), L = G.lastDiscard;
+    if (a.length > cols * rows) cols = Math.ceil(a.length / rows);
+    const tw = Math.min(w, width / (cols + .36)), out = [];
+    for (let i = 0; i < Math.max(a.length, 1); i += cols) out.push(a.slice(i, i + cols));
+    const f = r => { const t = this.tile(r.id, (L && L.id === r.id ? 'last ' : '') + (r.tg ? 'tg ' : '') + (this.isDora(r.id) ? 'dora' : ''), 'div', `style="--w:${tw}px"`); return r.side ? `<div class="side" style="--w:${tw}px">${t}</div>` : t; };
+    return `<div class="mriv" style="min-height:${rows * w * 1.36}px">${out.map(q => `<div class="row" style="height:${tw * 1.38}px">${q.map(f).join('')}</div>`).join('')}</div>`;
+  },
+  meldUnits(m) { return m.type === 'ankan' ? 4 : m.type === 'minkan' ? 4.34 : 3.34; },
+  mcard(p, short) {
+    const oya = p.seat === G.dealer;
+    return `<div class="ava" style="--c:${p.ch.color}">${p.ch.icon}</div><div>${short ? '' : `<div class="a">${esc(p.name)}${p.human ? '' : ` <span class="tag" style="--c:${p.ch.color}">${p.ch.tag}</span>`}</div>`}<div class="b"><span class="wd ${oya ? 'oya' : ''}">${WINDS[G.seatWind(p.seat) - 27]}${oya ? '親' : ''}</span> ${fmt(p.score)}${p.riichi ? ' <span class="badge">リーチ</span>' : ''}</div></div>`;
+  },
+  renderMob() {
+    const { w, h, land, sw, th } = this.L, P = G.P, box = s => $('#m' + s);
+    const cw = land ? w - 2 * sw - 20 : w - 8;
+    // 対面の副露が多いときだけ上段を高くする
+    const many = land && P[2].melds.length > 2, topH = many ? 54 : 32;
+    const mres = P[1].melds.length > 2 || P[3].melds.length > 2 ? 62 : 32;       // 縦画面: 左右の副露に取る高さ
+    const rc = land ? Math.min((th - topH - 52 - 8) / (4 * 1.38), cw / 9.36) : Math.min((th - 32 - 32 - mres - 34 - 14) / (7 * 1.38), (cw / 2 - 3) / 6.36);
+    const sideW = land ? sw : cw / 2 - 3, sc = land ? Math.floor(sideW / rc - .36) : 6;
+    const melds = (p, width, room) => {
+      if (!p.melds.length) return '';
+      // 1段と2段のうち、牌が大きくなる方を選ぶ
+      const n = p.melds.length, u = Math.max(...p.melds.map(m => this.meldUnits(m)));
+      const fitW = k => (width - 5 * k - 2) / (k * u), one = Math.min(fitW(n), room / 1.42), two = Math.min(fitW(Math.min(2, n)), (room - 4) / 2.84);
+      const mw = Math.min(21, Math.max(one, two));
+      return `<div class="melds">${p.melds.map(m => this.meld(m)).join('').replace(/class="(tile|side)/g, `style="--w:${mw}px" class="$1`)}</div>`;
+    };
+    for (const s of [1, 3]) {
+      box(s).className = 'mb' + (G.turn === s ? ' on' : '');
+      box(s).innerHTML = `<div class="mc" id="k${s}">${this.mcard(P[s])}</div>${this.river(P[s], sideW, sc, 3, rc)}${melds(P[s], sideW, land ? th - 34 - 34 - 3 * rc * 1.36 - 6 : mres)}`;
+    }
+    const cardW = many ? 100 : 138;
+    box(2).className = 'mb' + (G.turn === 2 ? ' on' : '');
+    box(2).innerHTML = `<div class="top" style="height:${topH}px"><div class="mc" id="k2">${this.mcard(P[2], many)}</div>${melds(P[2], cw - cardW, topH)}</div>${this.river(P[2], cw, land ? 9 : 12, 2, rc)}`;
+    $('#mr').innerHTML = this.river(P[0], cw, land ? 9 : 12, 2, rc);
+    box(0).className = 'mc' + (G.turn === 0 ? ' on' : ''); box(0).innerHTML = this.mcard(P[0]);
+    $('#mi').innerHTML = `<b>${G.roundName()}</b><span>${G.honba}本場・供託${G.sticks}</span><span class="dr">ドラ表示 ${G.doraInds().map(i => this.tile(i)).join('')}</span><span>残り <strong>${G.remaining()}</strong></span>`;
+  },
   renderHand() {
     const p = G.P[0], el = $('#hand'), o = this.turnOpt, ids = p.hand.filter(i => i !== p.drawn);
     if (p.drawn !== null) ids.push(p.drawn);
     const allow = !o ? [] : this.mode === 'riichi' ? o.riichi : o.discards;
     const cand = o && !p.riichi ? o.riichi : [];
     el.className = this.mode === 'riichi' || (o && o.forbid.length) ? 'pick' : '';
-    el.innerHTML = ids.map(i => this.tile(i, [i === p.drawn ? 'gap' : '', this.isDora(i) ? 'dora' : '', i === this.armed ? 'up' : '', cand.includes(i) ? 'wait' : ''].join(' '), 'button', `data-id="${i}" ${allow.includes(i) ? '' : 'disabled'}`)).join('');
+    const tl = ids.map(i => this.tile(i, [i === p.drawn ? 'gap' : '', this.isDora(i) ? 'dora' : '', i === this.armed ? 'up' : '', cand.includes(i) ? 'wait' : ''].join(' '), 'button', `data-id="${i}" ${allow.includes(i) ? '' : 'disabled'}`));
+    if (this.mob) {
+      const { w, land, hw } = this.L, per = land ? 14 : 7;
+      el.innerHTML = (tl.length > per ? [tl.slice(0, per), tl.slice(per)] : [tl]).map(r => `<div class="hr">${r.join('')}</div>`).join('');
+      if (p.melds.length) {                       // 副露は空いた幅いっぱいまで
+        const last = land ? ids.length : ids.length > per ? ids.length - per : 0, u = p.melds.reduce((s, m) => s + this.meldUnits(m), 0);
+        const lift = !land && ids.length <= per;
+        const free = w - 8 - (last ? (last + .25) * hw + 6 : 0) - 4 * p.melds.length;
+        $('#stage').style.setProperty('--mw', Math.min(hw * .82, free / u) + 'px');
+        el.style.bottom = lift ? 6 + hw * 1.34 + 5 + 'px' : '';
+      } else el.style.bottom = '';
+    } else { el.style.bottom = ''; el.innerHTML = tl.join(''); }
     $('#mymeld').innerHTML = p.melds.map(m => this.meld(m)).reverse().join('');
   },
   // 待ち表示（discard: その牌を切った場合）
@@ -1239,7 +1372,7 @@ const UI = {
     else if (p.hand.length % 3 === 1) ids = p.hand;
     const ws = ids && ids.length % 3 === 1 ? waitsFor(ids, p.melds) : [];
     if (!ws.length) {
-      el.innerHTML = this.mode === 'riichi' ? 'リーチ宣言牌を選んでください' : this.turnOpt && this.armed !== null ? 'もう一度タップで打牌' : ''; return;
+      el.innerHTML = this.mode === 'riichi' ? 'リーチ宣言牌を選んでください' : this.turnOpt && this.armed !== null && this.taught < 2 ? 'もう一度タップで打牌' : ''; return;
     }
     const vis = AI.visible(G, p), riv = new Set(p.river.map(r => T(r.id))); if (discard !== null) riv.add(T(discard));
     const fur = ws.some(t => riv.has(t)) || p.riichiFuriten || (discard === null && p.tempFuriten);
@@ -1254,6 +1387,10 @@ const UI = {
     const d = document.createElement('div'), port = $('#stage').classList.contains('port'), cx = port ? 360 : 640, cy = port ? 440 + this.extra / 2 : 308;
     const [dx, dy] = [[0, 215], [215, 0], [0, -215], [-215, 0]][seat];
     d.className = 'shout'; d.textContent = text; d.style.left = cx + dx + 'px'; d.style.top = cy + dy + 'px';
+    if (this.mob) {
+      const s = $('#stage').getBoundingClientRect(), b = $(seat ? '#m' + seat : '#mr').getBoundingClientRect();
+      d.style.left = Math.max(70, Math.min(s.width - 70, b.left - s.left + b.width / 2)) + 'px'; d.style.top = b.top - s.top + Math.max(b.height / 2, 24) + 'px';
+    }
     $('#stage').append(d); setTimeout(() => d.remove(), 900);
   },
   say(seat, k) {
@@ -1261,16 +1398,20 @@ const UI = {
     if (this.sayT[seat]) { clearTimeout(this.sayT[seat].t); this.sayT[seat].el.remove(); }
     const d = document.createElement('div'), c = $('#c' + seat);
     d.className = 'say'; d.textContent = s; d.style.left = c.offsetLeft + 'px'; d.style.top = c.offsetTop + c.offsetHeight + 10 + 'px';
+    if (this.mob) {
+      const st = $('#stage').getBoundingClientRect(), b = $('#k' + seat).getBoundingClientRect();
+      d.style.left = b.left - st.left + 34 + 'px'; d.style.top = b.top - st.top + 2 + 'px';
+    }
     $('#stage').append(d);
-    this.sayT[seat] = { el: d, t: setTimeout(() => { d.remove(); this.sayT[seat] = null; }, 2600) };
+    this.sayT[seat] = { el: d, t: setTimeout(() => { d.remove(); this.sayT[seat] = null; }, this.mob ? 1800 : 2600) };
   },
   async handStart() {
     this.turnOpt = null; this.mode = null; this.acts([]);
     this.render(); await G.pause(500);
   },
   /* --- 入力 --- */
-  acts(list) {
-    const el = $('#acts'); el.innerHTML = '';
+  acts(list, lead = '') {
+    const el = $('#acts'); el.innerHTML = lead; $('#tog').style.visibility = this.mob && this.L.land && list.length ? 'hidden' : '';
     for (const a of list) {
       const b = document.createElement('button'); b.className = 'act ' + (a.cls || ''); b.innerHTML = a.html; if (a.aria) b.setAttribute('aria-label', a.aria);
       b.onclick = a.fn; el.append(b);
@@ -1309,14 +1450,15 @@ const UI = {
       if (o.kan) many('kan', [o.kan], 'カン');
       many('pon', o.pon, 'ポン'); many('chi', o.chi, 'チー');
       l.push({ html: 'スキップ', cls: 'sub', fn: () => this.finish({ type: 'pass' }) });
-      this.acts(l);
+      this.acts(l, `<div class="target">${['', '下家', '対面', '上家'][from]}${this.tile(id)}</div>`);
     });
   },
   clickTile(id, touch) {
     const o = this.turnOpt; if (!o || !this.resolve) return;
     const allow = this.mode === 'riichi' ? o.riichi : o.discards;
     if (!allow.includes(id)) return;
-    if (touch && this.armed !== id) { this.armed = id; this.renderHand(); this.hint(id); return; }
+    if (touch && conf.tap2 && this.armed !== id) { this.armed = id; this.renderHand(); this.hint(id); return; }
+    if (touch) this.taught++;
     this.finish({ type: this.mode === 'riichi' ? 'riichi' : 'discard', id });
   },
   /* --- ダイアログ --- */
@@ -1337,9 +1479,9 @@ const UI = {
     return this.dialog(`<div class="whead"><div class="ava" style="--c:${p.ch.color}">${p.ch.icon}</div><div><h2>${esc(p.name)}　${r.tsumo ? 'ツモ' : 'ロン'}</h2>${say ? `<div class="q">「${esc(say)}」</div>` : ''}</div></div>
       <div class="wh"><div class="h">${tl(r.show)}</div><div class="win">${this.tile(r.winId)}</div>${r.melds.length ? `<div class="melds">${r.melds.map(m => this.meld(m)).join('')}</div>` : ''}</div>
       <div class="inds"><span>ドラ表示 ${tl(r.dora)}</span>${r.ura.length ? `<span>裏ドラ表示 ${tl(r.ura)}</span>` : ''}</div>
-      <div class="res"><ul class="yk">${e.yaku.map(y => `<li>${y[0]}<b>${y[1] === '役満' ? '役満' : y[1] + '飜'}</b></li>`).join('')}</ul>
+      <div class="wg"><div class="res"><ul class="yk">${e.yaku.map(y => `<li>${y[0]}<b>${y[1] === '役満' ? '役満' : y[1] + '飜'}</b></li>`).join('')}</ul>
       <div class="total">${e.limit ? `<div class="l">${e.limit}</div>` : ''}<div class="p">${fmt(total)}<span style="font-size:.45em">点</span></div>${e.yakuman ? '' : `<div class="f">${e.fu}符 ${e.han}飜</div>`}<div class="d">${pay}${add ? '<br>' + add : ''}</div></div></div>
-      ${this.scoreTable(r.before, r.deltas)}${this.next}`, (d, ok) => { d.querySelector('#ok').onclick = () => ok(); });
+      ${this.scoreTable(r.before, r.deltas)}</div>${this.next}`, (d, ok) => { d.querySelector('#ok').onclick = () => ok(); });
   },
   showDraw(r) {
     const note = r.abort ? '途中流局。親は続行、本場が1つ増えます。' : r.nagashi.length ? `${r.nagashi.map(s => esc(G.P[s].name)).join('・')} の流し満貫。` : r.tenpai.length === 0 ? '全員ノーテン' : r.tenpai.length === 4 ? '全員テンパイ' : 'ノーテン罰符 計3,000点';
@@ -1367,12 +1509,20 @@ function title() {
     <div class="opts"><label>赤ドラ<select id="oRed"><option value="1">あり（各5に1枚）</option><option value="0">なし</option></select></label>
     <label>ウマ<select id="oUma"><option>10-20</option><option>5-10</option><option value="0-0">なし</option></select></label>
     <label>進行<select id="oSpd"><option value="1">標準（0.3〜0.5秒）</option><option value="2">ゆっくり</option><option value="0.4">速い</option></select></label></div>
-    <div class="foot"><button class="lnk" id="ru">ルールと役を見る</button><button class="go" id="ok" autofocus>対戦相手を抽選する</button></div>`, (d, ok) => {
+    <div class="foot">${UI.mob && canFull && !document.fullscreenElement ? '<button class="lnk" id="fs">全画面（横向き）</button>' : ''}<button class="lnk" id="ru">ルールと役を見る</button><button class="go" id="ok" autofocus>対戦相手を抽選する</button></div>`, (d, ok) => {
     d.querySelector('#oRed').value = conf.red ? '1' : '0'; d.querySelector('#oUma').value = conf.uma; d.querySelector('#oSpd').value = String(conf.speed);
     const save = () => { conf.red = d.querySelector('#oRed').value === '1'; conf.uma = d.querySelector('#oUma').value; conf.speed = +d.querySelector('#oSpd').value; };
+    const fs = d.querySelector('#fs'); if (fs) fs.onclick = () => { full(); fs.remove(); };
     d.querySelector('#ru').onclick = () => { save(); rules().then(title); };
     d.querySelector('#ok').onclick = () => { save(); ok(); newGame(); };
   });
+}
+async function full() {
+  try {
+    if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    await screen.orientation.lock('landscape');
+  } catch (e) { /* 向きの固定に対応しない端末では全画面だけにする */ }
 }
 function rules() {
   return UI.dialog(`<h2>ルールと役</h2><ul class="rules">
@@ -1387,7 +1537,8 @@ function rules() {
     <li><b>2飜</b>　ダブル立直、七対子、対々和、三暗刻、三槓子、三色同刻、小三元、混老頭、三色同順、一気通貫、混全帯么九（後ろの3つは鳴くと1飜）</li>
     <li><b>3飜</b>　混一色、純全帯么九（鳴くと2飜）、二盃口</li><li><b>6飜</b>　清一色（鳴くと5飜）</li>
     <li><b>役満</b>　国士無双、四暗刻、大三元、字一色、緑一色、清老頭、小四喜、大四喜、九蓮宝燈、四槓子、天和、地和</li></ul>
-    <h2 style="font-size:20px">操作</h2><ul class="rules"><li>手牌をクリックすると打牌。タッチ操作では1回目で牌が上がり、2回目で切ります。</li>
+    <h2 style="font-size:20px">操作</h2><ul class="rules"><li>手牌をクリックすると打牌。タッチ操作では1回目で牌が上がり、2回目で切ります（スマホ画面ではメニュー ☰ から1回に変更可）。</li>
+    <li>スマホは横向きにすると、手牌が1列で大きく表示されます。</li>
     <li>手牌の上に黄色い点が付いた牌は、切ればリーチできる牌です。牌に触れると、その牌を切ったときの待ちが出ます。</li>
     <li>河で少し暗い牌はツモ切り、金の縁はドラです。</li></ul>
     <div class="foot"><button class="go" id="ok" autofocus>閉じる</button></div>`, (d, ok) => { d.querySelector('#ok').onclick = () => ok(); });
@@ -1405,6 +1556,22 @@ async function newGame() {
   g.run().catch(e => { console.error(e); UI.dialog(`<h2>エラーで止まりました</h2><p>${esc(e.message)}</p><div class="foot"><button class="go" id="ok">新しく始める</button></div>`, (d, ok) => { d.querySelector('#ok').onclick = () => { ok(); newGame(); }; }); });
 }
 function fit() {
+  const st0 = $('#stage'), mob = Math.min(innerWidth, innerHeight) < 520;
+  const was = UI.mob; UI.mob = mob; st0.classList.toggle('mob', mob);
+  if (mob) {
+    const c = getComputedStyle($('#safe')), n = k => parseFloat(c['padding' + k]) || 0;
+    const w = innerWidth - n('Left') - n('Right'), h = innerHeight - n('Top') - n('Bottom'), land = w > h;
+    const hw = land ? Math.min((w - 10) / 14.3, h * .2 / 1.34) : Math.min((w - 10) / 7.25, h * .115 / 1.34);
+    const hb = land ? hw * 1.34 + 14 : hw * 2.68 + 20;                 // 手牌の上端
+    UI.L = { w, h, land, hw, sw: w * .305, th: h - hb - (land ? 0 : 35) - 5 };
+    st0.classList.remove('port'); st0.classList.toggle('ml', land); st0.classList.toggle('mp', !land);
+    Object.assign(st0.style, { width: w + 'px', height: h + 'px', left: n('Left') + 'px', top: n('Top') + 'px', transform: 'none' });
+    for (const [k, v] of Object.entries({ hw, hb, sw: UI.L.sw, th: UI.L.th, ab: hb + (land ? 0 : 36) })) st0.style.setProperty('--' + k, v + 'px');
+    if (G) UI.render();
+    return;
+  }
+  Object.assign(st0.style, { width: '', left: '', top: '' }); st0.classList.remove('ml', 'mp');
+  if (was && G) UI.render();
   const w = innerWidth, h = innerHeight, port = w / h < .95, W = port ? 720 : 1280, ex = port ? Math.max(0, Math.min(230, W * h / w - 1130)) : 0, H = port ? 1130 + ex : 800, s = Math.min(w / W, h / H), st = $('#stage');
   UI.extra = ex; st.style.setProperty('--ex', ex + 'px'); st.style.height = H + 'px'; st.classList.toggle('port', port); st.style.transform = `scale(${s}) translate(-50%,-50%)`;
 }
@@ -1419,6 +1586,19 @@ const toggle = (b, k) => { const v = b.getAttribute('aria-pressed') !== 'true'; 
 $('#bNoCall').onclick = e => toggle(e.currentTarget, 'noCall');
 $('#bAuto').onclick = e => toggle(e.currentTarget, 'auto');
 $('#bSnd').onclick = e => { Snd.on = toggle(e.currentTarget); };
+$('#bMenu').onclick = () => {
+  if ($('#dlg').open) return;
+  const on = v => `aria-pressed="${!!v}"`;
+  UI.dialog(`<h2>メニュー</h2><div class="mgrid">${canFull ? `<button id="mf">${document.fullscreenElement ? '全画面をやめる' : '全画面（横向き）'}</button>` : ''}<button id="mt" ${on(conf.tap2)}>2回タップで打牌</button><button id="ms" ${on(Snd.on)}>効果音</button><button id="mu">ルール・役</button><button id="mn">最初から</button></div><div class="foot"><button class="go" id="ok">対局に戻る</button></div>`, (d, ok) => {
+    const q = s => d.querySelector(s);
+    if (canFull) q('#mf').onclick = () => { full(); ok(); };
+    q('#mt').onclick = e => { conf.tap2 = toggle(e.currentTarget); };
+    q('#ms').onclick = e => { Snd.on = toggle(e.currentTarget); $('#bSnd').setAttribute('aria-pressed', Snd.on); };
+    q('#mu').onclick = () => { ok(); rules(); };
+    q('#mn').onclick = () => { ok(); $('#bNew').click(); };
+    q('#ok').onclick = () => ok();
+  });
+};
 $('#bRule').onclick = () => { if (!$('#dlg').open) rules(); };
 $('#bNew').onclick = () => {
   if ($('#dlg').open) return;
