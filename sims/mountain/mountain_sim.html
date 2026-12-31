@@ -1509,9 +1509,10 @@ function forestGrid(){if(!fnzOk){fnzOk=true;for(let y=0;y<N;y++)for(let x=0;x<N;
 const SHB=new Uint8Array(NN).fill(255);let shRow=0,shSun=null;
 /* 山影（登山中）：影の描画範囲は登山者の周り±110 mだけなので、遠くの山が落とす影は50 m格子で光線をたどって求める。少しずつ計算し、1周したら反映する。太陽が約0.4°動くまでは次の周を始めない（shadeTick） */
 let shT=0;function shadeTick(now){if(shRow===0){if(SUN[1]<-.05)return;if(shSun&&shSun[0]*SUN[0]+shSun[1]*SUN[1]+shSun[2]*SUN[2]>.999975||now-shT<1500)return;shT=now}sunShade(false)}
-function sunShade(all){const X=R3;if(!X)return;if(!shSun||shRow===0)shSun=[SUN[0],SUN[1],SUN[2]];const sl=Math.hypot(shSun[0],shSun[2])||1e-6,ux=shSun[0]/sl,uz=shSun[2]/sl,tE=shSun[1]/sl,rows=all?N:Math.ceil(N/40),r1=Math.min(N,shRow+rows);
+let shMx=9000;
+function sunShade(all){const X=R3;if(!X)return;if(shRow===0){shMx=0;for(let c=0;c<NN;c++)if(h[c]>shMx)shMx=h[c]}/* 一番高い所より上に出た光線は、もう何にも遮られない */if(!shSun||shRow===0)shSun=[SUN[0],SUN[1],SUN[2]];const sl=Math.hypot(shSun[0],shSun[2])||1e-6,ux=shSun[0]/sl,uz=shSun[2]/sl,tE=shSun[1]/sl,rows=all?N:Math.ceil(N/40),r1=Math.min(N,shRow+rows);
   for(let y=shRow;y<r1;y++)for(let x=0;x<N;x++){const h0=h[y*N+x];let m=1;for(let d=1.5;d<N*.6;d*=1.22){const qx=x+ux*d,qy=y+uz*d;if(qx<0||qy<0||qx>=N-1||qy>=N-1)break;const ix=qx|0,iy=qy|0,fx=qx-ix,fy=qy-iy,k=iy*N+ix,hq=(h[k]*(1-fx)+h[k+1]*fx)*(1-fy)+(h[k+N]*(1-fx)+h[k+N+1]*fx)*fy;
-      const ry=h0+d*DX*tE+4;if(ry>7000)break;const g=(ry-hq)/(d*DX*.03+12);if(g<m){m=g;if(m<=-1)break}}SHB[y*N+x]=Math.round(255*Math.max(0,Math.min(1,(m+1)/2)))}
+      const ry=h0+d*DX*tE+4;if(ry>shMx)break;const g=(ry-hq)/(d*DX*.03+12);if(g<m){m=g;if(m<=-1)break}}SHB[y*N+x]=Math.round(255*Math.max(0,Math.min(1,(m+1)/2)))}
   shRow=r1;if(shRow>=N){shRow=0;for(let c=0;c<NN;c++)MASK[c*4]=SHB[c];X.maskT.needsUpdate=true}}
 /* 湖面：湖のセルを含む格子の四角を湖面の高さで覆う（以前は湖底に青く塗っていた）。片側が深く落ちる流れ出し口には張り出さない */
 function lakeMesh(X){const T=X.T,s=2/(N*DX)*P.exag;if(X.lakeM){X.scene.remove(X.lakeM);X.lakeM.geometry.dispose();X.lakeM=null}if(!on.water)return;const V=[],C=[],A=[],w=x=>-1+2*x/(N-1),L=c=>lk[c]>1.5&&!KDRY[c]&&h[c]>slNow;
@@ -2041,7 +2042,9 @@ const REALS=[
  {n:'エベレスト',lat:27.9881,lon:86.9250,g:{mode:'layer',a:3,b:0},ela:5500,s:'ヒマラヤの氷河'},
  {n:'キリマンジャロ',lat:-3.0674,lon:37.3556,g:{mode:'single',a:1},ela:5700,s:'赤道直下の乾いた火山'},
  {n:'マッターホルン',lat:45.9763,lon:7.6586,g:{mode:'single',a:0},ela:3000,s:'ホルン'},
- {n:'グランドキャニオン',lat:36.0850,lon:-112.1100,g:{mode:'layer',a:3,b:4},ela:4000,s:'水平な地層'}];
+ {n:'グランドキャニオン',lat:36.0850,lon:-112.1100,g:{mode:'layer',a:3,b:4},ela:4000,s:'水平な地層'},
+ /* map：全体が入るのに必要なマップの広さ（×2＝27.2 km四方）。これより狭いときは、広げてから読み込む */
+ {n:'ダウラギリチャレンジ',lat:28.5920,lon:83.5714,g:{mode:'layer',a:3,b:0},ela:5500,map:2,s:'標高差7,000 m（×2）'}];
 const ELA_LAT=[[0,5100],[20,5300],[28,5500],[33,4600],[37,3400],[46,2900],[55,1900],[65,1000],[75,300],[90,0]];
 function elaForLat(lat){const a=Math.abs(lat);for(let i=1;i<ELA_LAT.length;i++)if(a<=ELA_LAT[i][0]){const[a0,e0]=ELA_LAT[i-1],[a1,e1]=ELA_LAT[i];return Math.round((e0+(e1-e0)*(a-a0)/(a1-a0))/50)*50}return 0}
 /* repair DEM voids: closed depressions deeper than 350 m are data gaps (real lakes are flat in DEMs; real craters are shallower) */
@@ -2105,7 +2108,7 @@ async function loadReal(lat,lon,preset){
   }
 }
 
-const sR=chips('reals',REALS,u=>`${u.n}<small>${u.s}</small>`,u=>realInfo&&realInfo.name===u.n,u=>{loadReal(u.lat,u.lon,u)});syncs.push(sR);
+const sR=chips('reals',REALS,u=>`${u.n}<small>${u.s}</small>`,u=>realInfo&&realInfo.name===u.n,u=>{if(u.map&&MAPX<u.map){$('realmsg').textContent=`${u.n}：マップの広さを×${u.map}に切り替えて読み込みます…`;IDB('set','pendingPreset',u.n).then(()=>switchMap(u.map));return}loadReal(u.lat,u.lon,u)});syncs.push(sR);
 $('llgo').addEventListener('click',()=>loadReal(+$('lat').value,+$('lon').value,null));
 
 /* ---------- save / load ---------- */
@@ -2229,9 +2232,9 @@ function microGnd(wx,wz,raw){const gx=clGX(wx),gy=clGX(wz),bl=triH(gx,gy);let f=
   if(e>=4)return o;let bed=q.z-q.dep+mic*.08;if(L)bed=Math.min(bed,o);return o+(bed-o)*(1-sstep(0,4,e))*f}
 /* 湖（登山中）：周囲4セルの「湖かどうか」を双一次補間した値 m（0〜1）と湖面の高さ。詳細地形では m>0.3〜0.6 で湖底を湖面より下へ掘り、湖岸を滑らかな曲線にする */
 const isLakeC=c=>on.water&&lk[c]>.5&&!KDRY[c]&&ice[c]<=2&&!(fz[c]>.3)&&h[c]>slNow;
-function lakeAt(wx,wz){if(!on.water)return null;if(CLI.near.dams.length){/* 湖は堤の上流側だけ。上流側では、水面を堤の際まで延ばす */const q=damZone(wx,wz,30);if(q){const {o,v}=q;if(v*o.up<=0)return null;if(o.low){const dv=(o.V0-Math.abs(v))*.88*Math.sign(v);wx-=o.uz*dv;wz+=o.ux*dv}}}const gx=wx/DX,gy=wz/DX,x0=Math.max(0,Math.min(N-2,Math.floor(gx))),y0=Math.max(0,Math.min(N-2,Math.floor(gy))),fx=Math.min(1,Math.max(0,gx-x0)),fy=Math.min(1,Math.max(0,gy-y0));
+function lakeAt(wx,wz){if(!on.water)return null;let ds=null;if(CLI.near.dams.length){/* 湖は堤の上流側だけ。上流側では、水面を堤の際まで延ばす */const q=damZone(wx,wz,30);if(q){const {o,v}=q;if(v*o.up<=0)ds=o;else if(o.low){const dv=(o.V0-Math.abs(v))*.88*Math.sign(v);wx-=o.uz*dv;wz+=o.ux*dv}}}const gx=wx/DX,gy=wz/DX,x0=Math.max(0,Math.min(N-2,Math.floor(gx))),y0=Math.max(0,Math.min(N-2,Math.floor(gy))),fx=Math.min(1,Math.max(0,gx-x0)),fy=Math.min(1,Math.max(0,gy-y0));
   let m=0,lv=-Infinity;const cs=[[x0,y0,(1-fx)*(1-fy)],[x0+1,y0,fx*(1-fy)],[x0,y0+1,(1-fx)*fy],[x0+1,y0+1,fx*fy]];
-  for(const [x,y,w] of cs){const c=y*N+x;if(isLakeC(c)){m+=w;if(hf[c]>lv)lv=hf[c]}}return m>0?{m,lvl:lv}:null}
+  for(const [x,y,w] of cs){const c=y*N+x;if(isLakeC(c)){m+=w;if(hf[c]>lv)lv=hf[c]}}return m>0&&!(ds&&lv>ds.y-15)?{m,lvl:lv}:null}/* 下流側にある別の湖（水面が堤頂より15 m以上低い）はそのまま残す */
 /* 川の縦断線（登山中）：RZ＝流路のセルごとの川面の基準の高さ。上流から順にたどり、上流のセルより高いセルはその高さまで下げるので、下流へ向かって必ず下る（湖は湖面の高さ）。
    セルの間は RZ を直線で結ぶ。流域100セル以上の流路が斜めに通るマスは、3Dメッシュの分け目も流路の向きに合わせる（TD）。登山の開始時に1回だけ作り、終了時に戻す */
 let RZ=null;
@@ -2489,7 +2492,7 @@ function climbRivers(){const X=R3,T=X.T,s=2/(N*DX);
   const LA=[],LV=new Set();for(let gy=h0;gy<=h1;gy++)for(let gx=g0;gx<=g1;gx++){const c=gy*N+gx;if(!isLakeC(c))continue;LV.add(c);for(let j=0;j<8;j++){const n=c+NB[j];if(n>=0&&n<NN&&h[n]<hf[c]+1)LV.add(n)}}
   const SUB=5,st=DX/SUB;for(const c of LV){const gx=c%N,gy=(c/N)|0;let lv=-Infinity;for(let j=-1;j<8;j++){const n=j<0?c:c+NB[j];if(n>=0&&n<NN&&isLakeC(n)&&hf[n]>lv)lv=hf[n]}if(lv===-Infinity)continue;
     const b=LP.length/3,x0=(gx-.5)*DX,z0=(gy-.5)*DX;
-    for(let j=0;j<=SUB;j++)for(let i=0;i<=SUB;i++){let x=x0+i*st,z=z0+j*st;if(CLI.near.dams.length){/* 堤より下流側の頂点は堤軸の上へ寄せ、水面を堤で止める */const q=damZone(x,z,40,130);if(q&&q.v*q.o.up<0){x+=q.o.uz*q.v;z-=q.o.ux*q.v}}LP.push(...W([x,lv+.05,z]));const Lq=lakeAt(x,z);LA.push(Math.max(sstep(.35,.9,lv-triH(x/DX,z/DX)),Lq?sstep(.3,.6,Lq.m):0))/* 透明度は詳細地形に依らない50 m格子の水深と湖マスクで決める（詳細地形の範囲の四角が見えないように） */}
+    for(let j=0;j<=SUB;j++)for(let i=0;i<=SUB;i++){let x=x0+i*st,z=z0+j*st;if(CLI.near.dams.length){/* 堤より下流側の頂点は堤軸の上へ寄せ、水面を堤で止める */const q=damZone(x,z,40,130);if(q&&q.v*q.o.up<0&&lv>q.o.y-15){x+=q.o.uz*q.v;z-=q.o.ux*q.v}}LP.push(...W([x,lv+.05,z]));const Lq=lakeAt(x,z);LA.push(Math.max(sstep(.35,.9,lv-triH(x/DX,z/DX)),Lq?sstep(.3,.6,Lq.m):0))/* 透明度は詳細地形に依らない50 m格子の水深と湖マスクで決める（詳細地形の範囲の四角が見えないように） */}
     for(let j=0;j<SUB;j++)for(let i=0;i<SUB;i++){const q=b+j*(SUB+1)+i;LI.push(q,q+SUB+1,q+1,q+1,q+SUB+1,q+SUB+2)}}
   /* 川：線分ごとの帯。水面は掘り下げ前の地面の高さ基準（詳細地形の範囲では川床を掘るので少し下げ、範囲外では地面の少し上）。
      帯の両端は、その地点の地面（掘り下げ後）より上に出ないようにして、斜面の上に浮かないようにする */
@@ -2973,7 +2976,7 @@ const damNear=(wx,wz)=>{if(!CLI.near.dams.length)return false;const q=damZone(wx
 function microBase(wx,wz,raw){const q=CLI.near.dams.length?damZone(wx,wz,60):null;if(!q)return microGnd(wx,wz,raw);const f=clFade(wx,wz);if(f<=0)return triH(clGX(wx),clGX(wz));
   const {o,u,v,L}=q,av=Math.abs(v),sg=v<0?-1:1,out=Math.max(0,-u,u-L),w=1-sstep(5,55,out),dv=(o.V0-av)*.88*sg;let y=w>0?microGnd(wx-o.uz*dv,wz+o.ux*dv,raw):0;if(w<1)y=y*w+microGnd(wx,wz,raw)*(1-w);
   /* 土砂が堤頂より高くたまったダム：上流の地面を堤へ向かって下げ、堤頂の横に土の壁を作らない */if(!o.low&&v*o.up>0&&w>0){const lm=o.y+.2+Math.max(0,av-6)*.3;if(y>lm)y+=(lm-y)*(1-sstep(.5*o.V0,o.V0,av))*w}
-  if(out<=0){if(av<7)y=Math.min(y,o.y-.3)}else{/* 堤頂への取付：堤の端から周りの地面へ、歩ける傾き（約29°まで）でつなぐ */const r=Math.max(0,Math.hypot(out,Math.max(0,av-4.5))-5.5),k=1-sstep(30,55,r),c=o.y+.4;y+=(Math.max(c-r*.55,Math.min(c+r*.55,y))-y)*k}
+  if(out<=0){if(av<7)y=Math.min(y,o.y-.3)}else{/* 堤頂への取付：堤の端から周りの地面へ、雪の上でも歩ける傾き（約23°まで）でつなぐ */const r=Math.max(0,Math.hypot(out,Math.max(0,av-4.5))-5.5),k=1-sstep(30,55,r),c=o.y+.4;y+=(Math.max(c-r*.42,Math.min(c+r*.42,y))-y)*k}
   const bl=triH(clGX(wx),clGX(wz));return bl+(y-bl)*f}
 /* ---------- 起動 ---------- */
 initGPU();init3D();genMosaic();init(P.init);refreshUI();
@@ -2981,8 +2984,11 @@ $('gpuinfo').textContent=GPU?'描画：GPU（WebGL2）':'描画：CPU';if(GPU)$(
 function startDefault(){trigger('fault',N/2|0,N/2|0,true);for(let i=0,n=Math.max(4,Math.round(15/AF));i<n;i++)step();route()}
 (async()=>{const pend=await IDB('get','pendingSave');if(pend){await IDB('set','pendingSave',null);running=false;try{await applySave(pend);smsg('セーブデータを読み込みました')}catch(e){smsg('読み込めませんでした：'+e.message)}running=true}})();
 const MS=window.MOUNTAIN_SAVE,msOk=MS&&MS.N===N;if(MS&&!msOk)setTimeout(()=>smsg(`${SAVE_NAME} はマップの広さが違う（${MS.N}×${MS.N}）ため自動では読み込みませんでした。「ロード」で読み込むと広さを切り替えます`),0);
-if(msOk){running=false;applySave(window.MOUNTAIN_SAVE).then(()=>smsg(`${SAVE_NAME} を読み込みました`)).catch(e=>{smsg('セーブデータを読み込めなかったため初期状態から開始しました：'+e.message);if(G.mode==='mosaic'&&!MOS)genMosaic();init('mount');startDefault()}).finally(()=>{running=true;$('play').textContent='一時停止';$('exp').disabled=true})}
+let boot=Promise.resolve();
+if(msOk){running=false;boot=applySave(window.MOUNTAIN_SAVE).then(()=>smsg(`${SAVE_NAME} を読み込みました`)).catch(e=>{smsg('セーブデータを読み込めなかったため初期状態から開始しました：'+e.message);if(G.mode==='mosaic'&&!MOS)genMosaic();init('mount');startDefault()}).finally(()=>{running=true;$('play').textContent='一時停止';$('exp').disabled=true})}
 else startDefault();
+/* マップの広さを切り替えて読み直したあと、選ばれていた実在地形を読み込む（自動で読み込むセーブより後） */
+(async()=>{const nm=await IDB('get','pendingPreset');if(!nm)return;await IDB('set','pendingPreset',null);const u=REALS.find(q=>q.n===nm);await boot;if(u&&MAPX>=u.map)await loadReal(u.lat,u.lon,u)})();
 requestAnimationFrame(frame);
 })();
 </script>
