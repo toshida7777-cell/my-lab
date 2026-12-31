@@ -656,14 +656,20 @@ function climate(){
 }
 /* ドリーネ：決定論的な乱数で溶食中心（吸込点）を散らし、石灰岩の溶食をその周りで強める（半径約75〜200 m、群れはfbmで濃淡） */
 let DOL=null;
+/* 気温（℃）：いまの雪線（elaNow）の高さで2℃とし、100 mごとに0.65℃変わる。雪線2,000 mなら 15−0.0065×標高 と同じ。氷期は雪線が下がるので気温も下がる。
+   風化・溶食・文明と、登山中の表示で共用する。風化の速さは T/15 に比例し、2倍（30℃）で頭打ちにする */
+const airTemp=z=>2+.0065*(elaNow-z),warmth=T=>Math.min(2,T/15);
+/* 森林限界（m）。雪線が高い地形ほど、雪線との差を広げる（雪線2,000 mで450 m、5,500 mで約1,535 m。下限300 m）。
+   降水量（全体の設定×地形性降水）が×1を下回ると下がり、×0.7以下で1,000 m低くなる。×1より多くても上がらない。平面図のGPU描画にも同じ式がある（03 の tl） */
+const treeBase=()=>elaNow-Math.max(300,450+.31*(elaNow-2000)),treeDry=p=>1000*Math.max(0,Math.min(1,(1-p)/.3)),treeLine=c=>treeBase()-treeDry(P.rain*RF[c]);
 function dolines(){if(DOL)return DOL;DOL=new Float32Array(NN);const G=9;
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const gi=Math.floor(x/G),gj=Math.floor(y/G);let m=0;
     for(let j=gj-1;j<=gj+1;j++)for(let i=gi-1;i<=gi+1;i++){const a=hash(i,j,64);if(a<.25)continue;const cx=(i+hash(i,j,61))*G,cy=(j+hash(i,j,62))*G,r=1.5+2.5*hash(i,j,63),d=Math.hypot(x-cx,y-cy);
       const v=(.5+a)*Math.exp(-((d/r)**2));if(v>m)m=v}
     DOL[y*N+x]=m*(.6+.8*fbm(x/40,y/40,65))}return DOL}
 function karstSolution(scale){const D=dolines();
-  for(let c=0;c<NN;c++){if(border[c]||RK[c]!==3||sed[c]>=2||ice[c]>2||h[c]<=slNow)continue;const T=15-.0065*h[c]-6*coldNow;if(T<=0)continue;
-    const e=scale*(T/15)*Math.min(2.5,RF[c])*D[c];if(e>0)h[c]-=e}}
+  for(let c=0;c<NN;c++){if(border[c]||RK[c]!==3||sed[c]>=2||ice[c]>2||h[c]<=slNow)continue;const T=airTemp(h[c]);if(T<=0)continue;
+    const e=scale*warmth(T)*Math.min(2.5,RF[c])*D[c];if(e>0)h[c]-=e}}
 /* ---------- 氷河湖決壊洪水（GLOF） ----------
    流出口が氷河（厚さ5 m超）か、氷河から1.2 km以内の未固結の堆積物・モレーン（4 m超）でせき止められた湖、または氷河の下や縁にたまった湖（氷河底湖）
    （最大水深3 m超・12セル以上）を探し、
@@ -696,9 +702,9 @@ function weathering(){
   if(!RW.chem){if(RW.perm)karstSolution(.25);return}
   karstSolution(1.4);
   for(let c=0;c<NN;c++){if(border[c]||h[c]<=slNow||ice[c]>2)continue;
-    const T=15-.0065*h[c]-6*coldNow;if(T<=0)continue;
+    const T=airTemp(h[c]);if(T<=0)continue;
     const top=lava[c]>.3?lavaRock[c]:bedrock(c%N,(c/N)|0,h[c]-sed[c]-lava[c]-U[c]),kc=ROCKS[top].kc;
-    const w=.45*(T/15)*Math.min(2.5,RF[c])*kc*Math.exp(-sed[c]/2);if(w<=0)continue;
+    const w=.45*warmth(T)*Math.min(2.5,RF[c])*kc*Math.exp(-sed[c]/2);if(w<=0)continue;
     if(lava[c]>0)lava[c]-=Math.min(lava[c],w);
     if(top===3){h[c]-=w*.6;sed[c]+=w*.4}else sed[c]+=w}
 }
@@ -737,14 +743,14 @@ function civilization(){
   for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const c=y*N+x;CD[c]=Math.min(CD[c],CD[c-1]+1,CD[c-N]+1,CD[c-N-1]+1.41,CD[c-N+1]+1.41)}
   for(let y=N-2;y>0;y--)for(let x=N-2;x>0;x--){const c=y*N+x;CD[c]=Math.min(CD[c],CD[c+1]+1,CD[c+N]+1,CD[c+N+1]+1.41,CD[c+N-1]+1.41)}
   const slope=c=>{const x=c%N,y=(c/N)|0;if(x<1||y<1||x>N-2||y>N-2)return 90;return Math.atan(Math.hypot(h[c+1]-h[c-1],h[c+N]-h[c-N])/(2*DX))*57.3};
-  const T=c=>15-.0065*h[c]-6*coldNow,wet=c=>W*RF[c];
+  const T=c=>airTemp(h[c]),wet=c=>W*RF[c];
   const farm=new Uint8Array(NN),SL=new Float32Array(NN);
   for(let c=0;c<NN;c++){SL[c]=slope(c);if(border[c]||h[c]<=slNow+1||ice[c]>2||(on.water&&lk[c]>.5))continue;
     if(SL[c]<5&&T(c)>6&&wet(c)>.35)farm[c]=1}
   FI.fill(0);for(let y=0;y<N;y++){let r=0;for(let x=0;x<N;x++){r+=farm[y*N+x];FI[(y+1)*M+x+1]=FI[y*M+x+1]+r}}
   const box=(x,y,R)=>{const x0=Math.max(0,x-R),y0=Math.max(0,y-R),x1=Math.min(N,x+R+1),y1=Math.min(N,y+R+1);return FI[y1*M+x1]-FI[y0*M+x1]-FI[y1*M+x0]+FI[y0*M+x0]};
   const cand=[];
-  for(let y=6;y<N-6;y+=2)for(let x=6;x<N-6;x+=2){const c=y*N+x;if(!farm[c]||CD[c]>3||SL[c]>2.5)continue;const sc=box(x,y,14)*(T(c)/15)*Math.min(1.3,wet(c));if(sc>90)cand.push([sc,x,y])}
+  for(let y=6;y<N-6;y+=2)for(let x=6;x<N-6;x+=2){const c=y*N+x;if(!farm[c]||CD[c]>3||SL[c]>2.5)continue;const sc=box(x,y,14)*Math.min(1.3,T(c)/15)*Math.min(1.3,wet(c));if(sc>90)cand.push([sc,x,y])}
   cand.sort((a,b)=>b[0]-a[0]);
   const pros=1-.6*coldNow;let cityC=0,farmC=0,pastC=0;
   for(const[sc,x,y]of cand){if(civSites.length>=Math.round(6*AF))break;if(civSites.some(q=>Math.hypot(q.x-x,q.y-y)<45))continue;
@@ -819,19 +825,19 @@ function updateRoads(){const key=civSites.map(q=>`${q.x>>3},${q.y>>3}`).sort().j
      向きを大きく変える所には小さな加算（折り返しで＋60 m相当）を付け、無意味な蛇行を抑える。
    水域と深い谷は300 m以内の橋、上限より急な尾根は長さ700 m以内のトンネルで抜けられる（どちらも勾配は約5°まで）。
    つながらないときは上限を20→25→30°と緩め、トンネルも1,000 mまで延ばして探し直す。
-   目的地：①登山口＝主な山ごとに、森林限界（雪線−450 m）付近の緩い所 ②ダムの堤頂の脇 ③峠（鞍部） */
+   目的地：①登山口＝主な山ごとに、森林限界（treeLine）付近の緩い所 ②ダムの堤頂の脇 ③峠（鞍部） */
 const MTMAX=8;
 const MTOF=(()=>{const a=[],g=(p,q)=>q?g(q,p%q):Math.abs(p);for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++)if((x||y)&&g(x,y)===1)a.push([x,y,Math.hypot(x,y)*DX,Math.max(Math.abs(x),Math.abs(y))]);return a})();
 const mtOk=c=>{const x=c%N,y=(c/N)|0;return x>5&&y>5&&x<N-6&&y<N-6&&!border[c]&&!waterCell(c)&&ice[c]<=3&&!DAMC[c]&&h[c]<elaNow};
 /* 目的地の一覧（優先順） */
-function mtAnchors(){const out=[],tl=elaNow-450,far=(x,y,d)=>out.every(o=>Math.hypot(o.x-x,o.y-y)>d),slope=c=>Math.hypot(h[c+1]-h[c-1],h[c+N]-h[c-N])/100;
+function mtAnchors(){const out=[],far=(x,y,d)=>out.every(o=>Math.hypot(o.x-x,o.y-y)>d),slope=c=>Math.hypot(h[c+1]-h[c-1],h[c+N]-h[c-N])/100;
   const pk=[];for(let y=16;y<N-16;y++)for(let x=16;x<N-16;x++){const c=y*N+x,v=h[c];if(v<=slNow+350||border[c])continue;let m=true;for(let j=0;j<8;j++)if(h[c+NB[j]]>v){m=false;break}if(m)pk.push(c)}
   pk.sort((a,b)=>h[b]-h[a]);const top=[];for(const c of pk){if(top.length>=10)break;const x=c%N,y=(c/N)|0;if(top.every(q=>Math.hypot(q%N-x,((q/N)|0)-y)>=28))top.push(c)}
-  let n=0;for(const c of top){if(n>=5)break;const x=c%N,y=(c/N)|0,goal=Math.min(tl,h[c]-250);let b=null;for(let dy=-70;dy<=70;dy+=2)for(let dx=-70;dx<=70;dx+=2){const d=Math.hypot(dx,dy);if(d<18||d>70)continue;const X=x+dx,Y=y+dy;if(X<8||Y<8||X>=N-8||Y>=N-8)continue;const q=Y*N+X;if(!mtOk(q)||h[q]>goal+15||h[q]<goal-350)continue;const s=slope(q);if(s>.75)continue;const sc=s*500+Math.abs(h[q]-goal)*.8+d*3;if(!b||sc<b[1])b=[q,sc]}
+  let n=0;for(const c of top){if(n>=5)break;const x=c%N,y=(c/N)|0,top0=h[c]-250;let b=null;for(let dy=-70;dy<=70;dy+=2)for(let dx=-70;dx<=70;dx+=2){const d=Math.hypot(dx,dy);if(d<18||d>70)continue;const X=x+dx,Y=y+dy;if(X<8||Y<8||X>=N-8||Y>=N-8)continue;const q=Y*N+X,goal=Math.min(treeLine(q),top0);if(!mtOk(q)||h[q]>goal+15||h[q]<goal-350)continue;const s=slope(q);if(s>.75)continue;const sc=s*500+Math.abs(h[q]-goal)*.8+d*3;if(!b||sc<b[1])b=[q,sc]}
     if(b&&far(b[0]%N,(b[0]/N)|0,28)){out.push({x:b[0]%N,y:(b[0]/N)|0,k:'登山口'});n++}}
   for(const d of dams){if(!d.e)continue;let b=null;for(const e of [0,2])for(let dy=-7;dy<=7;dy++)for(let dx=-7;dx<=7;dx++){const X=Math.round(d.e[e])+dx,Y=Math.round(d.e[e+1])+dy;if(X<8||Y<8||X>=N-8||Y>=N-8)continue;const q=Y*N+X;if(!mtOk(q)||Math.abs(h[q]-d.crest)>25)continue;const sc=Math.hypot(dx,dy)*6+Math.abs(h[q]-d.crest)+slope(q)*20;if(!b||sc<b[1])b=[q,sc]}
     if(b&&far(b[0]%N,(b[0]/N)|0,20))out.push({x:b[0]%N,y:(b[0]/N)|0,k:'ダム',name:d.name})}
-  const col=[];for(let y=20;y<N-20;y+=2)for(let x=20;x<N-20;x+=2){const c=y*N+x;if(h[c]<slNow+250||h[c]>tl+50||!mtOk(c)||slope(c)>.35)continue;let best=0;for(const [a,b] of [[1,N],[N,1],[N+1,N-1],[N-1,N+1]]){const up=Math.min(h[c+a*8],h[c-a*8])-h[c],dn=h[c]-Math.max(h[c+b*8],h[c-b*8]);best=Math.max(best,Math.min(up,dn))}if(best>60)col.push([c,best])}
+  const col=[];for(let y=20;y<N-20;y+=2)for(let x=20;x<N-20;x+=2){const c=y*N+x;if(h[c]<slNow+250||h[c]>treeLine(c)+50||!mtOk(c)||slope(c)>.35)continue;let best=0;for(const [a,b] of [[1,N],[N,1],[N+1,N-1],[N-1,N+1]]){const up=Math.min(h[c+a*8],h[c-a*8])-h[c],dn=h[c]-Math.max(h[c+b*8],h[c-b*8]);best=Math.max(best,Math.min(up,dn))}if(best>60)col.push([c,best])}
   col.sort((a,b)=>b[1]-a[1]);let m=0;for(const [c] of col){if(m>=2)break;const x=c%N,y=(c/N)|0;if(far(x,y,40)){out.push({x,y,k:'峠'});m++}}return out}
 function mtRoute(s,lim,tmax){const G=new Float32Array(NN).fill(Infinity),F=new Int32Array(NN).fill(-1),KD=new Uint8Array(NN),C=new Uint8Array(NN);let cap=NN*4,K=new Float32Array(cap),I=new Int32Array(cap),n=0;
   const push=(i,k)=>{if(n>=cap)return;let p=n++;while(p){const q=(p-1)>>1;if(K[q]<=k)break;K[p]=K[q];I[p]=I[q];p=q}K[p]=k;I[p]=i},pop=()=>{const r=I[0],k=K[--n],i=I[n];let p=0;for(;;){let c=2*p+1;if(c>=n)break;if(c+1<n&&K[c+1]<K[c])c++;if(K[c]>=k)break;K[p]=K[c];I[p]=I[c];p=c}K[p]=k;I[p]=i;return r};
@@ -1070,7 +1076,7 @@ void main(){
 const KX=N>=768?2:N>=544?3:4;
 const FS2=`#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;
-uniform sampler2D d0,d1,d2;uniform int N;uniform float K,DX,ela,sl,wr;uniform bool wind,water,contour;
+uniform sampler2D d0,d1,d2;uniform int N;uniform float K,DX,ela,tb,sl,wr;uniform bool wind,water,contour;
 out vec4 o;
 vec4 S(sampler2D t,vec2 g){g=clamp(g,vec2(0),vec2(float(N-1)));ivec2 i=ivec2(floor(g));vec2 f=g-vec2(i);ivec2 j=min(i+1,ivec2(N-1));
  return mix(mix(texelFetch(t,i,0),texelFetch(t,ivec2(j.x,i.y),0),f.x),mix(texelFetch(t,ivec2(i.x,j.y),0),texelFetch(t,j,0),f.x),f.y);}
@@ -1093,8 +1099,8 @@ void main(){
  float gl=length(vec2(gx,gy)),slope=degrees(atan(gl));
  float lap=(S(d0,g+vec2(2,0)).r+S(d0,g-vec2(2,0)).r+S(d0,g+vec2(0,2)).r+S(d0,g-vec2(0,2)).r-4.*h0)/(8.*DX);
  vec2 w=g*DX;float n1=fbm(w/900.),n2=fbm(w/110.),n3=vn(w/16.),n4=vn(w/37.),n5=fbm(w/330.+7.);
- float tl=ela-450.,he=h0+(n1-.5)*140.+(n2-.5)*60.;
- float wt=b.a,dry=1.-smoothstep(.3,.85,wt+(n2-.5)*.15);
+ float wt=b.a,tl=tb-1000.*clamp((1.-wt)/.3,0.,1.),az=max(1.,(ela-tl)/450.),he=h0+(n1-.5)*140.+(n2-.5)*60.;
+ float dry=1.-smoothstep(.3,.85,wt+(n2-.5)*.15);
  vec3 grass=mix(mix(vec3(122,132,72),vec3(92,108,54),n2),mix(vec3(176,160,112),vec3(150,136,92),n2),dry);
  if(wt<.3)grass=mix(grass,vec3(190,170,130)*(.9+.14*n3),smoothstep(.3,.15,wt));
  float fo=smoothstep(.22,.62,S(d2,g).r+(n2-.5)*.55+(n4-.5)*.25);
@@ -1108,7 +1114,7 @@ void main(){
  else if(lu==3){vec2 q=w/46.;vec2 e2=fract(q);float hv=hs(floor(q));vec3 rf=hv<.4?vec3(168,162,156):hv<.7?vec3(122,116,114):vec3(146,96,80);
    col=min(min(e2.x,e2.y),min(1.-e2.x,1.-e2.y))<.13?vec3(88,88,90):rf*(.9+.15*n3);}
  vec3 alp=mix(vec3(122,122,82),vec3(140,132,104),n2),scree=mix(vec3(142,137,128),vec3(122,118,112),n5)*(.86+.26*n3);
- if(lu==0)col=mix(col,mix(alp,forest*1.1,smoothstep(.56,.7,n2)*(1.-smoothstep(tl+80.,tl+330.,he))),smoothstep(tl-60.,tl+90.,he)*(1.-fo));col=mix(col,scree,max(smoothstep(tl+230.,tl+700.,he+(n2-.5)*260.)*.88,smoothstep(ela-220.,ela-20.,h0)));/* 雪線より上は草地の色を残さない */
+ if(lu==0)col=mix(col,mix(alp,forest*1.1,smoothstep(.56,.7,n2)*(1.-smoothstep(tl+80.,tl+330.,he))),smoothstep(tl-60.,tl+90.,he)*(1.-fo));col=mix(col,scree,max(smoothstep(tl+230.*az,tl+700.*az,he+(n2-.5)*260.)*.88,smoothstep(ela-220.,ela-20.,h0)));/* 雪線より上は草地の色を残さない */
  vec3 rock=mix(mix(vec3(128,120,110),vec3(96,92,88),n5),vec3(108,96,84),n4*.6)*(.86+.28*n3);
  float ab=smoothstep(tl-150.,tl+250.,he);
  if(lu!=3)col=mix(col,rock,smoothstep(mix(40.,32.,ab),mix(54.,46.,ab),slope+(n2-.5)*22.+(n3-.5)*6.));
@@ -1141,7 +1147,7 @@ void main(){vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));gl_Position=vec
     gl.attachShader(pr2,sh(gl.VERTEX_SHADER,`#version 300 es
 void main(){vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));gl_Position=vec4(P[gl_VertexID],0,1);}`));
     gl.attachShader(pr2,sh(gl.FRAGMENT_SHADER,FS2));gl.linkProgram(pr2);if(!gl.getProgramParameter(pr2,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr2));
-    const u2={};for(const n of ['d0','d1','d2','N','K','DX','ela','sl','wr','wind','water','contour'])u2[n]=gl.getUniformLocation(pr2,n);
+    const u2={};for(const n of ['d0','d1','d2','N','K','DX','ela','tb','sl','wr','wind','water','contour'])u2[n]=gl.getUniformLocation(pr2,n);
     const t0=mk(),t1=mk(),t2=mk(),u={};
     /* 地表の素の色（FS2）を描く作業用テクスチャ：平面図の陰影と3Dの地面の両方がこれを使う */
     const ta=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,ta);for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,N*KX,N*KX,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
@@ -1160,7 +1166,7 @@ function paintGPU(SD,IK,hmax){
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,GPU.t1);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,N,N,gl.RGBA,gl.FLOAT,b1);
     if(real){const u2=GPU.u2;gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,GPU.t2);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,N,N,gl.RGBA,gl.FLOAT,b2);
       gl.bindFramebuffer(gl.FRAMEBUFFER,GPU.fb);gl.useProgram(GPU.pr2);const c3d=P.contour&&!drone.on&&!CL.on&&!CL.prep;/* 登山・ドローンでは地面に等高線を描かない */
-      gl.uniform1i(u2.d0,0);gl.uniform1i(u2.d1,1);gl.uniform1i(u2.d2,2);gl.uniform1i(u2.N,N);gl.uniform1f(u2.K,KX);gl.uniform1f(u2.DX,DX);gl.uniform1f(u2.ela,elaNow);gl.uniform1f(u2.sl,slNow);gl.uniform1f(u2.wr,CL.on||CL.prep?0:.9);
+      gl.uniform1i(u2.d0,0);gl.uniform1i(u2.d1,1);gl.uniform1i(u2.d2,2);gl.uniform1i(u2.N,N);gl.uniform1f(u2.K,KX);gl.uniform1f(u2.DX,DX);gl.uniform1f(u2.ela,elaNow);gl.uniform1f(u2.tb,treeBase());gl.uniform1f(u2.sl,slNow);gl.uniform1f(u2.wr,CL.on||CL.prep?0:.9);
       gl.uniform1i(u2.wind,on.wind?1:0);gl.uniform1i(u2.contour,c3d?1:0);gl.uniform1i(u2.water,on.water?1:0);gl.drawArrays(gl.TRIANGLES,0,3);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER,GPU.fb);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null);gl.blitFramebuffer(0,0,M0,M0,0,0,M0,M0,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.colorMask(false,false,false,true);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.colorMask(true,true,true,true);
@@ -1203,7 +1209,7 @@ function paint(){
     else if(P.view==='geo'){const g=RGB[RK[c]];col[0]=g[0];col[1]=g[1];col[2]=g[2];mix(col,[200,50,35],sat*.25)}
     else if(P.view==='tint'){const g=tint(h0/Math.max(1500,hmax));col[0]=g[0];col[1]=g[1];col[2]=g[2];mix(col,[196,38,28],sat*.65)}
     if(P.view==='real'){
-      const tl=elaNow-450,jit=(hash(x,y,7)-.5)*70,he=h0+jit;
+      const tl=treeLine(c),jit=(hash(x,y,7)-.5)*70,he=h0+jit;
       if(he<tl*.45){col[0]=86;col[1]=128;col[2]=62}else if(he<tl){const f=(he-tl*.45)/(tl*.55);col[0]=86-30*f;col[1]=128-30*f;col[2]=62-10*f}
       else{const f=Math.min(1,(he-tl)/350);col[0]=56+92*f;col[1]=98+42*f;col[2]=52+56*f}
       if(sed[c]>1.5&&slope<20&&(on.wind||acc[c]/(AREA*P.rain)>40||sed[c]>8))mix(col,[208,192,148],Math.min(1,(sed[c]-1.5)/4)*(on.wind?1:.6));
@@ -1342,7 +1348,7 @@ function stats(){
   const cl=RW.cycle?`<br>${coldNow>.5?'氷期':coldNow>.15?'寒冷化':'間氷期'}：雪線 ${Math.round(elaNow).toLocaleString()} m・海面 ${Math.round(slNow)} m`:'',ro=RW.oro&&rfInfo?`<br>${rfInfo}`:'';
   const ar=running?actualRate():0,want=SPD[Math.max(0,Math.min(7,P.speed|0))],sp=running&&ar>0?`<br>実際の速度 ${fmtYr(ar*10*DT)}/10秒${ar<want*.85?'（計算が追いつかず上限）':''}`:'';
   const spr=(RW.perm&&on.water&&springN?`<br>湧水 ${springN}か所`:'')+((RW.perm||RW.chem)&&(ponorN||karstSpr)?`<br>カルスト：吸込穴 ${ponorN}・カルスト湧水 ${karstSpr}`:'')+(glofCount?`<br>氷河湖決壊 累計${glofCount}回`:'')+(RW.civ&&(roads.length||dams.length)?(()=>{let km=0,mk=0,nb=0,nt=0;for(const r of roads){for(let i=1;i<r.pts.length;i++){const a=r.pts[i-1],b=r.pts[i],d=Math.hypot(a[0]-b[0],a[1]-b[1])*DX/1000;if(r.mt)mk+=d;else km+=d;if(b[2]===2&&a[2]!==2)nb++;if(b[2]===4&&a[2]!==3&&a[2]!==4)nt++}}return `<br>街道 ${km.toFixed(0)} km${mk?`・山岳道路 ${mk.toFixed(0)} km`:''}（橋${nb}・トンネル${nt}）・ダム 稼働中${dams.length}基`})():'');const fl=on.water&&P.view==='real'&&fallCount?`<br>滝 ${fallCount}か所`:'';
-  document.getElementById('stats').innerHTML=(`最高点 ${Math.round(mx).toLocaleString()} m（${ROCKS[surf(mxc)].n}）<br>平均 ${Math.round(sum/NN).toLocaleString()} m${ic?`<br>氷河 ${(ic*AREA/1e6).toFixed(1)} km²`:''}${fc?`<br>凍結地盤 ${(fc*AREA/1e6).toFixed(1)} km²`:''}${cl}${ro}${so}${sl}${RW.civ?`<br>${civInfo}`:''}${fl}${spr}${sp}`).split('<br>').map(x=>`<span>${x}</span>`).join('');
+  document.getElementById('stats').innerHTML=(`最高点 ${Math.round(mx).toLocaleString()} m（${ROCKS[surf(mxc)].n}）<br>平均 ${Math.round(sum/NN).toLocaleString()} m${ic?`<br>氷河 ${(ic*AREA/1e6).toFixed(1)} km²`:''}${fc?`<br>凍結地盤 ${(fc*AREA/1e6).toFixed(1)} km²`:''}<br>森林限界 約${(Math.round((treeBase()-treeDry(P.rain))/10)*10).toLocaleString()} m${RW.oro?'（降水の少ない所は低い）':''}${cl}${ro}${so}${sl}${RW.civ?`<br>${civInfo}`:''}${fl}${spr}${sp}`).split('<br>').map(x=>`<span>${x}</span>`).join('');
 }
 
 /* ---------- 3D ---------- */
@@ -1500,9 +1506,9 @@ function realize(m,kind,opt){opt=opt||{};m.onBeforeCompile=sh=>{for(const k in E
 /* 森の濃さ（0〜1、50 m格子）：降水・標高（森林限界＝雪線−450 m）・傾き・土地利用・堆積物から決める。平面図の色と3Dの木の配置で同じ値を使う */
 const FOR=new Float32Array(NN),FNZ=new Float32Array(NN);let fnzOk=false;
 function forestGrid(){if(!fnzOk){fnzOk=true;for(let y=0;y<N;y++)for(let x=0;x<N;x++)FNZ[y*N+x]=perlin(x/9,y/9,411)*.65+perlin(x/2.6,y/2.6,412)*.45}
-  const tl=elaNow-450,ar=AREA*P.rain;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=y*N+x;if(LU[c]||h[c]<=slNow+2||ice[c]>2||(on.water&&lk[c]>.5)){FOR[c]=0;continue}
+  const ar=AREA*P.rain;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=y*N+x;if(LU[c]||h[c]<=slNow+2||ice[c]>2||(on.water&&lk[c]>.5)){FOR[c]=0;continue}
     const xl=x>0?c-1:c,xr=x<N-1?c+1:c,yu=y>0?c-N:c,yd=y<N-1?c+N:c,sl=Math.atan(Math.hypot((h[xr]-h[xl])/((xr-xl)*DX),(h[yd]-h[yu])/((yd-yu)/N*DX)))*57.2958,n=FNZ[c];
-    let f=sstep(.62,1.05,P.rain*RF[c]+n*.32+Math.min(sl,25)*.006)*(1-sstep(tl-90,tl+70,h[c]+n*110))*(1-sstep(43,56,sl+n*8));
+    let f=sstep(.62,1.05,P.rain*RF[c]+n*.32+Math.min(sl,25)*.006)*(1-sstep(-90,70,h[c]+n*110-treeLine(c)))*(1-sstep(43,56,sl+n*8));
     if(f>0&&sed[c]>1.5&&sl<18&&(on.wind||acc[c]/ar>40||sed[c]>8))f*=1-.75*Math.min(1,(sed[c]-1.5)/4);if(on.water&&acc[c]/ar>2500)f*=.3;FOR[c]=f}}
 /* 共有マスク（50 m格子、RGBA）：R=日当たり（登山中の山影）、G=海の深さ（128＋6×m）、B=森の濃さ */
 /* A＝255−夜の地面の明るさ（登山中の町・街道） */const MASK=new Uint8Array(NN*4);for(let i=0;i<NN;i++){MASK[i*4]=255;MASK[i*4+3]=255}
@@ -1577,26 +1583,26 @@ function putInst(o,i,wx,y,wz,sw,sh,rot,r,g,b){const hs=2/((N-1)*DX),s=2/(N*DX)*P
 function instDone(o,n){o.count=n;o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true}
 function forAt(gx,gy){const x=Math.max(0,Math.min(N-2,gx|0)),y=Math.max(0,Math.min(N-2,gy|0)),fx=Math.min(1,gx-x),fy=Math.min(1,gy-y),c=y*N+x;return(FOR[c]*(1-fx)+FOR[c+1]*fx)*(1-fy)+(FOR[c+N]*(1-fx)+FOR[c+N+1]*fx)*fy}
 /* 1輪ぶんの木を並べ直す（中心 cx,cz〔m〕、内半径 r0〜外半径 r1、間隔 sp） */
-function plantRing(ms,cx,cz,r0,r1,sp,sd){const so=sd===611?(SOL.tr=[]):null;/* 近景の木だけ当たり判定を持つ */const nn=[0,0,0,0],sp4=ms.length>2;const i0=Math.floor((cx-r1)/sp),i1=Math.ceil((cx+r1)/sp),j0=Math.floor((cz-r1)/sp),j1=Math.ceil((cz+r1)/sp),tl=elaNow-450,ar=AREA*P.rain,mx=(N-1)*DX,cl=CL.on,big=sp/8.5;
+function plantRing(ms,cx,cz,r0,r1,sp,sd){const so=sd===611?(SOL.tr=[]):null;/* 近景の木だけ当たり判定を持つ */const nn=[0,0,0,0],sp4=ms.length>2;const i0=Math.floor((cx-r1)/sp),i1=Math.ceil((cx+r1)/sp),j0=Math.floor((cz-r1)/sp),j1=Math.ceil((cz+r1)/sp),ar=AREA*P.rain,mx=(N-1)*DX,cl=CL.on,big=sp/8.5;
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const wx=(i+.1+.8*hash(i,j,sd))*sp,wz=(j+.1+.8*hash(i,j,sd+1))*sp;if(wx<DX||wz<DX||wx>mx-DX||wz>mx-DX)continue;const d=Math.hypot(wx-cx,wz-cz);if(d>=r1||d<r0)continue;
     const gx=wx/DX,gy=wz/DX,f=sstep(.12,.6,forAt(gx,gy)),q=hash(i,j,sd+2);if(q>f*.94)continue;if(cl&&damNear(wx,wz))continue;const c=Math.round(gy)*N+Math.round(gx);if(lk[c]>.3||LU[c]||ROADK[c]===1&&hash(i,j,sd+7)<.7||h[c]<=slNow+2)continue;
     if(cl&&d<440){if(CLRS){const rq=rivNear(wx,wz);if(rq&&rq.d<rq.w/2+2.5)continue}if(CLI.near.roads.length&&roadDist(wx,wz)<6.5)continue;if(infraAt2(wx,wz))continue}
-    const y=cl&&d<66?microHeight(wx,wz):triH(gx,gy),e=h[c]/Math.max(200,tl),con=hash(i,j,sd+3)<sstep(.28,.62,e+(FNZ[c])*.25)?0:1;const k=con+(sp4&&d>=100?2:0);if(nn[k]>=ms[k].instanceMatrix.count)continue;
+    const y=cl&&d<66?microHeight(wx,wz):triH(gx,gy),e=h[c]/Math.max(200,treeLine(c)),con=hash(i,j,sd+3)<sstep(.28,.62,e+(FNZ[c])*.25)?0:1;const k=con+(sp4&&d>=100?2:0);if(nn[k]>=ms[k].instanceMatrix.count)continue;
     const tk=1-.55*sstep(.78,1.02,e),ed=d>r1*.86?(r1-d)/(r1*.14):1,v=.75+.5*hash(i,j,sd+4),ht=(con?11:15)*v*tk*Math.max(.15,ed)*(.8+.2*big),wd=ht*(.9+.35*hash(i,j,sd+5))*(big>1.3?1.25:1),lum=.72+.45*hash(i,j,sd+6),wm=(hash(i,j,sd+8)-.5)*.22;
     if(so&&cl&&d<60)so.push({x:wx,z:wz,r:Math.max(.12,(con?.02:.0075)*wd)});
     if(con)putInst(ms[k],nn[k]++,wx,y-.25,wz,wd,ht,q*37,lum*(1+wm),lum,lum*(.92-wm*.5));else putInst(ms[k],nn[k]++,wx,y-.25,wz,wd,ht,q*37,lum*(1+wm*.6),lum,lum*.96)}
   ms.forEach((m,i)=>instDone(m,nn[i]));if(sp4)shadowDirty()}
 /* 登山者の周り：草（〜42 m）と岩（〜120 m）。草は緑の所、岩は急斜面・森林限界の上・川沿い・ザレ場に多い */
 function plantGround(cx,cz){plantGrass(cx,cz);plantRock(cx,cz);VEG.pg=0}
-function plantGrass(cx,cz){let n=0;const G=VEG.gx,tl=elaNow-450,sp=TOUCH?1.1:.72,Rg=(TOUCH?30:38)*(.4+.6*VEG.q),cap=G.instanceMatrix.count;
+function plantGrass(cx,cz){let n=0;const G=VEG.gx,sp=TOUCH?1.1:.72,Rg=(TOUCH?30:38)*(.4+.6*VEG.q),cap=G.instanceMatrix.count;
   for(let j=Math.floor((cz-Rg)/sp);j<=(cz+Rg)/sp;j++)for(let i=Math.floor((cx-Rg)/sp);i<=(cx+Rg)/sp;i++){if(n>=cap)break;const wx=(i+hash(i,j,71))*sp,wz=(j+hash(i,j,72))*sp,d=Math.hypot(wx-cx,wz-cz);if(d>Rg||wx<DX||wz<DX||wx>(N-2)*DX||wz>(N-2)*DX)continue;
     const a=albAt(clGX(wx),clGX(wz)),gn=sstep(0,.05,a[1]-Math.max(a[0]*.97,a[2])),f=forAt(wx/DX,wz/DX),gc=Math.round(wz/DX)*N+Math.round(wx/DX);/* 草は雪線の200 m下から減り、雪線より上・雪や氷の上には生えない */const hg=triH(wx/DX,wz/DX);if(hg>=elaNow||ice[gc]>2||h[gc]>elaNow)continue;const p=Math.max(gn*(1-.45*f),.05*sstep(.7,.4,a[2]))*(perlin(wx/6,wz/6,331)*.8+.62)*(1-sstep(elaNow-200,elaNow-10,hg));if(hash(i,j,73)>p)continue;
     if(CLRS){const q=rivNear(wx,wz);if(q&&q.d<q.w/2+.6)continue}if(CLI.near.roads.length&&roadDist(wx,wz)<3.4)continue;if(infraAt2(wx,wz)||damNear(wx,wz))continue;const y=microHeight(wx,wz),L=lakeAt(wx,wz);if(L&&y<L.lvl+.1)continue;if(Math.hypot(microHeight(wx+.8,wz)-y,microHeight(wx,wz+.8)-y)>.85)continue;
-    const sc=(.2+.36*hash(i,j,74))*(1-.5*sstep(tl-100,tl+300,y))*(d>Rg*.75?(Rg-d)/(Rg*.25):1),l=.95,dry=hash(i,j,75);putInst(G,n++,wx,y-.04,wz,sc*(1.1+hash(i,j,76)*.6),sc,hash(i,j,77)*6,l*(.30+a[0]*(1.05+.5*dry)),l*(.30+a[1]*1.05),l*(.30+a[2]*.8))}
+    const sc=(.2+.36*hash(i,j,74))*(1-.5*sstep(-100,300,y-treeLine(gc)))*(d>Rg*.75?(Rg-d)/(Rg*.25):1),l=.95,dry=hash(i,j,75);putInst(G,n++,wx,y-.04,wz,sc*(1.1+hash(i,j,76)*.6),sc,hash(i,j,77)*6,l*(.30+a[0]*(1.05+.5*dry)),l*(.30+a[1]*1.05),l*(.30+a[2]*.8))}
   instDone(G,n)}
-function plantRock(cx,cz){let n=0;const K=VEG.rk,tl=elaNow-450;SOL.rk=[];const sr=3.6,Rk=120;
+function plantRock(cx,cz){let n=0;const K=VEG.rk;SOL.rk=[];const sr=3.6,Rk=120;
   for(let j=Math.floor((cz-Rk)/sr);j<=(cz+Rk)/sr;j++)for(let i=Math.floor((cx-Rk)/sr);i<=(cx+Rk)/sr;i++){if(n>=2500)break;const wx=(i+hash(i,j,81))*sr,wz=(j+hash(i,j,82))*sr,d=Math.hypot(wx-cx,wz-cz);if(d>Rk||wx<DX||wz<DX||wx>(N-2)*DX||wz>(N-2)*DX)continue;const r=microRock(wx,wz);if(r.water)continue;
-    const y=microHeight(wx,wz),sl=Math.hypot(microHeight(wx+1.5,wz)-y,microHeight(wx,wz+1.5)-y)/1.5,rq=CLRS?rivNear(wx,wz):null,nr=rq&&rq.d<rq.w/2+9;let p=.05+.4*sstep(.45,.9,sl)+.4*sstep(tl,tl+350,y)+(nr?.5:0);if(r.snow)p*=.3;p*=.35+.9*Math.max(0,.5+perlin(wx/17,wz/17,341));if(hash(i,j,83)>p)continue;
+    const tl=treeLine(r.c),y=microHeight(wx,wz),sl=Math.hypot(microHeight(wx+1.5,wz)-y,microHeight(wx,wz+1.5)-y)/1.5,rq=CLRS?rivNear(wx,wz):null,nr=rq&&rq.d<rq.w/2+9;let p=.05+.4*sstep(.45,.9,sl)+.4*sstep(tl,tl+350*Math.max(1,(elaNow-tl)/450),y)+(nr?.5:0);if(r.snow)p*=.3;p*=.35+.9*Math.max(0,.5+perlin(wx/17,wz/17,341));if(hash(i,j,83)>p)continue;
     if(CLI.near.roads.length&&roadDist(wx,wz)<7)continue;if(infraAt2(wx,wz)||damNear(wx,wz))continue;const z=hash(i,j,84),sc=(.16+z*z*z*(sl>.5||y>tl?1.7:.9))*(d>Rk*.8?(Rk-d)/(Rk*.2):1),rc=ROCKS[r.rk].c,cc=VEG.cc||(VEG.cc=new R3.T.Color());cc.set(rc);const g=(cc.r+cc.g+cc.b)/3,l=(nr&&rq.d<rq.w/2+1.5?.42:.62)+.34*hash(i,j,85);
     const sw=sc*(1+.5*hash(i,j,86)),sh=sc*(.7+.5*hash(i,j,87)),rot=hash(i,j,88)*6.3;if(d<40)SOL.rk.push({x:wx,z:wz,y:y-sc*.08,sw,sh,cs:Math.cos(rot),sn:Math.sin(rot),r:SOL.r*sw,top:SOL.top*sh-sc*.08});
     putInst(K,n++,wx,y-sc*.08,wz,sw,sh,rot,lin((cc.r*.32+g*.14+.17)*l),lin((cc.g*.32+g*.14+.17)*l),lin((cc.b*.32+g*.14+.165)*l))}
@@ -2688,6 +2694,7 @@ function climbBlob(inTun){const X=R3,T=X.T;if(!X.clBlob){const cv=document.creat
   const l=Math.hypot(SUN[0],SUN[2])||1e-6,ax=-SUN[0]/l,az=-SUN[2]/l,tE=SUN[1]/l,s=2/(N*DX),p=m.geometry.attributes.position.array;
   /* 頭の先の影が地面に届く所までの長さ（登り斜面では短く、下りでは長い） */let L=.6;while(L<3.4&&walkHeight(CL.x+ax*L,CL.z+az*L,CL.y)-CL.y+L*tE<1.75)L+=.35;
   for(let j=0;j<=8;j++)for(let i=0;i<=2;i++){const u=j/8*(L+.3)-.3,v=(i-1)*.36,x=CL.x+ax*u-az*v,z=CL.z+az*u+ax*v,k=(j*3+i)*3,y=Math.max(CL.y-1.5*L,Math.min(CL.y+1.2*L,walkHeight(x,z,CL.y)));p[k]=toWX(clGX(x));p[k+1]=(y+.04)*s;p[k+2]=toWX(clGX(z))}m.geometry.attributes.position.needsUpdate=true}
+const climbTemp=(y,night)=>airTemp(y)-5*night;
 function climbHUD(r,gd){const fx=Math.sin(CL.face),fz=-Math.cos(CL.face),inf=CL.inf,app=inf&&inf.k==='ladder'?Math.abs(inf.o.a):Math.atan((walkHeight(CL.x+fx,CL.z+fz,CL.y)-walkHeight(CL.x-fx,CL.z-fz,CL.y))/2)*180/Math.PI,lim=inf&&inf.k==='ladder'?LAD.ang:climbLim(r,inf,CL.onRoad,microSlope(CL.x,CL.z).deg),
   col=app>lim-3?'#ff5a4a':app>lim-12?'#ffae3a':'#6fe07a',badges=[];
   if(CL.eq.r&&!inf&&!CL.slide&&Math.abs(app)>65)badges.push('ロープ登攀中');
@@ -2696,12 +2703,12 @@ function climbHUD(r,gd){const fx=Math.sin(CL.face),fz=-Math.cos(CL.face),inf=CL.
   if(r.glacier)badges.push('氷河');else if(r.snow)badges.push('積雪');if(!inf){if(r.water==='sea')badges.push('海');else if(r.water==='lake')badges.push('湖');else if(CL.inRiver)badges.push(`川（流速 ${CL.flow.toFixed(1)} m/s）`)}
   if(CL.slide)badges.push('滑落中');if(CL.night>.5)badges.push('夜間');const grip=Math.min(100,Math.round((lim-20)/38*100)),hp=Math.round(CL.hp),dm=climbDrainMul(r,inf,CL.onRoad),hc=hp<25?'#ff5a4a':hp<50?'#ffae3a':'#6fe07a',hw=(CL.inRiver||r.water||dm>=1.9)?' <span style="color:#ff8a7a">⚠消耗大</span>':'';
   const eh=(CL.done&&CL.doneAt!=null?CL.doneAt:CL.gt)-6,over=eh>100;
-  /* 気温：15−0.0065×標高、夜は最大5℃下がる。凍結表示は滑りやすさの判定（積雪・氷河・凍った川）と同じ条件 */
-  const tC=15-.0065*CL.y-5*(CL.night||0),frz=!inf&&(r.snow||r.glacier||CL.frozen),tw=frz?`<span class="clb" style="background:#3a6fb0">❄ 凍結（${r.glacier?'氷河':r.snow?'積雪':'凍った川'}）</span>`:tC<=1?'<span class="clb" style="background:#3a6fb0">❄ 氷点下付近</span>':'';
+  /* 気温：airTemp（雪線の高さで日中2℃）から、夜は最大5℃下がる。凍結表示は滑りやすさの判定（積雪・氷河・凍った川）と同じ条件 */
+  const tC=Math.round(climbTemp(CL.y,CL.night||0)),frz=!inf&&(r.snow||r.glacier||CL.frozen),tw=frz?`<span class="clb" style="background:#3a6fb0">❄ 凍結（${r.glacier?'氷河':r.snow?'積雪':'凍った川'}）</span>`:tC<=1?'<span class="clb" style="background:#3a6fb0">❄ 氷点下付近</span>':'';
   let wpl='';if(CL.wps&&CL.wps.length){const nw=CL.wps.find(w=>!w.done),dn=CL.wps.filter(w=>w.done).length;wpl=`　経由地 ${dn}/${CL.wps.length}${nw?`・次（${CL.wps.indexOf(nw)+1}）まで ${(Math.hypot(nw.x-CL.x,nw.z-CL.z)/1000).toFixed(2)} km`:''}`;if(CL.wpStat)wpl+=`・ルート残り ${(CL.wpStat.d/1000).toFixed(2)} km（↑${Math.round(CL.wpStat.up)}／↓${Math.round(CL.wpStat.dn)} m）`}
   $('climbhud').innerHTML=`<div><b>${clDay(CL.gt)}日目・${clBand(CL.gt)} ${clHM(((CL.gt%24)+24)%24)}</b>　経過 <b style="color:${over?'#ff8a7a':'#fff'}">${clHM(eh)}</b> / 100:00　${CL.done?'<span class="clb" style="background:#2e7d4f">登頂済・散策中（経過時間停止）</span>':''}${CL.eq.c?'<span class="clb">アイゼン</span>':''}${CL.eq.r?'<span class="clb">ロープ</span>':''}</div><div><b>標高 ${Math.round(CL.y).toLocaleString()} m</b>　山頂まで ${(gd/1000).toFixed(2)} km・あと ${Math.max(0,Math.round(h[CL.goal.c]-CL.y)).toLocaleString()} m${CL.tops&&CL.tops.length>1?`　登った山 ${CL.tops.filter(q=>q.got).length}/${CL.tops.length}`:''}</div>
   <div>体力 <span class="clhp"><span style="width:${hp}%;background:${hc}"></span></span> ${hp}%${hw}　足元 <i style="background:${r.snow?'#f4f6fa':inf?'#b9b6ae':ROCKS[r.rk].c}"></i>${inf?(inf.k==='ladder'?'ハシゴ':inf.k==='tunnel'?'トンネル床':'コンクリート'):CL.onRoad?'街道':r.name}　グリップ ${grip}%（限界 ${Math.round(lim)}°）　斜度 <b style="color:${col}">${Math.round(app)}°</b></div>
-  <div>歩行 ${(CL.dist/1000).toFixed(2)} km・獲得標高 ${Math.round(CL.gain).toLocaleString()} m・滑落 ${CL.slideN}・川流し ${CL.rivN}・ビバーク ${CL.bivN}　早送り ×${CL.spd}　気温 ${tC.toFixed(0)}℃${tw}${wpl}${badges.length?'　'+badges.map(b=>`<span class="clb">${b}</span>`).join(''):''}</div>
+  <div>歩行 ${(CL.dist/1000).toFixed(2)} km・獲得標高 ${Math.round(CL.gain).toLocaleString()} m・滑落 ${CL.slideN}・川流し ${CL.rivN}・ビバーク ${CL.bivN}　早送り ×${CL.spd}　気温 ${tC===0?0:tC}℃${tw}${wpl}${badges.length?'　'+badges.map(b=>`<span class="clb">${b}</span>`).join(''):''}</div>
   ${CL.pause?`<div class="clwarn" style="background:rgba(40,90,160,.85)">⏸ 一時停止中（P／「再開」で続行）</div>`:''}${CL.biv?`<div class="clwarn">${CL.biv.manual?'ビバーク中…':'強制ビバーク中…'}</div>`:(()=>{if(CL.blocked){CL.bm=CL.blocked;CL.bt=performance.now()}return CL.bm&&performance.now()-(CL.bt||0)<1300?`<div class="clwarn">${CL.bm}</div>`:''})()}${CL.note?`<div class="clnote">${CL.note}</div>`:''}`;
   if(CL.note&&!CL.noteT)CL.noteT=performance.now();if(CL.noteT&&performance.now()-CL.noteT>(CL.noteD||3000)){CL.note='';CL.noteT=0}
   {const cv=$('clcomp'),hud=$('climbhud');if(cv&&!cv.hidden)cv.style.top=(hud.offsetTop+hud.offsetHeight+6)+'px'}}
